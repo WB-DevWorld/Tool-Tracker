@@ -9,7 +9,7 @@ import { PrismaService } from '../prisma/index.js';
 import type { CreateToolDto } from './dto/create-tool.dto.js';
 import type { UpdateToolDto } from './dto/update-tool.dto.js';
 import { Prisma } from '../generated/prisma/client.js';
-import { LinksService } from '../links/links.service.js';
+import { LinksService } from '../links/index.js';
 
 const include = {
   category: { select: { id: true, name: true, slug: true } },

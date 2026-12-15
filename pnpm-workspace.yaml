@@ -9,3 +9,5 @@ overrides:
   '@nestjs/mau>undici': 6.29.1
   'external-editor>tmp': 0.2.7
   '@prisma/config>effect': 3.22.1
+  'cross-spawn@<7.1.1': 7.1.1
+  'minimatch@11.0.5': 11.0.7

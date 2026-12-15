@@ -36,7 +36,7 @@ jobs:
           load: true
           tags: tooltrack-web:verify
           labels: |
-            org.opencontainers.image.source=https://github.com/Ben-001-sys/Tooltrack
+            org.opencontainers.image.source=https://github.com/WB-DevWorld/Tool-Tracker
             org.opencontainers.image.revision=${{ github.sha }}
           cache-from: type=gha,scope=web
           cache-to: type=gha,mode=max,scope=web
@@ -47,7 +47,7 @@ jobs:
           load: true
           tags: tooltrack-api:verify
           labels: |
-            org.opencontainers.image.source=https://github.com/Ben-001-sys/Tooltrack
+            org.opencontainers.image.source=https://github.com/WB-DevWorld/Tool-Tracker
             org.opencontainers.image.revision=${{ github.sha }}
           cache-from: type=gha,scope=api
           cache-to: type=gha,mode=max,scope=api
@@ -65,13 +65,14 @@ jobs:
           severity: HIGH,CRITICAL
           exit-code: '1'
       - name: Scan API image
+        if: success() || failure()
         uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1
         with:
           version: v0.76.2
           image-ref: tooltrack-api:verify
           severity: HIGH,CRITICAL
           exit-code: '1'
-      - if: inputs.publish && github.event_name == 'push' && (github.ref == 'refs/heads/staging' || github.ref == 'refs/heads/main')
+      - if: inputs.publish && github.repository == 'WB-DevWorld/Tool-Tracker' && github.event_name == 'push' && github.ref == 'refs/heads/staging' && vars.WB_PUBLISH_ENABLED == 'true'
         uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
           registry: ghcr.io
@@ -79,10 +80,10 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Publish tested images and capture registry digests
         id: publish
-        if: inputs.publish && github.event_name == 'push' && (github.ref == 'refs/heads/staging' || github.ref == 'refs/heads/main')
+        if: inputs.publish && github.repository == 'WB-DevWorld/Tool-Tracker' && github.event_name == 'push' && github.ref == 'refs/heads/staging' && vars.WB_PUBLISH_ENABLED == 'true'
         run: |
           for app in web api; do
-            image="ghcr.io/ben-001-sys/tooltrack-$app"
+            image="ghcr.io/wb-devworld/tooltrack-$app"
             docker tag "tooltrack-$app:verify" "$image:sha-$GITHUB_SHA"
             docker push "$image:sha-$GITHUB_SHA"
             digest=$(docker inspect "$image:sha-$GITHUB_SHA" --format '{{json .RepoDigests}}' |

@@ -4,6 +4,8 @@ on:
   push:
     branches: [staging, main]
   workflow_dispatch:
+  schedule:
+    - cron: '27 3 * * 1'
 permissions:
   contents: read
 concurrency:
@@ -82,9 +84,12 @@ jobs:
           RESULTS: ${{ toJSON(needs) }}
         run: |
           node -e 'const jobs=JSON.parse(process.env.RESULTS); if(Object.values(jobs).some(job=>job.result!=="success")) process.exit(1)'
+  security:
+    if: github.event_name != 'pull_request'
+    uses: ./.github/workflows/security.yml
   publish:
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/staging' || github.ref == 'refs/heads/main')
-    needs: required
+    if: github.repository == 'WB-DevWorld/Tool-Tracker' && github.event_name == 'push' && github.ref == 'refs/heads/staging' && vars.WB_PUBLISH_ENABLED == 'true'
+    needs: [required, security]
     uses: ./.github/workflows/build-images.yml
     permissions:
       contents: read
@@ -92,7 +97,7 @@ jobs:
     with:
       publish: true
   staging:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/staging' && vars.STAGING_DEPLOY_ENABLED == 'true'
+    if: github.repository == 'WB-DevWorld/Tool-Tracker' && github.event_name == 'push' && github.ref == 'refs/heads/staging' && vars.WB_PUBLISH_ENABLED == 'true' && vars.STAGING_DEPLOY_ENABLED == 'true'
     needs: [required, publish]
     uses: ./.github/workflows/deploy-staging.yml
     permissions:

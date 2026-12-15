@@ -10,7 +10,7 @@ export function approvedSource(manifest, target, execute = execFileSync) {
   const revision = target === 'production' ? manifest.approvedSource : manifest.source;
   assert.match(revision, /^[a-f0-9]{40}$/);
   const branch = target === 'production' ? 'main' : 'staging';
-  const ref = JSON.parse(execute('gh', ['api', `repos/Ben-001-sys/Tooltrack/git/ref/heads/${branch}`], { encoding: 'utf8' }));
+  const ref = JSON.parse(execute('gh', ['api', `repos/WB-DevWorld/Tool-Tracker/git/ref/heads/${branch}`], { encoding: 'utf8' }));
   assert.equal(ref.object.sha, revision, 'Branch advanced; obtain a candidate/release for its current approved revision');
   const source = execute('git', ['show', `${revision}:${COMPOSE_PATH}`]);
   assert.ok(source.length > 0 && source.length < 1024 * 1024);

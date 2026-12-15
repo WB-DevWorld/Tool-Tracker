@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { parseEnv } from 'node:util';
 import { approvedSource, deploy, safeDeploymentFailureMessage } from '../scripts/dokploy-deploy.mjs';
 import { guardedCommand, patchDeploymentEnvironment, SafeResourceValidationError, sourceMarker, validateGithubResource } from '../scripts/github-compose-policy.mjs';
-const images = { web: `ghcr.io/ben-001-sys/tooltrack-web@sha256:${'c'.repeat(64)}`,
-  api: `ghcr.io/ben-001-sys/tooltrack-api@sha256:${'d'.repeat(64)}` };
+const images = { web: `ghcr.io/wb-devworld/tooltrack-web@sha256:${'c'.repeat(64)}`,
+  api: `ghcr.io/wb-devworld/tooltrack-api@sha256:${'d'.repeat(64)}` };
 const proof = { revision: 'a'.repeat(40), composeHash: 'b'.repeat(64), nonce: crypto.randomUUID() };
 test('branch preflight uses staging candidate or approved main revision and rejects a moving head', () => {
   const manifest = { source: 'a'.repeat(40), approvedSource: 'b'.repeat(40) };
@@ -40,7 +40,7 @@ function fixture(target = 'staging') {
     BACKUP_VERIFIED_AT: new Date().toISOString(), DOKPLOY_URL: 'https://dokploy.example.com',
     DOKPLOY_API_KEY: 'fake-test-key', DOKPLOY_COMPOSE_ID: 'compose-test', DOKPLOY_ENVIRONMENT_ID: target,
     DOKPLOY_PROJECT_ID: 'project-test', SMOKE_BASE_URL: `https://${target}.example.com`, DOKPLOY_VERIFIER_IMAGE: images.api };
-  const resource = { sourceType: 'github', owner: 'Ben-001-sys', repository: 'Tooltrack', githubId: 'test-app-provider',
+  const resource = { sourceType: 'github', owner: 'WB-DevWorld', repository: 'Tool-Tracker', githubId: 'test-app-provider',
     branch: target === 'staging' ? 'staging' : 'main', composePath: 'deploy/dokploy/compose.yaml', composeType: 'docker-compose',
     name: `tooltrack-stack-${target}`, appName: `tooltrack-${target}-test`, autoDeploy: false, isolatedDeployment: true,
     randomize: false, isolatedDeploymentsVolume: false, createEnvFile: true, environmentId: target,

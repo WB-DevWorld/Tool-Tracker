@@ -17,27 +17,18 @@ on:
         default: false
         type: boolean
       backup-reference:
-        description: Required for ordinary upgrades; empty for verified initial deployment or explicit v0.1.4 unbacked upgrade
+        description: Required for ordinary upgrades; empty for verified initial deployment
         required: false
         type: string
       backup-verified-at:
         description: Required for ordinary upgrades; ISO timestamp of verification within 24 hours
         required: false
         type: string
-      allow-unbacked-upgrade:
-        description: Explicit exceptional upgrade of existing production to v0.1.4 without a verified backup (not initial deployment)
-        required: true
-        default: false
-        type: boolean
-      unbacked-upgrade-acknowledgement:
-        description: If exception enabled, type exactly I ACCEPT PERMANENT DATA LOSS RISK FOR TOOLTRACK V0.1.4
-        required: false
-        type: string
 permissions:
   contents: read
 jobs:
   deploy:
-    if: github.ref == 'refs/heads/main' && inputs.approve-production
+    if: github.repository == 'WB-DevWorld/Tool-Tracker' && vars.WB_RELEASE_ENABLED == 'true' && vars.PRODUCTION_DEPLOY_ENABLED == 'true' && github.ref == 'refs/heads/main' && inputs.approve-production
     environment: production
     concurrency:
       group: tooltrack-production
@@ -77,8 +68,8 @@ jobs:
           INITIAL_DEPLOYMENT: ${{ inputs.initial-deployment }}
           BACKUP_REFERENCE: ${{ inputs.backup-reference }}
           BACKUP_VERIFIED_AT: ${{ inputs.backup-verified-at }}
-          ALLOW_UNBACKED_UPGRADE: ${{ inputs.allow-unbacked-upgrade }}
-          UNBACKED_UPGRADE_ACKNOWLEDGEMENT: ${{ inputs.unbacked-upgrade-acknowledgement }}
+          ALLOW_UNBACKED_UPGRADE: 'false'
+          UNBACKED_UPGRADE_ACKNOWLEDGEMENT: ''
           DOKPLOY_URL: ${{ vars.DOKPLOY_URL }}
           DOKPLOY_PROJECT_ID: ${{ vars.DOKPLOY_PROJECT_ID }}
           DOKPLOY_ENVIRONMENT_ID: ${{ vars.DOKPLOY_ENVIRONMENT_ID }}

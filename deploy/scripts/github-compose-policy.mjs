@@ -7,7 +7,7 @@ export const ENV_PATH = 'deploy/dokploy/.env';
 export const REVISION_KEYS = ['TOOLTRACK_SOURCE_REVISION', 'TOOLTRACK_COMPOSE_SHA256', 'TOOLTRACK_DEPLOYMENT_NONCE'];
 export const sha256 = value => createHash('sha256').update(value).digest('hex');
 export function imageReference(value, app) {
-  assert.match(value, new RegExp(`^ghcr\\.io/ben-001-sys/tooltrack-${app}@sha256:[a-f0-9]{64}$`), 'An immutable ToolTrack image reference is required');
+  assert.match(value, new RegExp(`^ghcr\\.io/wb-devworld/tooltrack-${app}@sha256:[a-f0-9]{64}$`), 'An immutable ToolTrack image reference is required');
   return value;
 }
 export function guardedCommand(appName, verifierImage) {
@@ -38,8 +38,8 @@ export function requireResourceCondition(condition, field) {
 
 export function validateGithubResource(resource, target, verifierImage) {
   requireResourceCondition(resource.sourceType === 'github', 'sourceType');
-  requireResourceCondition(resource.owner === 'Ben-001-sys', 'owner');
-  requireResourceCondition(resource.repository === 'Tooltrack', 'repository');
+  requireResourceCondition(resource.owner === 'WB-DevWorld', 'owner');
+  requireResourceCondition(resource.repository === 'Tool-Tracker', 'repository');
   requireResourceCondition(resource.branch === (target === 'staging' ? 'staging' : 'main'), 'branch');
   requireResourceCondition(resource.composePath === COMPOSE_PATH, 'composePath');
   requireResourceCondition(resource.composeType === 'docker-compose', 'composeType');

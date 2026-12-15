@@ -12,8 +12,8 @@ import {
 } from '@nestjs/common';
 import { Session, type UserSession } from '@thallesp/nestjs-better-auth';
 import { IsUUID } from 'class-validator';
-import { CollectionsService } from '../collections/collections.service.js';
-import { ToolsService } from '../tools/tools.service.js';
+import { CollectionsService } from '../collections/index.js';
+import { ToolsService } from '../tools/index.js';
 import { PrismaService } from '../prisma/index.js';
 import { LinksService } from './links.service.js';
 
