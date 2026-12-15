@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "source": "fe1f5de7839feeff40df3836828798e0e4c4c066",
+  "tree": "014be3c01cb7df76773e652ed3990ef067156ece",
+  "ciRunId": 43901014036,
+  "images": {
+    "web": "ghcr.io/ben-001-sys/tooltrack-web@sha256:1949a56670d170da8e08e237d42e4a8876d084ffae4e2d1c09401587d63e9c75",
+    "api": "ghcr.io/ben-001-sys/tooltrack-api@sha256:f21a733c34fdf7b8f6da2e8cba94b73e0de4f00c5e77febcad4e81139fe53a16"
+  },
+  "migrations": [
+    "apps/api/prisma/migrations/20261113132308_init_tools/migration.sql",
+    "apps/api/prisma/migrations/20261113174823_add_better_auth/migration.sql",
+    "apps/api/prisma/migrations/20261116133000_add_collections_and_tool_links/migration.sql"
+  ],
+  "tests": {
+    "quality": "passed",
+    "database": "passed",
+    "frontend": "passed",
+    "containers": "passed"
+  },
+  "staging": {
+    "status": "passed",
+    "source": "fe1f5de7839feeff40df3836828798e0e4c4c066",
+    "url": "https://tooltracker-stg.benuel.dedyn.io",
+    "verifiedAt": "2026-11-16T16:06:46.545Z",
+    "deploymentId": "AMy8fs0Kqmq8pKP3k3MRN"
+  },
+  "version": "0.1.0",
+  "tag": "v0.1.0",
+  "approvedSource": "53a6ffd08731fc395e8fa93b7d5311c0aa1c2fc6",
+  "releasedAt": "2026-11-16T17:05:38.976Z",
+  "changelog": "CHANGELOG.md#010"
+}
