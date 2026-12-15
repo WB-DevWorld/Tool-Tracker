@@ -1,0 +1,37 @@
+name: WB baseline inspection
+on:
+  push:
+    branches: [ops/wb-baseline-inspection]
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version-file: .node-version
+      - name: Check repository and runtime baseline
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for branch in main staging; do
+            gh api "repos/$GITHUB_REPOSITORY/branches/$branch" --jq '{name,protected,protection}'
+          done
+          git rev-parse HEAD~1^{tree}
+          docker buildx imagetools inspect node:24-alpine | head -5
+          node -v
+      - name: Inspect current dependency findings
+        run: pnpm audit --audit-level high || echo "audit needs attention"
+      - name: Resolve a candidate in the disposable runner only
+        run: |
+          printf "  'cross-spawn@<7.1.1': 7.1.1\n  'minimatch@11.0.5': 11.0.7\n" >> pnpm-workspace.yaml
+          pnpm install --lockfile-only --ignore-scripts --no-frozen-lockfile
+          git diff --stat
+          git diff -U1 pnpm-lock.yaml
+          pnpm audit --audit-level high
