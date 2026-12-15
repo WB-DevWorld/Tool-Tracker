@@ -23,8 +23,8 @@ jobs:
           for branch in main staging; do
             gh api "repos/$GITHUB_REPOSITORY/branches/$branch" --jq '{name,protected,protection}'
           done
-          git rev-parse HEAD~1^{tree}
-          docker buildx imagetools inspect node:24-alpine | head -5
+          gh api repos/$GITHUB_REPOSITORY/git/commits/33871262286dd41d17898168b75fcd589e7fee37 --jq .tree.sha
+          docker buildx imagetools inspect node:24-alpine | sed -n '1,5p'
           node -v
       - name: Inspect current dependency findings
         run: pnpm audit --audit-level high || echo "audit needs attention"
