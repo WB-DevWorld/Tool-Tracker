@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { parseEnv } from 'node:util';
 import { approvedSource, deploy, safeDeploymentFailureMessage } from '../scripts/dokploy-deploy.mjs';
 import { guardedCommand, patchDeploymentEnvironment, SafeResourceValidationError, sourceMarker, validateGithubResource } from '../scripts/github-compose-policy.mjs';
-const images = { web: `ghcr.io/ben-001-sys/tooltrack-web@sha256:${'c'.repeat(64)}`,
-  api: `ghcr.io/ben-001-sys/tooltrack-api@sha256:${'d'.repeat(64)}` };
+const images = { web: `ghcr.io/wb-devworld/tooltrack-web@sha256:${'c'.repeat(64)}`,
+  api: `ghcr.io/wb-devworld/tooltrack-api@sha256:${'d'.repeat(64)}` };
 const proof = { revision: 'a'.repeat(40), composeHash: 'b'.repeat(64), nonce: crypto.randomUUID() };
 test('branch preflight uses staging candidate or approved main revision and rejects a moving head', () => {
   const manifest = { source: 'a'.repeat(40), approvedSource: 'b'.repeat(40) };
@@ -40,7 +40,7 @@ function fixture(target = 'staging') {
     BACKUP_VERIFIED_AT: new Date().toISOString(), DOKPLOY_URL: 'https://dokploy.example.com',
     DOKPLOY_API_KEY: 'fake-test-key', DOKPLOY_COMPOSE_ID: 'compose-test', DOKPLOY_ENVIRONMENT_ID: target,
     DOKPLOY_PROJECT_ID: 'project-test', SMOKE_BASE_URL: `https://${target}.example.com`, DOKPLOY_VERIFIER_IMAGE: images.api };
-  const resource = { sourceType: 'github', owner: 'Ben-001-sys', repository: 'Tooltrack', githubId: 'test-app-provider',
+  const resource = { sourceType: 'github', owner: 'WB-DevWorld', repository: 'Tool-Tracker', githubId: 'test-app-provider',
     branch: target === 'staging' ? 'staging' : 'main', composePath: 'deploy/dokploy/compose.yaml', composeType: 'docker-compose',
     name: `tooltrack-stack-${target}`, appName: `tooltrack-${target}-test`, autoDeploy: false, isolatedDeployment: true,
     randomize: false, isolatedDeploymentsVolume: false, createEnvFile: true, environmentId: target,
@@ -136,19 +136,11 @@ function unbackedUpgradeFixture() {
   return f;
 }
 
-test('v0.1.4 explicitly approved unbacked production upgrade retains existing volumes and records risk', async () => {
+test('historic exception cannot authorize an upgrade even with all legacy inputs', async () => {
   const f = unbackedUpgradeFixture();
-  await deploy(f.manifest, 'production', f.dependencies);
-  const record = JSON.parse(f.writes.get('deployment-record.json'));
-  assert.equal(record.status, 'passed');
-  assert.equal(record.initialDeployment, false);
-  assert.equal(record.unbackedUpgrade, true);
-  assert.equal(record.backupMode, 'explicit-unbacked-upgrade');
-  assert.equal(record.releaseTag, 'v0.1.4');
-  assert.equal(f.smokeCalls(), 1);
-  assert.ok(f.calls.some(call => call.path === 'compose.saveEnvironment'));
-  assert.ok(f.calls.some(call => call.path === 'compose.deploy' && call.body.freshVolumes === false));
-  assert.ok(!f.calls.some(call => call.path === 'dockerVolume.getVolumes' || call.path === 'docker.getContainers'));
+  await assert.rejects(deploy(f.manifest, 'production', f.dependencies), /retired/);
+  assert.equal(f.calls.length, 0);
+  assert.equal(f.writes.size, 0);
 });
 
 test('unbacked upgrade rejects absent or incorrect acknowledgement, approval and release before any API call', async () => {

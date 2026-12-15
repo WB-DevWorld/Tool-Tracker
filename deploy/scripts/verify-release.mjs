@@ -7,7 +7,7 @@ export function validateManifest(manifest, { accepted = false } = {}) {
   assert.match(manifest.source, /^[a-f0-9]{40}$/);
   assert.match(manifest.tree, /^[a-f0-9]{40}$/);
   for (const app of ['web', 'api']) {
-    assert.match(manifest.images[app], new RegExp(`^ghcr\\.io/ben-001-sys/tooltrack-${app}@sha256:[a-f0-9]{64}$`));
+    assert.match(manifest.images[app], new RegExp(`^ghcr\\.io/wb-devworld/tooltrack-${app}@sha256:[a-f0-9]{64}$`));
   }
   assert.ok(Number.isSafeInteger(manifest.ciRunId) && manifest.ciRunId > 0);
   assert.ok(Array.isArray(manifest.migrations) && manifest.migrations.length > 0);

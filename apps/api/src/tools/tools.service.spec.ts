@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PrismaService } from '../prisma/index.js';
 
 import { ToolsService } from './tools.service.js';
-import type { LinksService } from '../links/links.service.js';
+import type { LinksService } from '../links/index.js';
 
 describe('ToolsService', () => {
   const prisma = {

@@ -1,28 +1,16 @@
-# Deployment runbook
+# WB deployment runbook
 
-Read CURRENT-STATE.md first and reconcile its historical notes with the latest merged commits. Source on staging now includes registration, backend auth/session endpoints, health, and Tool create/list functionality with frontend search/filtering. Live acceptance of those features and the first GitHub-controlled staging deployment still require recorded evidence; the dashboard remains future work. No official release has been published.
+See [current WB activation gates](handoff/README.md) before using this guide. Treat server settings as requirements to verify.
+
+Start with [the current handoff](handoff/README.md). Legacy releases stay with their original signer. Require a new version, WB credentials and approved resources for a WB release.
 
 ## Category initialization on both environments
 
-Starting with the proposed 0.1.4 release, the shared `deploy/dokploy/compose.yaml` migration service executes `prisma migrate deploy` **and then** the existing `apps/api/prisma/seed.ts` (using `node --import tsx prisma/seed.ts`). It seeds the eight predefined categories into whichever database is configured for that Compose resource. The seed uses slug-based upserts, so it is safe to rerun and preserves user Tools, Collections, authentication records, migrations and existing persistent volumes.
+Since v0.1.4, the shared `deploy/dokploy/compose.yaml` migration service executes `prisma migrate deploy` **and then** the existing `apps/api/prisma/seed.ts` (using `node --import tsx prisma/seed.ts`). It seeds the eight predefined categories into whichever database is configured for that Compose resource. The seed uses slug-based upserts, so it is safe to rerun and preserves user Tools, Collections, authentication records, migrations and existing persistent volumes.
 
 The API starts only after the migration-and-seed service exits successfully; otherwise both API and Web startup remain blocked. CI tests a fresh disposable database, repeats initialization to catch duplicate categories, and verifies the fail-closed gate on seeding errors.
 
-This fix is delivered as normal application images and Compose source in **both** staging and production. For the first production rollout of this fix, the database already exists: **do not use `initial-deployment=true`**. Normally take a verified off-server backup, obtain a fresh accepted staging candidate and peer review, promote to main, sign the new release and dispatch Deploy production with `initial-deployment=false`, the real backup reference and recent verification time (or use the separately approved, version-limited exception described below). Do not click Deploy in Dokploy or manually change the Compose resource to bypass the checkout verifier. Verify that `GET /api/v1/categories` returns all eight predefined categories and the Add Tool action is enabled afterward.
-
-## Exceptional v0.1.4 production upgrade without a verified backup
-
-**This is an explicit risk-acceptance exception, not a backup or a first-deployment mode.** It applies only to the existing production environment, release `v0.1.4`. It does not create a backup, verify recoverability, provide database rollback or authorize destroying/moving existing volumes. A failed migration, data corruption or operator error could lead to permanent loss of existing production users and Tools. Prefer a tested encrypted off-server backup and the ordinary upgrade path.
-
-Only after review of this policy change, a new green staging acceptance, reviewed promotion to `main`, a signed immutable `v0.1.4` release, and an independent production Environment approval:
-
-1. Manually dispatch **Deploy production** on `main`. Enter the real signed `release-tag=v0.1.4`; set `approve-production=true`, **`initial-deployment=false`**, and `allow-unbacked-upgrade=true`.
-2. Leave `backup-reference` and `backup-verified-at` empty. In `unbacked-upgrade-acknowledgement`, enter exactly `I ACCEPT PERMANENT DATA LOSS RISK FOR TOOLTRACK V0.1.4`.
-3. The deployment guard rejects the exception unless the signed manifest identifies `v0.1.4`, the acknowledgement is exact, both backup fields are empty, initial-deployment is explicitly false, and Dokploy history contains an existing successfully completed production deployment. Existing resource identity, main/source checks, immutable images, concurrency checks, guarded checkout verification, migrations/seed gate and HTTPS smoke tests are unchanged.
-4. Have the other developer approve the **production** Environment, explicitly referencing the missing backup and the irreversible data-loss risk. Record the release tag, accepted staging CI run, approving reviewer and the `production-deployment` artifact. The deployment record marks `unbackedUpgrade: true` and `backupMode: explicit-unbacked-upgrade`; do not record a fictitious backup.
-5. After deployment, verify the existing database's user/Tool records, all eight categories, 18 CETECH tags, authentication and public/private Collections. If validation fails, stop and investigate; there is **no reliable restoration path** without an independent recoverable backup.
-
-This exception is not valid for any release after `v0.1.4`. For later upgrades, the normal verified backup requirement remains in effect. Do not toggle `initial-deployment=true` or delete Docker volumes/deployment history to bypass checks.
+The historical v0.1.4 upgrade exception is retired. Verify an off-server backup and a test restore for any existing database. Require the migration and seed service to finish before using either application. Confirm eight categories and the 18 baseline department tags.
 
 ## Staging
 

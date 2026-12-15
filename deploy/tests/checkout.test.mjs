@@ -27,8 +27,8 @@ test('actual Git checkout, effective Compose and env digests must match; races a
     git('config', 'core.autocrlf', 'false'); git('add', '.'); git('commit', '-qm', 'approved');
     const inputs = { TOOLTRACK_SOURCE_REVISION: git('rev-parse', 'HEAD'), TOOLTRACK_COMPOSE_SHA256: sha256(source),
       TOOLTRACK_DEPLOYMENT_NONCE: crypto.randomUUID(), TOOLTRACK_APP_NAME: appName,
-      WEB_IMAGE: `ghcr.io/ben-001-sys/tooltrack-web@sha256:${'c'.repeat(64)}`,
-      API_IMAGE: `ghcr.io/ben-001-sys/tooltrack-api@sha256:${'d'.repeat(64)}` };
+      WEB_IMAGE: `ghcr.io/wb-devworld/tooltrack-web@sha256:${'c'.repeat(64)}`,
+      API_IMAGE: `ghcr.io/wb-devworld/tooltrack-api@sha256:${'d'.repeat(64)}` };
     writeFileSync(join(directory, 'compose.yaml'), yaml.dump(generated));
     const environment = Object.entries({ ...inputs, APP_NAME: appName, UNRELATED_SECRET: 'never-print-this' }).map(([key, value]) => `${key}=${value}`).join('\n');
     writeFileSync(join(directory, 'deployment.env'), environment);
