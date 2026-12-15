@@ -1,0 +1,55 @@
+name: Archive legacy ToolTrack objects once
+on:
+  push:
+    branches: ['archive/tooltrack-legacy-20261215']
+    paths: ['.github/workflows/legacy-tooltrack-import.yml']
+permissions:
+  contents: write
+jobs:
+  preserve:
+    if: github.repository == 'WB-DevWorld/Tool-Tracker' && github.ref == 'refs/heads/archive/tooltrack-legacy-20261215'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          fetch-depth: 0
+      - name: Verify and import the two missing signed Git objects
+        shell: bash
+        run: |
+          set -euo pipefail
+          bundle=legacy-tooltrack/git/docker-updates.bundle
+          echo "1b73f32f7b9c33fe0c7f76aa6d8c8f07e505acfb64d8abb6655ec0bb88d31308  $bundle" | sha256sum --check -
+          git bundle verify "$bundle"
+          git fetch --no-tags "$bundle" 'refs/heads/dependabot/docker/apps/*:refs/import/*'
+          declare -A hashes=([api]=16b80d622d0da9f5e5110f7028b952e8abbaab88 [web]=616101bff40cc08bcc32d507295382b795d72ff4)
+          specs=()
+          for app in api web; do
+            tail="$app/staging/node-86e5f87"
+            dest="refs/heads/dependabot/docker/apps/$tail"
+            sha=$(git rev-parse "refs/import/$tail")
+            test "$sha" = "${hashes[$app]}"
+            test "$(git rev-parse "$sha^")" = 33871262286dd41d17898168b75fcd589e7fee37
+            test "$(git diff-tree --no-commit-id --name-only -r "$sha")" = "apps/$app/Dockerfile"
+            existing=$(git ls-remote --heads origin "$dest" | cut -f1)
+            if [[ -z "$existing" ]]; then specs+=("$sha:$dest"); else test "$existing" = "$sha"; fi
+          done
+          if (( ${#specs[@]} )); then git push --atomic origin "${specs[@]}"; fi
+      - name: Preserve the ten public release files after digest verification
+        shell: bash
+        working-directory: legacy-tooltrack/releases
+        run: |
+          set -euo pipefail
+          test "$(wc -l < SHA256SUMS)" = 10
+          for tag in v0.1.{0..4}; do
+            mkdir -p "$tag"
+            for name in release-manifest.json release-manifest.sigstore.json; do
+              curl --fail --silent --show-error --location --proto '=https' --retry 3 --max-time 60 --max-filesize 65536 -o "$tag/$name" "https://github.com/Ben-001-sys/Tooltrack/releases/download/$tag/$name"
+            done
+          done
+          sha256sum --strict -c SHA256SUMS
+          git add -- v0.1.{0..4}/release-manifest{,.sigstore}.json
+          if git diff --cached --quiet; then exit 0; fi
+          test "$(git diff --cached --name-only | wc -l)" = 10
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'archive: retain original release manifests and Sigstore bundles'
+          git push origin HEAD:refs/heads/archive/tooltrack-legacy-20261215
