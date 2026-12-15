@@ -1,10 +1,12 @@
 # Dokploy setup
 
+See [current WB activation gates](handoff/README.md) before using this guide. Treat server settings as requirements to verify.
+
 The owners configure all Dokploy dashboard resources manually. Codex must not create, modify or deploy Dokploy resources through the connector. The official GitHub App is used only for source access; GitHub Actions controls deployment after validation and image publication. Do not enable deployment flags until this procedure and installed-version checks are complete.
 
 ## HUMAN ACTION REQUIRED — connection and resources
 
-Platform: Dokploy, DNS provider and server. Manually create and authorize Dokploy's official GitHub App with access to `Ben-001-sys/Tooltrack`. Configure the following in the intended Organization:
+Platform: Dokploy, DNS provider and server. Manually create and authorize Dokploy's official GitHub App with access to `WB-DevWorld/Tool-Tracker`. Configure the following in the intended Organization:
 
 | Field | Staging | Production |
 |---|---|---|
@@ -12,8 +14,8 @@ Platform: Dokploy, DNS provider and server. Manually create and authorize Dokplo
 | Environment | staging | production |
 | Compose resource name | tooltrack-stack-staging | tooltrack-stack-production |
 | Source Type | GitHub | GitHub |
-| Repository owner | Ben-001-sys | Ben-001-sys |
-| Repository | Tooltrack | Tooltrack |
+| Repository owner | WB-DevWorld | WB-DevWorld |
+| Repository | Tool-Tracker | Tool-Tracker |
 | Branch | staging | main |
 | Compose Path | deploy/dokploy/compose.yaml | deploy/dokploy/compose.yaml |
 | Compose Type | Docker Compose | Docker Compose |
@@ -34,7 +36,7 @@ After the updated API image is published and tested, choose its immutable GHCR d
 Find the resource's actual Dokploy **App Name** (the generated identifier, which can differ from its display name). From a checkout with the pinned root dependencies installed, generate the exact Advanced Command:
 
 ```powershell
-node deploy/scripts/dokploy-command.mjs ACTUAL_DOKPLOY_APP_NAME ghcr.io/ben-001-sys/tooltrack-api@sha256:VERIFIED_API_DIGEST
+node deploy/scripts/dokploy-command.mjs ACTUAL_DOKPLOY_APP_NAME ghcr.io/wb-devworld/tooltrack-api@sha256:VERIFIED_API_DIGEST
 ```
 
 Replace both argument values with actual non-secret identifiers. This command only prints configuration; it does not contact Dokploy. Paste its output into Advanced → Command manually. Dokploy adds the leading `docker`; do not add another leading docker to the generated value. The command uses a read-only, network-disabled verifier container, three read-only mounts (Git metadata, generated Compose, generated deployment env), then `&& docker compose ... --env-file deploy/dokploy/.env ... up -d --wait --pull always`. Never remove the verifier to work around a failure. Use only resource-scoped deployment variables; do not export app deployment keys into the Dokploy worker's global host environment where shell precedence could override Compose's explicit env file.
@@ -55,7 +57,7 @@ Codex needs afterward: installed Dokploy version, Project/Environment/Compose ID
 
 ## HUMAN ACTION REQUIRED — GitHub configuration
 
-Repository: `Ben-001-sys/Tooltrack`, Settings → Environments → staging/production. Approval environments are created by implementation when access permits; verify required reviewers Benjamin and Emmanuel and Prevent self-review. Production/release allow only main; staging only staging. Never create deployment credentials as repository-wide secrets.
+Repository: `WB-DevWorld/Tool-Tracker`, Settings → Environments → staging/production. Approval environments are created by implementation when access permits; verify required reviewers Benjamin and Emmanuel and Prevent self-review. Production/release allow only main; staging only staging. Never create deployment credentials as repository-wide secrets.
 
 Each deployment Environment needs variables `DOKPLOY_URL` (HTTPS admin origin), `DOKPLOY_PROJECT_ID`, `DOKPLOY_ENVIRONMENT_ID`, `DOKPLOY_COMPOSE_ID`, `DOKPLOY_VERIFIER_IMAGE`, `WEB_ORIGIN`; and Environment secret `DOKPLOY_API_KEY`. Scope keys to the smallest available project/environment permission. The workflow token reads GitHub branch provenance; it is not the Dokploy GitHub App credential. Actions only patches WEB_IMAGE, API_IMAGE and its three reserved TOOLTRACK_SOURCE_REVISION / TOOLTRACK_COMPOSE_SHA256 / TOOLTRACK_DEPLOYMENT_NONCE fields. All unrelated environment text is preserved. Do not hand-edit those reserved fields or run a concurrent dashboard deployment.
 

@@ -25,7 +25,7 @@ try {
   execute('git', ['add', '.']); execute('git', ['commit', '-qm', 'approved']);
   const revision = execute('git', ['rev-parse', 'HEAD']).trim();
   writeFileSync(join(directory, 'deploy/dokploy/compose.yaml'), yaml.dump(generated));
-  const environment = `APP_NAME=${appName}\nTOOLTRACK_SOURCE_REVISION=${revision}\nTOOLTRACK_COMPOSE_SHA256=${sha256(source)}\nTOOLTRACK_DEPLOYMENT_NONCE=${crypto.randomUUID()}\nWEB_IMAGE=ghcr.io/ben-001-sys/tooltrack-web@sha256:${'c'.repeat(64)}\nAPI_IMAGE=ghcr.io/ben-001-sys/tooltrack-api@sha256:${'d'.repeat(64)}\nPRIVATE_SECRET=never-print-this-test-secret\n`;
+  const environment = `APP_NAME=${appName}\nTOOLTRACK_SOURCE_REVISION=${revision}\nTOOLTRACK_COMPOSE_SHA256=${sha256(source)}\nTOOLTRACK_DEPLOYMENT_NONCE=${crypto.randomUUID()}\nWEB_IMAGE=ghcr.io/wb-devworld/tooltrack-web@sha256:${'c'.repeat(64)}\nAPI_IMAGE=ghcr.io/wb-devworld/tooltrack-api@sha256:${'d'.repeat(64)}\nPRIVATE_SECRET=never-print-this-test-secret\n`;
   writeFileSync(join(directory, 'deploy/dokploy/.env'), environment);
   const args = ['run', '--rm', '--network', 'none', '--read-only',
     '--mount', 'type=bind,source=./.git,target=/checkout/.git,readonly',

@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/index.js';
-import { LinksService } from '../links/links.service.js';
+import { LinksService } from '../links/index.js';
 import type { CollectionDto } from './collection.dto.js';
 
 @Injectable()

@@ -7,7 +7,7 @@ import { validateManifest } from './verify-release.mjs';
 
 export function verifyCandidateRun(runId) {
   assert.match(String(runId), /^\d+$/);
-  const repository = 'Ben-001-sys/Tooltrack';
+  const repository = 'WB-DevWorld/Tool-Tracker';
   const gh = (...args) => execFileSync('gh', args, { encoding: 'utf8' });
   const run = JSON.parse(gh('api', `repos/${repository}/actions/runs/${runId}`));
   assert.equal(run.path, '.github/workflows/ci.yml');
@@ -20,7 +20,7 @@ export function verifyCandidateRun(runId) {
 
 export function loadCandidate(runId) {
   const run = verifyCandidateRun(runId);
-  const repository = 'Ben-001-sys/Tooltrack';
+  const repository = 'WB-DevWorld/Tool-Tracker';
   const gh = (...args) => execFileSync('gh', args, { encoding: 'utf8' });
   const directory = mkdtempSync(join(tmpdir(), 'tooltrack-candidate-'));
   try {
