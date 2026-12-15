@@ -27,6 +27,7 @@ jobs:
       - run: pnpm lint && pnpm typecheck && pnpm test
       - run: node --test deploy/tests/*.test.mjs
       - run: node deploy/scripts/architecture-check.mjs
+      - run: node deploy/scripts/package-checkpoint.mjs && cd tmp/checkpoint && sha256sum --check SHA256SUMS
   database:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -87,6 +88,27 @@ jobs:
   security:
     if: github.event_name != 'pull_request'
     uses: ./.github/workflows/security.yml
+  checkpoint:
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/staging' || github.ref == 'refs/heads/main')
+    needs: [required, security]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - run: node deploy/scripts/package-checkpoint.mjs
+      - run: cd tmp/checkpoint && sha256sum --check SHA256SUMS && tar -tzf *.tar.gz > /dev/null
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ToolTrack-${{ github.sha }}-${{ github.run_attempt }}
+          path: tmp/checkpoint/
+          if-no-files-found: error
+          retention-days: 90
   publish:
     if: github.repository == 'WB-DevWorld/Tool-Tracker' && github.event_name == 'push' && github.ref == 'refs/heads/staging' && vars.WB_PUBLISH_ENABLED == 'true'
     needs: [required, security]

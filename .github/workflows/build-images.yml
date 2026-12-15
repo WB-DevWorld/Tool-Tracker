@@ -57,6 +57,12 @@ jobs:
           node deploy/scripts/verify-runtime-targets.mjs
           node deploy/scripts/verify-migration-gate.mjs
           node deploy/scripts/verify-checkout-container.mjs
+      - name: Exercise private checkpoint deployment and resume
+        run: |
+          node deploy/scripts/checkpoint.mjs up --verified-images
+          node deploy/scripts/checkpoint.mjs stop
+          node deploy/scripts/checkpoint.mjs resume
+          node deploy/scripts/checkpoint.mjs stop
       - name: Scan Web image
         uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1
         with:

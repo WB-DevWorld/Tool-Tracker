@@ -136,19 +136,11 @@ function unbackedUpgradeFixture() {
   return f;
 }
 
-test('v0.1.4 explicitly approved unbacked production upgrade retains existing volumes and records risk', async () => {
+test('historic exception cannot authorize an upgrade even with all legacy inputs', async () => {
   const f = unbackedUpgradeFixture();
-  await deploy(f.manifest, 'production', f.dependencies);
-  const record = JSON.parse(f.writes.get('deployment-record.json'));
-  assert.equal(record.status, 'passed');
-  assert.equal(record.initialDeployment, false);
-  assert.equal(record.unbackedUpgrade, true);
-  assert.equal(record.backupMode, 'explicit-unbacked-upgrade');
-  assert.equal(record.releaseTag, 'v0.1.4');
-  assert.equal(f.smokeCalls(), 1);
-  assert.ok(f.calls.some(call => call.path === 'compose.saveEnvironment'));
-  assert.ok(f.calls.some(call => call.path === 'compose.deploy' && call.body.freshVolumes === false));
-  assert.ok(!f.calls.some(call => call.path === 'dockerVolume.getVolumes' || call.path === 'docker.getContainers'));
+  await assert.rejects(deploy(f.manifest, 'production', f.dependencies), /retired/);
+  assert.equal(f.calls.length, 0);
+  assert.equal(f.writes.size, 0);
 });
 
 test('unbacked upgrade rejects absent or incorrect acknowledgement, approval and release before any API call', async () => {

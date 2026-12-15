@@ -64,6 +64,22 @@ try {
   assert.equal((await fetch(`${base}/api/v1/session`)).status, 401);
   await auth('sign-in/email', { email, password: userPassword });
   assert.equal((await fetch(`${base}/api/v1/session`, { headers: { cookie } })).status, 200);
+  const api = async (path, payload) => {
+    const response = await fetch(base + '/api/v1/' + path, {
+      method: payload ? 'POST' : 'GET', headers: { cookie, origin: env.WEB_ORIGIN, 'content-type': 'application/json' },
+      body: payload ? JSON.stringify(payload) : undefined,
+    });
+    assert.ok(response.ok, path + ' returned ' + response.status);
+    return response.json();
+  };
+  const [category] = await api('categories');
+  const [department] = await api('tags');
+  const tool = await api('tools', { name: 'Recovery sample', categoryId: category.id,
+    tagIds: [department.id], accessType: 'FREE' });
+  const group = await api('collections', { name: 'Recovery collection' });
+  assert.equal(group.visibility, 'PRIVATE');
+  await api('collections/' + group.id + '/tools', { toolId: tool.id });
+  assert.equal((await api('collections/' + group.id + '/tools'))[0].id, tool.id);
   await auth('sign-out', {});
   const db = compose(['ps', '-q', 'postgres']).trim();
   const backup = docker(['exec', db, 'pg_dump', '-U', 'ci', '-d', 'tooltrack_ci', '-Fc'], { encoding: 'buffer' });
@@ -71,10 +87,16 @@ try {
   docker(['exec', '-i', db, 'pg_restore', '-U', 'ci', '-d', 'restore_verification', '--exit-on-error', '--no-owner'], { input: backup });
   const restored = docker(['exec', db, 'psql', '-U', 'ci', '-d', 'restore_verification', '-tAc', 'SELECT count(*) FROM "user"']);
   assert.ok(Number(restored.trim()) >= 1, 'Restored users missing');
+  const sample = database => docker(['exec', db, 'psql', '-U', 'ci', '-d', database, '-tAc',
+    'SELECT t.id, c.id, tt."tagId" FROM tools t JOIN tool_tags tt ON tt."toolId"=t.id JOIN tool_collection_links l ON l."toolId"=t.id JOIN collections c ON c.id=l."collectionId" WHERE t."userId"=c."userId" AND c.visibility=\'PRIVATE\' ORDER BY t.id']).trim();
+  const expected = [tool.id, group.id, department.id].join('|');
+  assert.equal(sample('restore_verification'), expected);
   compose(['restart', 'postgres', 'api', 'web'], { stdio: 'inherit' });
   compose(['up', '-d', '--wait', '--wait-timeout', '180'], { stdio: 'inherit' });
   const persisted = docker(['exec', db, 'psql', '-U', 'ci', '-d', 'tooltrack_ci', '-tAc', 'SELECT count(*) FROM "user"']);
   assert.equal(persisted, restored);
+  assert.equal(sample('tooltrack_ci'), expected);
+  console.log('PASS tool, tag and private collection relationship survived restore and restart');
   const restartedPort = compose(['port', 'web', '3000']).trim().split(':').at(-1);
   await smokeTest(`http://127.0.0.1:${restartedPort}`, { allowHttp: true });
   console.log('PASS container auth lifecycle, database persistence, restart and disposable restore');

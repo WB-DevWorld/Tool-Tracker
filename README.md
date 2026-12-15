@@ -1,7 +1,9 @@
 
 # ToolTrack
 
-ToolTrack is a software tool management application.
+ToolTrack manages a personal software catalog with department tags and private or public collections.
+
+**Start or resume** with [the WB handoff](docs/handoff/README.md). For a private local copy with Node 24 and Docker Compose v2, run `node deploy/scripts/checkpoint.mjs up`. Open http://localhost:3100 after the smoke checks pass. Keep the generated local credentials private.
 
 ## Technology stack
 
@@ -38,6 +40,7 @@ pnpm install --frozen-lockfile
 docker compose up -d
 pnpm prisma:generate
 pnpm db:deploy
+pnpm --dir apps/api exec prisma db seed
 pnpm prisma:validate
 pnpm lint
 pnpm typecheck
@@ -87,6 +90,6 @@ These scripts create only randomly named disposable test resources. Dokploy read
 
 The initial MVP includes authentication, tool management, predefined categories, search and filtering.
 
-Module Links are implemented after the core application.
+Tool and collection links are implemented. Public collections currently allow edits and deletion by any signed-in user.
 
 The dashboard is implemented last.

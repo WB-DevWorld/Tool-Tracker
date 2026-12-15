@@ -10,7 +10,7 @@ Document backup ID, database/environment, timestamp, migration state, source rel
 
 ## Disposable restore test
 
-`node deploy/scripts/verify-containers.mjs` creates a random disposable Compose project, applies both migrations, creates a test auth user, dumps with pg_dump, restores via binary stdin into a separate `restore_verification` database, checks user counts, and tests persistence through restarts. It cleans up only that random test project. This tests format compatibility and a sample record, not live backup permissions, off-server transfer or a production recovery-time objective.
+`node deploy/scripts/verify-containers.mjs` creates a random disposable Compose project, applies all migrations, creates a test auth user, dumps with pg_dump, restores via binary stdin into a separate `restore_verification` database, checks user counts and a linked tool, tag and private collection, and tests persistence through restarts. It cleans up only that random test project. This tests format compatibility and a sample record, not live backup permissions, off-server transfer or a production recovery-time objective.
 
 ## Real recovery
 
