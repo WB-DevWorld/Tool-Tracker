@@ -1,0 +1,587 @@
+[
+  {
+    "ref": "refs/heads/chore/ci-repository-readiness",
+    "sha": "efc64c689250a6d752c3e6012cec6b3f42c60260",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/heads/chore/docker-containerization",
+    "sha": "0e74cd0419e8db74f552aeed093fc1e54b802185",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/heads/chore/dokploy-github-source",
+    "sha": "591dedd9c57b6b1a0e7bd56cd9070bc6f452170f",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/heads/chore/github-ci",
+    "sha": "92c385f3796e09a526a628cb1890f892b099c044",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/heads/chore/prepare-0.1.4-production-release",
+    "sha": "0bca8b5c206da2f46466ebd6965afde4af13a562",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/heads/chore/prepare-v0.1.0-release",
+    "sha": "202c1cfb97562b9a9a089f73da54a431f5e12782",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/heads/chore/release-automation",
+    "sha": "451920eb9384d174971dde6b341645840b1b91f0",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/heads/chore/runtime-api-proxy",
+    "sha": "b0186f54b11cd3850cce82f185bba339a771acf9",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/heads/dependabot/docker/apps/api/staging/node-86e5f87",
+    "sha": "16b80d622d0da9f5e5110f7028b952e8abbaab88",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/heads/dependabot/docker/apps/web/staging/node-86e5f87",
+    "sha": "616101bff40cc08bcc32d507295382b795d72ff4",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/heads/dependabot/github_actions/staging/actions/checkout-7.0.1",
+    "sha": "09516f9b581e27642f320537af5feb78ec982a70",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/heads/dependabot/github_actions/staging/actions/download-artifact-8.0.2",
+    "sha": "fdb788b997aa45f232963459af7783bbe48cd59a",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/heads/dependabot/github_actions/staging/actions/setup-node-7.1.0",
+    "sha": "9c61cc137a589b6b990f3c7bafd2670a3bd1bac1",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/heads/dependabot/github_actions/staging/docker/build-push-action-7.4.0",
+    "sha": "1a6b6d75781b9abb3f05422e89d7cdffaac6c6a9",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/heads/dependabot/github_actions/staging/docker/setup-buildx-action-4.4.1",
+    "sha": "80e9b16c1d4b0c318b96100006fac2ce19c6aa91",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/heads/dependabot/npm_and_yarn/staging/better-auth-1.7.23",
+    "sha": "125f944e2a2bb8233423bfcc82d10df505916a23",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/heads/dependabot/npm_and_yarn/staging/nestjs/cli-12.0.13",
+    "sha": "4f79ddcbd226afd68476886cd4691a173de2a0a7",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/heads/dependabot/npm_and_yarn/staging/react-dom-19.3.1",
+    "sha": "bb02b5a0f4471883a156fb3bea6a0633ffbf969f",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/heads/dependabot/npm_and_yarn/staging/tailwindcss/turbopack-4.3.5",
+    "sha": "7f21678c3c816e99ea789ed7cce8cad2088875b1",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/heads/dependabot/npm_and_yarn/staging/types/node-26.6.6",
+    "sha": "0ff01caef6568bcdeb20e4d0a7eda01d76e548b5",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/heads/docs/staging-deploy-skip-troubleshooting",
+    "sha": "db9281c58b9f3b27524dcc78489105bdd84ace39",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/heads/docs/staging-deployment-review-checklist",
+    "sha": "6228c19c595fbdba466d0d0844bf4c9f169a36c8",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/heads/feature/auth-registration",
+    "sha": "a54e17fec282b94aabd09f3cdb406a1ae6b5bc5d",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/heads/feature/collection-owned-tools",
+    "sha": "56ba7a625162a25544280b189e10126dade36fc3",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/heads/feature/nestjs-foundation",
+    "sha": "7cd76481de3fe4a5e9c1b7033230def5d4161ee4",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/heads/feature/nextjs-foundation",
+    "sha": "29734ccb08c7b18eb849df180be1989e72c19831",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/heads/feature/postgresql-setup",
+    "sha": "63acbaacaf1542e5c1c96831cda20abf1a243590",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/heads/feature/prisma-foundation",
+    "sha": "0b37ae92e506ce2977eb70b3e5d14f7aa764a8b4",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/heads/feature/public-private-collections",
+    "sha": "146044accfa6fca1acca00a4c8e1c50b75a70421",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/heads/feature/safe-initial-production-deploy",
+    "sha": "2037fac549394d593138d5f6408c9fc74adb6b63",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/heads/feature/tool-department-tags",
+    "sha": "dfd69d749d2486cc7e00f4fd1cefeba53db9053c",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/heads/feature/tools-create-list",
+    "sha": "45a56071e0d79809ca3c90aee9b44974d64dccdc",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/heads/feature/workspace-integration",
+    "sha": "51a5fd011716e15a1978feec4e8f9c8a85966705",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/heads/fix/allow-failed-first-deploy-history",
+    "sha": "d9766236d16ca22db39d770a0aa528343588942b",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/heads/fix/collections-architecture-ownership",
+    "sha": "43eecc15683747201afb641b7c7abdb83d7a246f",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/heads/fix/deployment-workflow-dependencies",
+    "sha": "63aa0103b02f8f246a734cd873f1914c47bb4e3e",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/heads/fix/dokploy-docker-volume-label-shape",
+    "sha": "fe310763e71ab6bc96a15e96ffb511960fe7d60d",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/heads/fix/explicit-unbacked-production-upgrade-v014",
+    "sha": "8530c7aa83ebcbecbf4baec10f710fca861ba1c7",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/heads/fix/explicit-v014-no-backup-upgrade",
+    "sha": "493c3340bc6c7a665db908e53286272ba47f07e7",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/heads/fix/field-level-safe-dokploy-validation",
+    "sha": "da31f11781ba6834e85d279220e02351dd2d113b",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/heads/fix/safe-deploy-preflight-checkpoints",
+    "sha": "5e760286b6b19de97c5be006b5225c090843dd41",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/heads/fix/seed-categories-on-deploy",
+    "sha": "c348a77ddfdebf0b58aba8c4928ee7cc1162dbbc",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/heads/main",
+    "sha": "7c0db72455fb25085042fd0e8a13fd28913e033f",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/heads/staging",
+    "sha": "33871262286dd41d17898168b75fcd589e7fee37",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/pull/1/head",
+    "sha": "7cd76481de3fe4a5e9c1b7033230def5d4161ee4",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/pull/10/head",
+    "sha": "0e74cd0419e8db74f552aeed093fc1e54b802185",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/pull/11/head",
+    "sha": "5797f5479ee2b5e8eecbda7614dd834572ebd9a0",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/pull/12/head",
+    "sha": "4a30f086a8646b0abd01211c974b7427ef8d47fa",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/pull/13/head",
+    "sha": "591dedd9c57b6b1a0e7bd56cd9070bc6f452170f",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/pull/14/head",
+    "sha": "451920eb9384d174971dde6b341645840b1b91f0",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/pull/15/head",
+    "sha": "49a1b0700bc01a3ad4c15d2e4be8209640315249",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/pull/16/head",
+    "sha": "45a56071e0d79809ca3c90aee9b44974d64dccdc",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/pull/17/head",
+    "sha": "6228c19c595fbdba466d0d0844bf4c9f169a36c8",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/pull/18/head",
+    "sha": "db9281c58b9f3b27524dcc78489105bdd84ace39",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/pull/19/head",
+    "sha": "63aa0103b02f8f246a734cd873f1914c47bb4e3e",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/pull/2/head",
+    "sha": "29734ccb08c7b18eb849df180be1989e72c19831",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/pull/20/head",
+    "sha": "5e760286b6b19de97c5be006b5225c090843dd41",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/pull/21/head",
+    "sha": "da31f11781ba6834e85d279220e02351dd2d113b",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/pull/22/head",
+    "sha": "202c1cfb97562b9a9a089f73da54a431f5e12782",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/pull/23/head",
+    "sha": "fe1f5de7839feeff40df3836828798e0e4c4c066",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/pull/24/head",
+    "sha": "43eecc15683747201afb641b7c7abdb83d7a246f",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/pull/25/head",
+    "sha": "0e9b0ed579d48d259f5ec1ace7f066f7fd24f34e",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/pull/26/head",
+    "sha": "d2aa43c9da12708ec8c9e0d79faffce03d528a58",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/pull/27/head",
+    "sha": "1a6b6d75781b9abb3f05422e89d7cdffaac6c6a9",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/pull/27/merge",
+    "sha": "b659c2759c7a69ccb17359e771db67a6b83f193f",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/pull/28/head",
+    "sha": "09516f9b581e27642f320537af5feb78ec982a70",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/pull/28/merge",
+    "sha": "8e287addcb2cef3a3a6ed5b0a4d60dab69e4907a",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/pull/29/head",
+    "sha": "fdb788b997aa45f232963459af7783bbe48cd59a",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/pull/29/merge",
+    "sha": "941060abcd55634877028067b06c2283b4a108cd",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/pull/3/head",
+    "sha": "63acbaacaf1542e5c1c96831cda20abf1a243590",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/pull/30/head",
+    "sha": "9c61cc137a589b6b990f3c7bafd2670a3bd1bac1",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/pull/30/merge",
+    "sha": "8a00f03e555f6afaeb11558e402914998cff9890",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/pull/31/head",
+    "sha": "80e9b16c1d4b0c318b96100006fac2ce19c6aa91",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/pull/31/merge",
+    "sha": "91923ea4e5d616d8342454a3d24b168c2ac29e7d",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/pull/32/head",
+    "sha": "bb02b5a0f4471883a156fb3bea6a0633ffbf969f",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/pull/32/merge",
+    "sha": "88893385e4782b146c9423205ad9147eb89b6bca",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/pull/33/head",
+    "sha": "7f21678c3c816e99ea789ed7cce8cad2088875b1",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/pull/33/merge",
+    "sha": "f58c894bc971e4021d80e102eb7f07e87bef34f2",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/pull/34/head",
+    "sha": "125f944e2a2bb8233423bfcc82d10df505916a23",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/pull/34/merge",
+    "sha": "7c0586d4154576b4538e50f568d8fde19c57eb3a",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/pull/35/head",
+    "sha": "4f79ddcbd226afd68476886cd4691a173de2a0a7",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/pull/35/merge",
+    "sha": "b040ba6bdd2e8b90ce95d3a14b3032b84711dd32",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/pull/36/head",
+    "sha": "0ff01caef6568bcdeb20e4d0a7eda01d76e548b5",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/pull/36/merge",
+    "sha": "cb98bd8584bad20e1ca38596140a05eab5b71b0c",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/pull/37/head",
+    "sha": "2037fac549394d593138d5f6408c9fc74adb6b63",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/pull/38/head",
+    "sha": "d87b109d32d5a18c492766dbdd46fcebb5da8e23",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/pull/39/head",
+    "sha": "d9766236d16ca22db39d770a0aa528343588942b",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/pull/4/head",
+    "sha": "32cdddb043e4c3a8b805475d95194b953ddbe8e4",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/pull/40/head",
+    "sha": "c76fad70ca53643cede7dfa274e7c38068ef1d6d",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/pull/41/head",
+    "sha": "fe310763e71ab6bc96a15e96ffb511960fe7d60d",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/pull/42/head",
+    "sha": "76bc2c11a595af04acf43b046b8d64ea22902e87",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/pull/43/head",
+    "sha": "c348a77ddfdebf0b58aba8c4928ee7cc1162dbbc",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/pull/44/head",
+    "sha": "146044accfa6fca1acca00a4c8e1c50b75a70421",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/pull/45/head",
+    "sha": "1226c2d788b39ca98cdec299882f2b892c93c921",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/pull/46/head",
+    "sha": "dfd69d749d2486cc7e00f4fd1cefeba53db9053c",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/pull/47/head",
+    "sha": "0bca8b5c206da2f46466ebd6965afde4af13a562",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/pull/48/head",
+    "sha": "493c3340bc6c7a665db908e53286272ba47f07e7",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/pull/49/head",
+    "sha": "49ae6d432c65d6494c18203d092b2b1588bfde48",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/pull/5/head",
+    "sha": "8426bc284fb16fb6ef3db2ce5f7fe47c2cf7bee9",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/pull/50/head",
+    "sha": "3d99abd426465aa8988a99d3c9375a6e805c32fb",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/pull/51/head",
+    "sha": "8530c7aa83ebcbecbf4baec10f710fca861ba1c7",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/pull/52/head",
+    "sha": "33871262286dd41d17898168b75fcd589e7fee37",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/pull/53/head",
+    "sha": "56ba7a625162a25544280b189e10126dade36fc3",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/pull/53/merge",
+    "sha": "7d1815a29a84300de05a797280a20586ff9b713b",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/pull/54/head",
+    "sha": "616101bff40cc08bcc32d507295382b795d72ff4",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/pull/54/merge",
+    "sha": "b5d09a85a8359e81354755ea515918ac20b43235",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/pull/55/head",
+    "sha": "16b80d622d0da9f5e5110f7028b952e8abbaab88",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/pull/55/merge",
+    "sha": "82d3d1f2bfb1680ef5f56466bbc55de8ecd24467",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/pull/6/head",
+    "sha": "ea8f5f53dc48303583fa194e064b4a7b46236938",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/pull/7/head",
+    "sha": "622ef19ffc58d7969fb519272402fe26f88d88a6",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/pull/8/head",
+    "sha": "cd3b55d9773348067763c6c87b566aced6dec2a5",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/pull/9/head",
+    "sha": "46765a44ae5661e2159913f4c6c9bc788414c285",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/tags/v0.1.0",
+    "sha": "53a6ffd08731fc395e8fa93b7d5311c0aa1c2fc6",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/tags/v0.1.1",
+    "sha": "d7af972820706133bcbf987e9d0dfb194e7e66d9",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/tags/v0.1.2",
+    "sha": "35768672e4c41f15dabed063ae92796be037d36f",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/tags/v0.1.3",
+    "sha": "51ccef5876db90eeea75c22ad2b93902e3f29624",
+    "type": "commit"
+  },
+  {
+    "ref": "refs/tags/v0.1.4",
+    "sha": "7c0db72455fb25085042fd0e8a13fd28913e033f",
+    "type": "commit"
+  }
+]

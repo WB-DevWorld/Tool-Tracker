@@ -1,0 +1,142 @@
+[
+  {
+    "id": 455562340,
+    "name": "ToolTrack v0.1.4",
+    "tag_name": "v0.1.4",
+    "body": "Verified ToolTrack v0.1.4\n\nSource: 7c0db72455fb25085042fd0e8a13fd28913e033f\nCandidate: 33871262286dd41d17898168b75fcd589e7fee37\nCI run: 45193617447\nStaging: https://tooltracker-stg.benuel.dedyn.io\n\nSee the attached manifest for immutable image digests and migrations.\n\n# Changelog\n\n## [Unreleased]\n\n## [0.1.4]\n\n- Allow a one-release, explicitly approved no-backup upgrade of an existing production environment only for v0.1.4; require exact risk acknowledgement and prior successful deployment, preserve release/source protections, and record the absence of verified backup evidence.\n- Add collaborative public/private Collections: owners control visibility, and signed-in users can view, edit, contribute tools to, remove links from, and delete public collections. Private collections remain owner-only.\n- Preserve individual Tool ownership and restricted public tool summaries for cross-user collection contributions; prevent disclosure of private Tool notes and department tags.\n- Add 18 CETECH department tags, multi-tag editing, tag badges, and combined department filtering in My Tools.\n- Seed the department catalog alongside the existing categories. Keep tool tags out of collection tool summaries.\n- Automatically run the existing idempotent eight-category Prisma seed after successful database migrations in the shared staging/production Dokploy Compose migration service.\n- Block API/Web startup when migration or seeding fails; preserve existing databases, volumes, authentication secrets and deployment approval gates.\n- Test automatic initialization and repeat seeding against disposable PostgreSQL, and verify failure of either initialization stage prevents application startup.\n\n## [0.1.3]\n\n- Accept the exact Dokploy Docker volume-list label format (`Labels` as a comma-separated string) in the first-production safety preflight, while keeping support for object-shaped Docker labels.\n- Continue rejecting existing ToolTrack Compose volumes, malformed project label entries, unreadable inventory, and previous successful or uncertain deployments.\n- Add regression tests for unrelated labelled volumes, existing ToolTrack volumes and ambiguous label formatting. No application/database schema changes.\n\n## [0.1.2]\n\n- Permit **only** previous Dokploy deployments with a known `error` status during the first-production bootstrap check; never delete or rewrite deployment history.\n- Still reject any successful, cancelled, active or unrecognized deployment record, and reject pre-existing PostgreSQL volumes and project containers before environment changes.\n- Make failed Docker inventory queries and unexpected inventory formats return sanitized failure categories without exposing credentials or server responses.\n- Keep the production approval, signed release, one-time initial deployment mode and ordinary-upgrade backup requirements unchanged.\n\n## [0.1.1]\n\n- Add a manually authorized initial-production deployment mode that skips the existing-database backup requirement **only** after checking Dokploy deployment history and the target Docker host for pre-existing Compose containers and persistent database volumes.\n- Fail closed when Docker inventory cannot be read or the expected clean state cannot be verified.\n- Keep ordinary production upgrades subject to a genuine off-server backup verified within 24 hours; do not alter or automatically remove any volume.\n- Preserve peer approval, immutable image provenance, source verification and HTTPS acceptance for initial deployments.\n\n## [0.1.0]\n\n### Included in the initial release candidate\n\n- Pin root Node/pnpm toolchain and document reproducible installation.\n- Replace build-time API rewrites with a runtime origin proxy, preserving NestJS authentication authority.\n- Add standalone Web and API Dockerfiles and isolated Dokploy Compose configuration.\n- Add CI, fresh migration/auth verification, container lifecycle and restore checks.\n- Add GHCR candidate publishing, source-equivalent release promotion and approval-gated production workflow.\n- Preserve signed release manifests and provenance bundles as durable release assets for recovery after CI artifact expiration.\n- Patch deployment-helper transitive vulnerabilities and move runtime images to digest-pinned Node 24.22.3 Alpine after scan failures.\n- Add dependency/container/secret checks, deployment safeguards and operational documentation.\n- Preserve existing login development, authentication and migration history.\n- Use the official Dokploy GitHub App for source access with push Auto Deploy disabled; verify the actual checkout and generated Compose before Actions-controlled deployment.\n- Add immutable verifier command generation, source-race/tamper tests, secret-preserving image/proof updates and manual GitHub-backed setup instructions.\n- Add authenticated ToolTrack registration, login/session handling, protected Tools page, and per-user Tool create, list, view, edit and delete APIs.\n- Add categories, tool access-type filtering, search, and a shadcn/ui tool-entry dialog.\n- Add personal Collections with create, list, view, edit and delete operations, plus association and removal of existing tools in a collection.\n- Complete the first GitHub-controlled staging deployment with immutable GHCR image digests, verified checkout and generated Compose, and public HTTPS acceptance (CI run 43748556621, attempt 3).\n- Document operational fixes discovered during staging: exact Dokploy Compose path, working upstream DNS/Let's Encrypt, and category seeding.\n\n### Known limitations and follow-up operations\n\n- The Dashboard remains future work; this release candidate covers authenticated tool and collection management.\n- Initial category records currently require the idempotent Prisma seed; automated production initialization remains follow-up work.\n- Server DNS corrections were applied at runtime during staging validation and need persistent configuration before relying on certificate renewal.\n- Better Auth proxy client-IP forwarding still requires trusted-proxy configuration.\n- The live production environment, independently verifiable off-server database backup/restore, and first release/production deployment have not yet been approved or completed.\n",
+    "published_at": "2026-11-23T14:47:40Z",
+    "created_at": "2026-11-23T14:31:09Z",
+    "prerelease": false,
+    "draft": false,
+    "html_url": "https://github.com/Ben-001-sys/Tooltrack/releases/tag/v0.1.4",
+    "author": "github-actions[bot]",
+    "assets": [
+      {
+        "id": 783324504,
+        "name": "release-manifest.json",
+        "size": 1405,
+        "digest": "sha256:2e9e20bca469c852161296ceb01406880d3c49d44eff34aa7b79f5fb4b87ff84",
+        "browser_download_url": "https://github.com/Ben-001-sys/Tooltrack/releases/download/v0.1.4/release-manifest.json"
+      },
+      {
+        "id": 783324511,
+        "name": "release-manifest.sigstore.json",
+        "size": 10991,
+        "digest": "sha256:6c9cb9ce4a8d5741881fcd44c06f17b04e0b622b441924ad90bce5363005d3af",
+        "browser_download_url": "https://github.com/Ben-001-sys/Tooltrack/releases/download/v0.1.4/release-manifest.sigstore.json"
+      }
+    ]
+  },
+  {
+    "id": 448034139,
+    "name": "ToolTrack v0.1.3",
+    "tag_name": "v0.1.3",
+    "body": "Verified ToolTrack v0.1.3\n\nSource: 51ccef5876db90eeea75c22ad2b93902e3f29624\nCandidate: 76bc2c11a595af04acf43b046b8d64ea22902e87\nCI run: 44004648538\nStaging: https://tooltracker-stg.benuel.dedyn.io\n\nSee the attached manifest for immutable image digests and migrations.\n\n# Changelog\n\n## [Unreleased]\n\n## [0.1.3]\n\n- Accept the exact Dokploy Docker volume-list label format (`Labels` as a comma-separated string) in the first-production safety preflight, while keeping support for object-shaped Docker labels.\n- Continue rejecting existing ToolTrack Compose volumes, malformed project label entries, unreadable inventory, and previous successful or uncertain deployments.\n- Add regression tests for unrelated labelled volumes, existing ToolTrack volumes and ambiguous label formatting. No application/database schema changes.\n\n## [0.1.2]\n\n- Permit **only** previous Dokploy deployments with a known `error` status during the first-production bootstrap check; never delete or rewrite deployment history.\n- Still reject any successful, cancelled, active or unrecognized deployment record, and reject pre-existing PostgreSQL volumes and project containers before environment changes.\n- Make failed Docker inventory queries and unexpected inventory formats return sanitized failure categories without exposing credentials or server responses.\n- Keep the production approval, signed release, one-time initial deployment mode and ordinary-upgrade backup requirements unchanged.\n\n## [0.1.1]\n\n- Add a manually authorized initial-production deployment mode that skips the existing-database backup requirement **only** after checking Dokploy deployment history and the target Docker host for pre-existing Compose containers and persistent database volumes.\n- Fail closed when Docker inventory cannot be read or the expected clean state cannot be verified.\n- Keep ordinary production upgrades subject to a genuine off-server backup verified within 24 hours; do not alter or automatically remove any volume.\n- Preserve peer approval, immutable image provenance, source verification and HTTPS acceptance for initial deployments.\n\n## [0.1.0]\n\n### Included in the initial release candidate\n\n- Pin root Node/pnpm toolchain and document reproducible installation.\n- Replace build-time API rewrites with a runtime origin proxy, preserving NestJS authentication authority.\n- Add standalone Web and API Dockerfiles and isolated Dokploy Compose configuration.\n- Add CI, fresh migration/auth verification, container lifecycle and restore checks.\n- Add GHCR candidate publishing, source-equivalent release promotion and approval-gated production workflow.\n- Preserve signed release manifests and provenance bundles as durable release assets for recovery after CI artifact expiration.\n- Patch deployment-helper transitive vulnerabilities and move runtime images to digest-pinned Node 24.22.3 Alpine after scan failures.\n- Add dependency/container/secret checks, deployment safeguards and operational documentation.\n- Preserve existing login development, authentication and migration history.\n- Use the official Dokploy GitHub App for source access with push Auto Deploy disabled; verify the actual checkout and generated Compose before Actions-controlled deployment.\n- Add immutable verifier command generation, source-race/tamper tests, secret-preserving image/proof updates and manual GitHub-backed setup instructions.\n- Add authenticated ToolTrack registration, login/session handling, protected Tools page, and per-user Tool create, list, view, edit and delete APIs.\n- Add categories, tool access-type filtering, search, and a shadcn/ui tool-entry dialog.\n- Add personal Collections with create, list, view, edit and delete operations, plus association and removal of existing tools in a collection.\n- Complete the first GitHub-controlled staging deployment with immutable GHCR image digests, verified checkout and generated Compose, and public HTTPS acceptance (CI run 43748556621, attempt 3).\n- Document operational fixes discovered during staging: exact Dokploy Compose path, working upstream DNS/Let's Encrypt, and category seeding.\n\n### Known limitations and follow-up operations\n\n- The Dashboard remains future work; this release candidate covers authenticated tool and collection management.\n- Initial category records currently require the idempotent Prisma seed; automated production initialization remains follow-up work.\n- Server DNS corrections were applied at runtime during staging validation and need persistent configuration before relying on certificate renewal.\n- Better Auth proxy client-IP forwarding still requires trusted-proxy configuration.\n- The live production environment, independently verifiable off-server database backup/restore, and first release/production deployment have not yet been approved or completed.\n",
+    "published_at": "2026-11-17T02:58:40Z",
+    "created_at": "2026-11-17T02:39:59Z",
+    "prerelease": false,
+    "draft": false,
+    "html_url": "https://github.com/Ben-001-sys/Tooltrack/releases/tag/v0.1.3",
+    "author": "github-actions[bot]",
+    "assets": [
+      {
+        "id": 757383589,
+        "name": "release-manifest.json",
+        "size": 1239,
+        "digest": "sha256:7b45e606cfe42eb39e020a65532d3d00ca8add6bed37568f5c9e69e15569f08b",
+        "browser_download_url": "https://github.com/Ben-001-sys/Tooltrack/releases/download/v0.1.3/release-manifest.json"
+      },
+      {
+        "id": 757383588,
+        "name": "release-manifest.sigstore.json",
+        "size": 10940,
+        "digest": "sha256:0c6cfe3107e17ff7a6b6b2656f38a739a63e32398da6e49ce90cb9801a95a434",
+        "browser_download_url": "https://github.com/Ben-001-sys/Tooltrack/releases/download/v0.1.3/release-manifest.sigstore.json"
+      }
+    ]
+  },
+  {
+    "id": 447934918,
+    "name": "ToolTrack v0.1.2",
+    "tag_name": "v0.1.2",
+    "body": "Verified ToolTrack v0.1.2\n\nSource: 35768672e4c41f15dabed063ae92796be037d36f\nCandidate: c76fad70ca53643cede7dfa274e7c38068ef1d6d\nCI run: 43995380105\nStaging: https://tooltracker-stg.benuel.dedyn.io\n\nSee the attached manifest for immutable image digests and migrations.\n\n# Changelog\n\n## [Unreleased]\n\n## [0.1.2]\n\n- Permit **only** previous Dokploy deployments with a known `error` status during the first-production bootstrap check; never delete or rewrite deployment history.\n- Still reject any successful, cancelled, active or unrecognized deployment record, and reject pre-existing PostgreSQL volumes and project containers before environment changes.\n- Make failed Docker inventory queries and unexpected inventory formats return sanitized failure categories without exposing credentials or server responses.\n- Keep the production approval, signed release, one-time initial deployment mode and ordinary-upgrade backup requirements unchanged.\n\n## [0.1.1]\n\n- Add a manually authorized initial-production deployment mode that skips the existing-database backup requirement **only** after checking Dokploy deployment history and the target Docker host for pre-existing Compose containers and persistent database volumes.\n- Fail closed when Docker inventory cannot be read or the expected clean state cannot be verified.\n- Keep ordinary production upgrades subject to a genuine off-server backup verified within 24 hours; do not alter or automatically remove any volume.\n- Preserve peer approval, immutable image provenance, source verification and HTTPS acceptance for initial deployments.\n\n## [0.1.0]\n\n### Included in the initial release candidate\n\n- Pin root Node/pnpm toolchain and document reproducible installation.\n- Replace build-time API rewrites with a runtime origin proxy, preserving NestJS authentication authority.\n- Add standalone Web and API Dockerfiles and isolated Dokploy Compose configuration.\n- Add CI, fresh migration/auth verification, container lifecycle and restore checks.\n- Add GHCR candidate publishing, source-equivalent release promotion and approval-gated production workflow.\n- Preserve signed release manifests and provenance bundles as durable release assets for recovery after CI artifact expiration.\n- Patch deployment-helper transitive vulnerabilities and move runtime images to digest-pinned Node 24.22.3 Alpine after scan failures.\n- Add dependency/container/secret checks, deployment safeguards and operational documentation.\n- Preserve existing login development, authentication and migration history.\n- Use the official Dokploy GitHub App for source access with push Auto Deploy disabled; verify the actual checkout and generated Compose before Actions-controlled deployment.\n- Add immutable verifier command generation, source-race/tamper tests, secret-preserving image/proof updates and manual GitHub-backed setup instructions.\n- Add authenticated ToolTrack registration, login/session handling, protected Tools page, and per-user Tool create, list, view, edit and delete APIs.\n- Add categories, tool access-type filtering, search, and a shadcn/ui tool-entry dialog.\n- Add personal Collections with create, list, view, edit and delete operations, plus association and removal of existing tools in a collection.\n- Complete the first GitHub-controlled staging deployment with immutable GHCR image digests, verified checkout and generated Compose, and public HTTPS acceptance (CI run 43748556621, attempt 3).\n- Document operational fixes discovered during staging: exact Dokploy Compose path, working upstream DNS/Let's Encrypt, and category seeding.\n\n### Known limitations and follow-up operations\n\n- The Dashboard remains future work; this release candidate covers authenticated tool and collection management.\n- Initial category records currently require the idempotent Prisma seed; automated production initialization remains follow-up work.\n- Server DNS corrections were applied at runtime during staging validation and need persistent configuration before relying on certificate renewal.\n- Better Auth proxy client-IP forwarding still requires trusted-proxy configuration.\n- The live production environment, independently verifiable off-server database backup/restore, and first release/production deployment have not yet been approved or completed.\n",
+    "published_at": "2026-11-17T01:52:18Z",
+    "created_at": "2026-11-17T01:39:38Z",
+    "prerelease": false,
+    "draft": false,
+    "html_url": "https://github.com/Ben-001-sys/Tooltrack/releases/tag/v0.1.2",
+    "author": "github-actions[bot]",
+    "assets": [
+      {
+        "id": 757208691,
+        "name": "release-manifest.json",
+        "size": 1239,
+        "digest": "sha256:21accbba365f4cdc33640524215c761dceec32701c725af4733f820de4971675",
+        "browser_download_url": "https://github.com/Ben-001-sys/Tooltrack/releases/download/v0.1.2/release-manifest.json"
+      },
+      {
+        "id": 757208692,
+        "name": "release-manifest.sigstore.json",
+        "size": 10877,
+        "digest": "sha256:76bd75bd34dd8404e0346caa1d6da9cb73a5c47faaf949c3da9ec18434564c72",
+        "browser_download_url": "https://github.com/Ben-001-sys/Tooltrack/releases/download/v0.1.2/release-manifest.sigstore.json"
+      }
+    ]
+  },
+  {
+    "id": 447810787,
+    "name": "ToolTrack v0.1.1",
+    "tag_name": "v0.1.1",
+    "body": "Verified ToolTrack v0.1.1\n\nSource: d7af972820706133bcbf987e9d0dfb194e7e66d9\nCandidate: d87b109d32d5a18c492766dbdd46fcebb5da8e23\nCI run: 43955414422\nStaging: https://tooltracker-stg.benuel.dedyn.io\n\nSee the attached manifest for immutable image digests and migrations.\n\n# Changelog\n\n## [Unreleased]\n\n## [0.1.1]\n\n- Add a manually authorized initial-production deployment mode that skips the existing-database backup requirement **only** after checking Dokploy deployment history and the target Docker host for pre-existing Compose containers and persistent database volumes.\n- Fail closed when Docker inventory cannot be read or the expected clean state cannot be verified.\n- Keep ordinary production upgrades subject to a genuine off-server backup verified within 24 hours; do not alter or automatically remove any volume.\n- Preserve peer approval, immutable image provenance, source verification and HTTPS acceptance for initial deployments.\n\n## [0.1.0]\n\n### Included in the initial release candidate\n\n- Pin root Node/pnpm toolchain and document reproducible installation.\n- Replace build-time API rewrites with a runtime origin proxy, preserving NestJS authentication authority.\n- Add standalone Web and API Dockerfiles and isolated Dokploy Compose configuration.\n- Add CI, fresh migration/auth verification, container lifecycle and restore checks.\n- Add GHCR candidate publishing, source-equivalent release promotion and approval-gated production workflow.\n- Preserve signed release manifests and provenance bundles as durable release assets for recovery after CI artifact expiration.\n- Patch deployment-helper transitive vulnerabilities and move runtime images to digest-pinned Node 24.22.3 Alpine after scan failures.\n- Add dependency/container/secret checks, deployment safeguards and operational documentation.\n- Preserve existing login development, authentication and migration history.\n- Use the official Dokploy GitHub App for source access with push Auto Deploy disabled; verify the actual checkout and generated Compose before Actions-controlled deployment.\n- Add immutable verifier command generation, source-race/tamper tests, secret-preserving image/proof updates and manual GitHub-backed setup instructions.\n- Add authenticated ToolTrack registration, login/session handling, protected Tools page, and per-user Tool create, list, view, edit and delete APIs.\n- Add categories, tool access-type filtering, search, and a shadcn/ui tool-entry dialog.\n- Add personal Collections with create, list, view, edit and delete operations, plus association and removal of existing tools in a collection.\n- Complete the first GitHub-controlled staging deployment with immutable GHCR image digests, verified checkout and generated Compose, and public HTTPS acceptance (CI run 43748556621, attempt 3).\n- Document operational fixes discovered during staging: exact Dokploy Compose path, working upstream DNS/Let's Encrypt, and category seeding.\n\n### Known limitations and follow-up operations\n\n- The Dashboard remains future work; this release candidate covers authenticated tool and collection management.\n- Initial category records currently require the idempotent Prisma seed; automated production initialization remains follow-up work.\n- Server DNS corrections were applied at runtime during staging validation and need persistent configuration before relying on certificate renewal.\n- Better Auth proxy client-IP forwarding still requires trusted-proxy configuration.\n- The live production environment, independently verifiable off-server database backup/restore, and first release/production deployment have not yet been approved or completed.\n",
+    "published_at": "2026-11-17T00:18:21Z",
+    "created_at": "2026-11-16T21:12:34Z",
+    "prerelease": false,
+    "draft": false,
+    "html_url": "https://github.com/Ben-001-sys/Tooltrack/releases/tag/v0.1.1",
+    "author": "github-actions[bot]",
+    "assets": [
+      {
+        "id": 756981430,
+        "name": "release-manifest.json",
+        "size": 1239,
+        "digest": "sha256:9138c3a14ad64bc6692cf9cf29d6a4a9db7e475223668fa2878be5cec760914e",
+        "browser_download_url": "https://github.com/Ben-001-sys/Tooltrack/releases/download/v0.1.1/release-manifest.json"
+      },
+      {
+        "id": 756981428,
+        "name": "release-manifest.sigstore.json",
+        "size": 11081,
+        "digest": "sha256:de328644e0a792bb9b474c6652436cedd6620255aa6ffbfa98523cb4a4e6f65a",
+        "browser_download_url": "https://github.com/Ben-001-sys/Tooltrack/releases/download/v0.1.1/release-manifest.sigstore.json"
+      }
+    ]
+  },
+  {
+    "id": 447339032,
+    "name": "ToolTrack v0.1.0",
+    "tag_name": "v0.1.0",
+    "body": "Verified ToolTrack v0.1.0\n\nSource: 53a6ffd08731fc395e8fa93b7d5311c0aa1c2fc6\nCandidate: fe1f5de7839feeff40df3836828798e0e4c4c066\nCI run: 43901014036\nStaging: https://tooltracker-stg.benuel.dedyn.io\n\nSee the attached manifest for immutable image digests and migrations.\n\n# Changelog\n\nNo official ToolTrack release has been published or tagged yet. Version `0.1.0` below is prepared for review; publishing requires the approved Release workflow.\n\n## [Unreleased]\n\n- No post-`0.1.0` application changes are recorded in this preparation PR.\n\n## [0.1.0]\n\n### Included in the initial release candidate\n\n- Pin root Node/pnpm toolchain and document reproducible installation.\n- Replace build-time API rewrites with a runtime origin proxy, preserving NestJS authentication authority.\n- Add standalone Web and API Dockerfiles and isolated Dokploy Compose configuration.\n- Add CI, fresh migration/auth verification, container lifecycle and restore checks.\n- Add GHCR candidate publishing, source-equivalent release promotion and approval-gated production workflow.\n- Preserve signed release manifests and provenance bundles as durable release assets for recovery after CI artifact expiration.\n- Patch deployment-helper transitive vulnerabilities and move runtime images to digest-pinned Node 24.22.3 Alpine after scan failures.\n- Add dependency/container/secret checks, deployment safeguards and operational documentation.\n- Preserve existing login development, authentication and migration history.\n- Use the official Dokploy GitHub App for source access with push Auto Deploy disabled; verify the actual checkout and generated Compose before Actions-controlled deployment.\n- Add immutable verifier command generation, source-race/tamper tests, secret-preserving image/proof updates and manual GitHub-backed setup instructions.\n- Add authenticated ToolTrack registration, login/session handling, protected Tools page, and per-user Tool create, list, view, edit and delete APIs.\n- Add categories, tool access-type filtering, search, and a shadcn/ui tool-entry dialog.\n- Add personal Collections with create, list, view, edit and delete operations, plus association and removal of existing tools in a collection.\n- Complete the first GitHub-controlled staging deployment with immutable GHCR image digests, verified checkout and generated Compose, and public HTTPS acceptance (CI run 43748556621, attempt 3).\n- Document operational fixes discovered during staging: exact Dokploy Compose path, working upstream DNS/Let's Encrypt, and category seeding.\n\n### Known limitations and follow-up operations\n\n- The Dashboard remains future work; this release candidate covers authenticated tool and collection management.\n- Initial category records currently require the idempotent Prisma seed; automated production initialization remains follow-up work.\n- Server DNS corrections were applied at runtime during staging validation and need persistent configuration before relying on certificate renewal.\n- Better Auth proxy client-IP forwarding still requires trusted-proxy configuration.\n- The live production environment, independently verifiable off-server database backup/restore, and first release/production deployment have not yet been approved or completed.\n",
+    "published_at": "2026-11-16T17:05:46Z",
+    "created_at": "2026-11-16T16:10:42Z",
+    "prerelease": false,
+    "draft": false,
+    "html_url": "https://github.com/Ben-001-sys/Tooltrack/releases/tag/v0.1.0",
+    "author": "github-actions[bot]",
+    "assets": [
+      {
+        "id": 755687933,
+        "name": "release-manifest.json",
+        "size": 1239,
+        "digest": "sha256:ffc2fe7369adc41ec543ebf4cd47d0593bc8fc34e103e2e3e31df84750c7f145",
+        "browser_download_url": "https://github.com/Ben-001-sys/Tooltrack/releases/download/v0.1.0/release-manifest.json"
+      },
+      {
+        "id": 755687932,
+        "name": "release-manifest.sigstore.json",
+        "size": 10705,
+        "digest": "sha256:bddaceaa8ff08be0e8eae7f6af4c3c160fa8c807f4fe1d1a944dc605c051d085",
+        "browser_download_url": "https://github.com/Ben-001-sys/Tooltrack/releases/download/v0.1.0/release-manifest.sigstore.json"
+      }
+    ]
+  }
+]
