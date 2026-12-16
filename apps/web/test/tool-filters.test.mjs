@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { filterTools } from "../src/lib/tools.ts";
+import { filterTools, getCategoryEditorState } from "../src/lib/tools.ts";
 
 const finance = { id: "finance" };
 const hr = { id: "hr" };
@@ -77,4 +77,40 @@ test("no selected departments keeps tagged and untagged tools eligible", () => {
     tools[2],
     tools[6],
   ]);
+});
+
+test("category editor distinguishes loading, failure, empty, and selectable data", () => {
+  assert.deepEqual(getCategoryEditorState({ status: "loading" }, ""), {
+    status: "loading",
+    categories: [],
+    canAttemptSave: false,
+    hasValidSelection: false,
+    message: "Wait for categories to finish loading before saving.",
+  });
+  assert.equal(
+    getCategoryEditorState({ status: "error" }, "saved-category").message,
+    "Retry categories before saving this tool.",
+  );
+  assert.equal(
+    getCategoryEditorState({ status: "ready", categories: [] }, "").status,
+    "empty",
+  );
+
+  const categories = [
+    { id: "productivity", name: "Productivity", slug: "productivity" },
+  ];
+  assert.deepEqual(
+    getCategoryEditorState({ status: "ready", categories }, "productivity"),
+    {
+      status: "ready",
+      categories,
+      canAttemptSave: true,
+      hasValidSelection: true,
+      message: null,
+    },
+  );
+  assert.match(
+    getCategoryEditorState({ status: "ready", categories }, "deleted").message,
+    /no longer available/i,
+  );
 });
