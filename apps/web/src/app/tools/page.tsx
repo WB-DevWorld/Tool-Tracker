@@ -16,6 +16,7 @@ import {
   apiRequest,
   filterTools,
   type AccessFilter,
+  type CategoryCatalog,
   type Tool,
   type ToolCategory,
   type ToolTag,
@@ -56,7 +57,10 @@ export default function ToolsPage() {
   const userId = session?.user.id;
 
   const [tools, setTools] = useState<Tool[]>([]);
-  const [categories, setCategories] = useState<ToolCategory[]>([]);
+  const [categoryCatalog, setCategoryCatalog] = useState<CategoryCatalog>({
+    status: "loading",
+  });
+  const [categoryReload, setCategoryReload] = useState(0);
   const [departmentCatalog, setDepartmentCatalog] = useState<DepartmentCatalog>({
     status: "loading",
   });
@@ -77,6 +81,8 @@ export default function ToolsPage() {
   const [departmentFilter, setDepartmentFilter] = useState<string[]>([]);
 
   const [reloadKey, setReloadKey] = useState(0);
+  const categories =
+    categoryCatalog.status === "ready" ? categoryCatalog.categories : [];
 
   function refreshTools() {
     setLoading(true);
@@ -87,6 +93,11 @@ export default function ToolsPage() {
   function retryDepartments() {
     setDepartmentCatalog({ status: "loading" });
     setDepartmentReload((current) => current + 1);
+  }
+
+  function retryCategories() {
+    setCategoryCatalog({ status: "loading" });
+    setCategoryReload((current) => current + 1);
   }
 
   useEffect(() => {
@@ -102,24 +113,18 @@ export default function ToolsPage() {
 
     const controller = new AbortController();
 
-    void Promise.all([
-      apiRequest<ToolCategory[]>("/api/v1/categories", {
-        signal: controller.signal,
-      }),
-      apiRequest<Tool[]>("/api/v1/tools", {
-        signal: controller.signal,
-      }),
-    ])
-      .then(([loadedCategories, loadedTools]) => {
+    void apiRequest<Tool[]>("/api/v1/tools", {
+      signal: controller.signal,
+    })
+      .then((loadedTools) => {
         if (controller.signal.aborted) {
           return;
         }
 
-        if (!Array.isArray(loadedCategories) || !Array.isArray(loadedTools)) {
+        if (!Array.isArray(loadedTools)) {
           throw new Error("The API returned an unexpected response.");
         }
 
-        setCategories(loadedCategories);
         setTools(loadedTools);
         setLoadError(null);
       })
@@ -144,6 +149,27 @@ export default function ToolsPage() {
       controller.abort();
     };
   }, [userId, reloadKey]);
+
+  useEffect(() => {
+    if (!userId) return;
+    const controller = new AbortController();
+    void apiRequest<ToolCategory[]>("/api/v1/categories", {
+      signal: controller.signal,
+    })
+      .then((loadedCategories) => {
+        if (controller.signal.aborted) return;
+        if (!Array.isArray(loadedCategories)) {
+          throw new Error("The API returned an unexpected category response.");
+        }
+        setCategoryCatalog({ status: "ready", categories: loadedCategories });
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setCategoryCatalog({ status: "error" });
+        }
+      });
+    return () => controller.abort();
+  }, [userId, categoryReload]);
 
   useEffect(() => {
     if (!userId) return;
@@ -175,7 +201,7 @@ export default function ToolsPage() {
       }
 
       setTools([]);
-      setCategories([]);
+      setCategoryCatalog({ status: "loading" });
 
       router.replace("/login");
       router.refresh();
@@ -301,7 +327,7 @@ export default function ToolsPage() {
           <button
             type="button"
             onClick={() => setShowAddModal(true)}
-            disabled={loading || categories.length === 0}
+            disabled={loading}
             className="rounded-lg bg-indigo-600 px-5 py-3 text-sm font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             + Add Tool
@@ -364,9 +390,19 @@ export default function ToolsPage() {
                 id="category-filter"
                 value={categoryFilter}
                 onChange={(event) => setCategoryFilter(event.target.value)}
+                disabled={
+                  categoryCatalog.status !== "ready" || categories.length === 0
+                }
                 className="w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-sm text-slate-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
               >
-                <option value="ALL">All Categories</option>
+                <option value="ALL">
+                  {categoryCatalog.status === "error"
+                    ? "Categories unavailable"
+                    : categoryCatalog.status === "ready" &&
+                        categories.length === 0
+                      ? "No categories available"
+                      : "All Categories"}
+                </option>
 
                 {categories.map((category) => (
                   <option key={category.id} value={category.id}>
@@ -445,7 +481,6 @@ export default function ToolsPage() {
                     <button
                       type="button"
                       onClick={() => setShowAddModal(true)}
-                      disabled={categories.length === 0}
                       className="mt-6 rounded-lg bg-indigo-600 px-5 py-3 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
                     >
                       Add your first tool
@@ -458,7 +493,8 @@ export default function ToolsPage() {
                     <ToolCard
                       key={tool.id}
                       tool={tool}
-                      categories={categories}
+                      categoryCatalog={categoryCatalog}
+                      onRetryCategories={retryCategories}
                       departmentCatalog={departmentCatalog}
                       onRetryDepartments={retryDepartments}
                       onUpdated={(updated) => setTools((current) =>
@@ -478,7 +514,8 @@ export default function ToolsPage() {
 
       {showAddModal && (
         <AddToolModal
-          categories={categories}
+          categoryCatalog={categoryCatalog}
+          onRetryCategories={retryCategories}
           departmentCatalog={departmentCatalog}
           onRetryDepartments={retryDepartments}
           onClose={() => setShowAddModal(false)}

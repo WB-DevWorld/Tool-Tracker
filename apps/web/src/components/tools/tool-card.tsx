@@ -13,11 +13,17 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { apiRequest, type AccessType, type Tool, type ToolCategory } from "@/lib/tools";
+import {
+  apiRequest,
+  type AccessType,
+  type CategoryCatalog,
+  type Tool,
+} from "@/lib/tools";
 
 interface ToolCardProps {
   tool: Tool;
-  categories: ToolCategory[];
+  categoryCatalog: CategoryCatalog;
+  onRetryCategories: () => void;
   departmentCatalog: DepartmentCatalog;
   onRetryDepartments: () => void;
   onUpdated: (tool: Tool) => void;
@@ -56,7 +62,8 @@ function getSafeWebsiteUrl(value: string | null): string | null {
 
 export default function ToolCard({
   tool,
-  categories,
+  categoryCatalog,
+  onRetryCategories,
   departmentCatalog,
   onRetryDepartments,
   onUpdated,
@@ -261,7 +268,8 @@ export default function ToolCard({
 
       {editing && details && (
         <AddToolModal
-          categories={categories}
+          categoryCatalog={categoryCatalog}
+          onRetryCategories={onRetryCategories}
           departmentCatalog={departmentCatalog}
           onRetryDepartments={onRetryDepartments}
           tool={details}

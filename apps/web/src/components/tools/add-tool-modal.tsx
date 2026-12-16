@@ -27,13 +27,15 @@ import DepartmentPicker, { type DepartmentCatalog } from "./department-picker";
 import {
   apiRequest,
   type AccessType,
+  type CategoryCatalog,
   type CreateToolInput,
+  getCategoryEditorState,
   type Tool,
-  type ToolCategory,
 } from "@/lib/tools";
 
 interface AddToolModalProps {
-  categories: ToolCategory[];
+  categoryCatalog: CategoryCatalog;
+  onRetryCategories: () => void;
   departmentCatalog: DepartmentCatalog;
   onRetryDepartments: () => void;
   tool?: Tool;
@@ -64,7 +66,8 @@ const accessOptions: {
 ];
 
 export default function AddToolModal({
-  categories,
+  categoryCatalog,
+  onRetryCategories,
   departmentCatalog,
   onRetryDepartments,
   tool,
@@ -88,7 +91,8 @@ export default function AddToolModal({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const categoryOptions = categories.map((category) => ({
+  const categoryState = getCategoryEditorState(categoryCatalog, categoryId);
+  const categoryOptions = categoryState.categories.map((category) => ({
     value: category.id,
     label: category.name,
   }));
@@ -120,8 +124,8 @@ export default function AddToolModal({
       return;
     }
 
-    if (!categoryId) {
-      setError("Select a category.");
+    if (!categoryState.hasValidSelection) {
+      setError(categoryState.message ?? "Select a category.");
       return;
     }
 
@@ -309,33 +313,74 @@ export default function AddToolModal({
                 Category
               </Label>
 
-              <Select
-                items={categoryOptions}
-                value={categoryId || null}
-                onValueChange={(value) =>
-                  setCategoryId(value ?? "")
-                }
-                disabled={saving}
-              >
-                <SelectTrigger
-                  id="tool-category"
-                  className="w-full"
-                  aria-required="true"
-                >
-                  <SelectValue placeholder="Select a category" />
-                </SelectTrigger>
-
-                <SelectContent>
-                  {categoryOptions.map((category) => (
-                    <SelectItem
-                      key={category.value}
-                      value={category.value}
+              {categoryState.status === "loading" ? (
+                <p role="status" className="text-sm text-muted-foreground">
+                  Loading categories…
+                </p>
+              ) : categoryState.status === "error" ? (
+                <div className="grid gap-2 rounded-lg border border-destructive/30 p-3">
+                  <p role="alert" className="text-sm text-destructive">
+                    Unable to load categories. Your entries will stay in this
+                    form.
+                  </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="w-fit"
+                    onClick={onRetryCategories}
+                    disabled={saving}
+                  >
+                    Retry categories
+                  </Button>
+                </div>
+              ) : categoryState.status === "empty" ? (
+                <div className="grid gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3">
+                  <p role="alert" className="text-sm text-amber-900">
+                    No categories are available, so this tool cannot be saved.
+                  </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="w-fit"
+                    onClick={onRetryCategories}
+                    disabled={saving}
+                  >
+                    Check again
+                  </Button>
+                </div>
+              ) : (
+                <>
+                  <Select
+                    items={categoryOptions}
+                    value={categoryId || null}
+                    onValueChange={(value) => setCategoryId(value ?? "")}
+                    disabled={saving}
+                  >
+                    <SelectTrigger
+                      id="tool-category"
+                      className="w-full"
+                      aria-required="true"
                     >
-                      {category.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                      <SelectValue placeholder="Select a category" />
+                    </SelectTrigger>
+
+                    <SelectContent>
+                      {categoryOptions.map((category) => (
+                        <SelectItem key={category.value} value={category.value}>
+                          {category.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {categoryId && !categoryState.hasValidSelection && (
+                    <p role="alert" className="text-sm text-destructive">
+                      {categoryState.message}
+                    </p>
+                  )}
+                </>
+              )}
             </div>
 
             <DepartmentPicker
@@ -402,7 +447,10 @@ export default function AddToolModal({
                 {tool ? "Cancel" : "Back"}
               </Button>
 
-              <Button type="submit" disabled={saving}>
+              <Button
+                type="submit"
+                disabled={saving || !categoryState.canAttemptSave}
+              >
                 {saving ? "Saving..." : tool ? "Save changes" : "Save Tool"}
               </Button>
             </DialogFooter>
