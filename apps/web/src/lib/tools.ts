@@ -1,4 +1,3 @@
-
 export type AccessType =
   | "FREE"
   | "SUBSCRIPTION"
@@ -12,6 +11,70 @@ export interface ToolCategory {
   id: string;
   name: string;
   slug: string;
+}
+
+export type CategoryCatalog =
+  | { status: "loading" }
+  | { status: "error" }
+  | { status: "ready"; categories: ToolCategory[] };
+
+export type CategoryEditorState = {
+  status: "loading" | "error" | "empty" | "ready";
+  categories: ToolCategory[];
+  canAttemptSave: boolean;
+  hasValidSelection: boolean;
+  message: string | null;
+};
+
+export function getCategoryEditorState(
+  catalog: CategoryCatalog,
+  selectedCategoryId: string,
+): CategoryEditorState {
+  if (catalog.status === "loading") {
+    return {
+      status: "loading",
+      categories: [],
+      canAttemptSave: false,
+      hasValidSelection: false,
+      message: "Wait for categories to finish loading before saving.",
+    };
+  }
+
+  if (catalog.status === "error") {
+    return {
+      status: "error",
+      categories: [],
+      canAttemptSave: false,
+      hasValidSelection: false,
+      message: "Retry categories before saving this tool.",
+    };
+  }
+
+  if (catalog.categories.length === 0) {
+    return {
+      status: "empty",
+      categories: [],
+      canAttemptSave: false,
+      hasValidSelection: false,
+      message: "A category must be available before this tool can be saved.",
+    };
+  }
+
+  const hasValidSelection = catalog.categories.some(
+    ({ id }) => id === selectedCategoryId,
+  );
+
+  return {
+    status: "ready",
+    categories: catalog.categories,
+    canAttemptSave: true,
+    hasValidSelection,
+    message: hasValidSelection
+      ? null
+      : selectedCategoryId
+        ? "The selected category is no longer available. Choose another category."
+        : "Select a category.",
+  };
 }
 
 export interface ToolTag {
