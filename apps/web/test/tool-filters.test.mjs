@@ -120,7 +120,6 @@ test("category editor distinguishes loading, failure, empty, and selectable data
   );
 });
 
-
 test("tool list scope explains the server limit without claiming more records exist", () => {
   assert.deepEqual(getToolListScope(TOOL_LIST_LIMIT, 27), {
     summary: "Showing 27 of 100 loaded tools",
