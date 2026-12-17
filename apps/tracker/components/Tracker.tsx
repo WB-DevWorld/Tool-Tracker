@@ -1,4 +1,5 @@
 'use client'
+import { enabled } from '../lib/features'
 import { useActionFocus } from './Kit'
 import { useEffect, useState, useRef, type ReactNode } from 'react'
 import {
@@ -923,10 +924,12 @@ export default function Tracker({
       </nav>
       <div className="bottomside">
         <nav aria-label="Workspace options">
-          <button onClick={() => go('files')}>
-            <Paperclip />
-            DonLoft files
-          </button>
+          {enabled.files && (
+            <button onClick={() => go('files')}>
+              <Paperclip />
+              DonLoft files
+            </button>
+          )}
           <button onClick={() => go('bin')} aria-current={inTrash ? 'page' : undefined}>
             <Trash2 />
             Trash
@@ -1468,9 +1471,11 @@ export default function Tracker({
           {menu.key === 'profile' && (
             <>
               <b className="pop-name">{person.id === 'alex' ? profileName : person.name}</b>
-              <small>{workspace === 'personal' ? 'Personal' : person.role} · Local sample</small>
+              <small>{workspace === 'personal' ? 'Personal' : person.role}
+                {enabled.demo ? ' · Local sample' : ''}
+              </small>
               {menuButton('Profile & appearance', <SlidersHorizontal />, () => modal('Profile'))}
-              {menuButton('Connections', <Link2 />, () => modal('Connections'))}
+              {enabled.connections && menuButton('Connections', <Link2 />, () => modal('Connections'))}
               <hr />
               {menuButton('Settings', <Settings />, () => modal('Settings'))}
               {manager && menuButton('Activity', <Activity />, () => modal('Activity'))}
@@ -1910,13 +1915,17 @@ export default function Tracker({
                 <button className="wide metric" onClick={() => modal('Profile')}>
                   Profile and appearance <ChevronRight size={17} />
                 </button>
-                <button className="wide metric" onClick={() => modal('Connections')}>
-                  Connections <ChevronRight size={17} />
-                </button>
-                <button className="wide metric" onClick={() => go('files')}>
-                  DonLoft files · Local preview
-                  <ChevronRight size={17} />
-                </button>
+                {enabled.connections && (
+                  <button className="wide metric" onClick={() => modal('Connections')}>
+                    Connections <ChevronRight size={17} />
+                  </button>
+                )}
+                {enabled.files && (
+                  <button className="wide metric" onClick={() => go('files')}>
+                    DonLoft files · Local preview
+                    <ChevronRight size={17} />
+                  </button>
+                )}
                 {manager && (
                   <button className="wide metric" onClick={() => modal('Backup')}>
                     Backup and restore <ArchiveRestore size={17} />
@@ -1933,11 +1942,15 @@ export default function Tracker({
                     <ChevronRight size={17} />
                   </button>
                 )}
-                <h3>Local review</h3>
-                <p>
-                  Anyone using this browser profile can reopen your workspace. Clearing site data deletes
-                  changes. Use test data only. AccessLobby and DonLoft are not connected.
-                </p>
+                {enabled.demo && (
+                  <>
+                    <h3>Local review</h3>
+                    <p>
+                      Anyone using this browser profile can reopen your workspace. Clearing site data
+                      deletes changes. Use test data only. AccessLobby and DonLoft are not connected.
+                    </p>
+                  </>
+                )}
                 <small>
                   {offline ? 'Offline shell is ready.' : 'Offline shell is not confirmed yet.'} Use
                   Install app or Add to Home Screen if available.
