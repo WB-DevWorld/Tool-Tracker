@@ -789,9 +789,17 @@ describe('compiled API against disposable PostgreSQL', () => {
         name: 'Development Tools',
         visibility: 'PUBLIC',
       });
+      // Public means readable and open to contributions, not editable by others.
+      expect(
+        (
+          await request(collaborator, 'PATCH', path, {
+            name: 'Developer Tools',
+          })
+        ).status,
+      ).toBe(403);
       expect(
         await (
-          await request(collaborator, 'PATCH', path, {
+          await request(owner, 'PATCH', path, {
             name: 'Developer Tools',
             description: 'Shared development tools',
           })
@@ -849,8 +857,13 @@ describe('compiled API against disposable PostgreSQL', () => {
           ).status,
         ).toBe(404);
       }
+      // A non-owner cannot remove someone else's contribution, only their own.
       expect(
         (await request(contributor, 'DELETE', `${linkPath}/${saved[1].id}`))
+          .status,
+      ).toBe(403);
+      expect(
+        (await request(collaborator, 'DELETE', `${linkPath}/${saved[1].id}`))
           .status,
       ).toBe(204);
       expect(
@@ -921,7 +934,9 @@ describe('compiled API against disposable PostgreSQL', () => {
       expect(
         (await request(owner, 'PATCH', path, { visibility: 'PUBLIC' })).status,
       ).toBe(200);
-      expect((await request(collaborator, 'DELETE', path)).status).toBe(204);
+      expect((await request(collaborator, 'DELETE', path)).status).toBe(403);
+      expect((await request(owner, 'GET', path)).status).toBe(200);
+      expect((await request(owner, 'DELETE', path)).status).toBe(204);
       expect(
         await prisma.toolCollectionLink.count({
           where: { collectionId: collection.id },
