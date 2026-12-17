@@ -30,6 +30,15 @@ function initialData(): State {
     catalog: demoCatalog([...starterTemplates('team'), ...starterTemplates('personal')], initial.items),
   }
 }
+// Real accounts start empty: no sample team, files or entries.
+function accountData(): State {
+  return {
+    items: [],
+    events: [],
+    revision: 1,
+    catalog: { entries: [], collections: [], templates: starterTemplates('personal') },
+  }
+}
 export default function Home() {
   useAppearance()
   const [data, setData] = useState<State>(),
@@ -69,7 +78,7 @@ export default function Home() {
       window.scrollTo(0, 0)
     }
     function load() {
-      store.load(initialData)
+      store.load(accounts ? accountData : initialData)
         .then((next) => setData((old) => (!old || next.revision > old.revision ? next : old)))
         .catch((e) => fail(e.message))
     }
@@ -93,7 +102,7 @@ export default function Home() {
         })
         .catch(() => {})
     try {
-      choose(localStorage.getItem(SCOPE) === 'personal' ? 'personal' : 'team')
+      choose(accounts || localStorage.getItem(SCOPE) === 'personal' ? 'personal' : 'team')
       navigate()
     } catch {
       fail('Site storage is unavailable. Enable storage and reload.')
@@ -240,7 +249,7 @@ export default function Home() {
               : undefined
           }
           {...{ data: display, workspace, commit, switchSpace, notify }}
-          view={parts[0] || 'overview'}
+          view={parts[0] && enabled.view(parts[0]) ? parts[0] : 'overview'}
           collectionId={parts[0] === 'collection' ? parts[1] : undefined}
         />
       ) : role === 'Viewer' ? (

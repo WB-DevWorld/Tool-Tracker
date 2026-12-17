@@ -867,13 +867,14 @@ export default function Tracker({
         </span>
         <span>
           <b>{spaces[workspace]}</b>
-          <small>{workspace === 'team' ? person.role + ' · Demo' : 'Personal · Local'}</small>
+          <small>{workspace === 'team' ? person.role + ' · Demo' : enabled.demo ? 'Personal · Local' : 'Personal'}</small>
         </span>
         <ChevronsUpDown size={17} />
       </button>
       <nav aria-label="Workspace">
         {nav
           .filter(([k]) => workspace === 'team' || !['team', 'explore'].includes(k))
+          .filter(([k]) => enabled.view(k))
           .map(([key, name, Glyph]) => (
             <button
               key={key}
@@ -899,6 +900,7 @@ export default function Tracker({
             </button>
           ))}
       </nav>
+{enabled.collections && (
       <nav className="pinned" aria-label="Collections">
         <div className="navtitle row">
           Collections
@@ -922,6 +924,7 @@ export default function Tracker({
           <button onClick={() => startCollection()}>Create a collection</button>
         )}
       </nav>
+      )}
       <div className="bottomside">
         <nav aria-label="Workspace options">
           {enabled.files && (
@@ -1317,7 +1320,7 @@ export default function Tracker({
                       </Icon>
                     ) : (
                       <>
-                        {manager && (
+                        {manager && enabled.collections && (
                           <Icon label="Collect selected" onClick={() => adjust('Collect', ids)}>
                             <FolderPlus />
                           </Icon>
@@ -1432,14 +1435,18 @@ export default function Tracker({
           {menu.key === 'new' && (
             <>
               {menuButton('Add tool', <Boxes />, () => add('tool'))}
-              {menuButton('Add subscription', <CreditCard />, () => add('subscription'))}
-              {menuButton('New expense', <ReceiptText />, () => {
-                setMenu(undefined)
-                createExpense()
-              })}
-              {menuButton('New record', <ClipboardList />, () => add('record'))}
-              <hr />
-              {manager && menuButton('New collection', <FolderPlus />, () => startCollection())}
+              {enabled.kind('subscription') &&
+                menuButton('Add subscription', <CreditCard />, () => add('subscription'))}
+              {enabled.kind('record') &&
+                menuButton('New expense', <ReceiptText />, () => {
+                  setMenu(undefined)
+                  createExpense()
+                })}
+              {enabled.kind('record') && menuButton('New record', <ClipboardList />, () => add('record'))}
+              {enabled.collections && <hr />}
+              {enabled.collections &&
+                manager &&
+                menuButton('New collection', <FolderPlus />, () => startCollection())}
             </>
           )}
           {menu.key === 'sort' &&
@@ -1456,7 +1463,7 @@ export default function Tracker({
           {menu.key === 'workspace' && (
             <>
               <small>Switch workspace</small>
-              {(['team', 'personal'] as const).map((w) =>
+              {(['team', 'personal'] as const).filter((w) => enabled.teamWorkspace || w === 'personal').map((w) =>
                 menuButton(
                   spaces[w],
                   w === workspace ? <Check /> : w === 'team' ? <Building2 /> : <UserRound />,
@@ -1492,7 +1499,7 @@ export default function Tracker({
             ) : inTrash ? (
               <>
                 {menuButton('Restore', <RotateCcw />, () => adjust('Restore', [popupRow.id]))}
-                {planProtected(popupRow) ? (
+                {!enabled.purge ? null : planProtected(popupRow) ? (
                   <small>Retained for payment history</small>
                 ) : (
                   menuButton(
@@ -1513,11 +1520,13 @@ export default function Tracker({
                   popupRow.status === 'Active' &&
                   menuButton('Record payment', <CalendarCheck />, () => modal('payment', popupRow.id))}
                 {popupRow.kind === 'tool' &&
+                  enabled.kind('subscription') &&
                   menuButton('Add subscription', <CreditCard />, () => add('subscription', popupRow.id))}
                 {menuButton(popupRow.favorite ? 'Remove star' : 'Star', <Star />, () =>
                   toggle(popupRow),
                 )}
                 {manager &&
+                  enabled.collections &&
                   menuButton('Add to collection', <FolderPlus />, () =>
                     adjust('Collect', [popupRow.id]),
                   )}
@@ -1926,7 +1935,7 @@ export default function Tracker({
                     <ChevronRight size={17} />
                   </button>
                 )}
-                {manager && (
+                {manager && enabled.backup && (
                   <button className="wide metric" onClick={() => modal('Backup')}>
                     Backup and restore <ArchiveRestore size={17} />
                   </button>
