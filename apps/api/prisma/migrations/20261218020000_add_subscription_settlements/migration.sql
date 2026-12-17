@@ -35,3 +35,7 @@ UPDATE "workspace_subscriptions" SET "departments" = ARRAY["department"] WHERE "
 ALTER TABLE "workspace_subscriptions" ADD CONSTRAINT "workspace_subscriptions_range_check" CHECK ("basis" <> 'RANGE' OR ("upperAmount" IS NOT NULL AND "upperAmount" >= "costAmount"));
 ALTER TABLE "workspace_subscriptions" ADD CONSTRAINT "workspace_subscriptions_percentage_check" CHECK ("basis" <> 'PERCENTAGE' OR ("rate" > 0 AND "rate" <= 100 AND "baseAmount" IS NOT NULL));
 CREATE INDEX "subscription_payments_subscriptionId_sequence_idx" ON "subscription_payments"("subscriptionId", "sequence");
+
+-- A waiver records no cash, and neither does the reversal of a waiver.
+ALTER TABLE "subscription_payments" DROP CONSTRAINT "subscription_payments_amount_check";
+ALTER TABLE "subscription_payments" ADD CONSTRAINT "subscription_payments_amount_check" CHECK ("amount" > 0 OR ("amount" = 0 AND "action" IN ('WAIVER', 'REVERSAL')));
