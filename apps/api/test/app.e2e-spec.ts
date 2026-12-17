@@ -2081,18 +2081,34 @@ describe('compiled API against disposable PostgreSQL', () => {
     ).toBe(204);
     expect(await listed('')).toEqual([tools[1]]);
 
+    // Only an archived tool can be deleted for good, at its current revision.
+    expect(
+      (await call(`${at}/tools/${tools[1]}`, { method: 'DELETE' })).status,
+    ).toBe(428);
+    const remove = (id: string, revision: number) =>
+      fetch(`${base}/api/v2/workspaces${at}/tools/${id}`, {
+        method: 'DELETE',
+        headers: { origin: base, cookie: actor, 'if-match': `"${revision}"` },
+      });
+    expect((await remove(tools[1], 3)).status).toBe(409);
+    expect((await remove(tools[0], 1)).status).toBe(412);
+    expect((await remove(tools[0], 2)).status).toBe(204);
+    expect(await listed('?archived=true')).toEqual([]);
+    expect(await listed('?favorite=true')).toEqual([]);
+
     const activity = (await call(`${at}/activity?limit=3`)).body as {
       entries: { action: string; target?: { id: string } }[];
       nextCursor?: string;
     };
     expect(activity.entries.map(({ action }) => action)).toEqual([
+      'tool.deleted',
       'tool.restored',
-      'tool.archived',
       'tool.archived',
     ]);
     const older = (await call(`${at}/activity?cursor=${activity.nextCursor}`))
       .body.entries as { action: string }[];
     expect(older.map(({ action }) => action)).toEqual([
+      'tool.archived',
       'tool.created',
       'tool.created',
     ]);

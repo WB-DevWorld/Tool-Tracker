@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Header,
   Headers,
@@ -126,5 +127,23 @@ export class WorkspacesController {
     );
     etag(response, tool.revision);
     return toolBody(tool);
+  }
+
+  // Deletes an archived tool for good. Live tools must be archived first,
+  // so one mistaken click cannot destroy data.
+  @Delete(':workspaceId/tools/:toolId')
+  @HttpCode(204)
+  async remove(
+    @Session() session: UserSession,
+    @Param('workspaceId', uuid) workspaceId: string,
+    @Param('toolId', uuid) toolId: string,
+    @Headers('if-match') ifMatch: string | undefined,
+  ) {
+    await this.workspaces.deleteTool(
+      workspaceId,
+      session.user.id,
+      toolId,
+      revision(ifMatch),
+    );
   }
 }

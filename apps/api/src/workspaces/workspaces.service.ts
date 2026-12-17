@@ -354,4 +354,35 @@ export class WorkspacesService {
     if (!count) throw new Problem(412);
     return tool;
   }
+
+  async deleteTool(
+    workspaceId: string,
+    userId: string,
+    toolId: string,
+    expectedRevision: number,
+  ) {
+    await this.editor(workspaceId, userId);
+    await this.prisma.$transaction(async (tx) => {
+      const tool = await tx.workspaceTool.findFirst({
+        where: { id: toolId, workspaceId },
+        select: { revision: true, archivedAt: true },
+      });
+      if (!tool) throw unavailable();
+      if (tool.revision !== expectedRevision) throw new Problem(412);
+      if (!tool.archivedAt)
+        throw new Problem(
+          409,
+          'NOT_ARCHIVED',
+          'Move the tool to Trash before deleting it.',
+        );
+      const { count } = await tx.workspaceTool.deleteMany({
+        where: { id: toolId, workspaceId, revision: expectedRevision },
+      });
+      if (!count) throw new Problem(412);
+      await tx.workspaceFavorite.deleteMany({
+        where: { workspaceId, targetKind: TargetKind.TOOL, targetId: toolId },
+      });
+      await recordActivity(tx, workspaceId, userId, 'tool.deleted');
+    });
+  }
 }
