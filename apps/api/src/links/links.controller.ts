@@ -105,8 +105,17 @@ export class LinksController {
     @Param('toolId', uuid) toolId: string,
   ) {
     await this.prisma.$transaction(async (tx) => {
-      await this.collections.findOne(session.user.id, id, tx);
-      await this.links.remove(toolId, id, tx);
+      const collection = await this.collections.findOne(
+        session.user.id,
+        id,
+        tx,
+      );
+      await this.links.remove(
+        toolId,
+        id,
+        tx,
+        collection.userId === session.user.id ? undefined : session.user.id,
+      );
     });
   }
 }

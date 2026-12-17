@@ -37,7 +37,7 @@ const visibilityLabels = { PRIVATE: "Private", PUBLIC: "Public" } as const;
 const visibilityDescriptions = {
   PRIVATE: "Only you can access this collection.",
   PUBLIC:
-    "Every signed-in ToolTrack user can view, edit, add or remove tools, and delete this collection.",
+    "Every signed-in ToolTrack user can view it and add or remove their own tools. Only you can edit or delete it.",
 } as const;
 type Visibility = keyof typeof visibilityLabels;
 type LinkedTool = Pick<Tool, "id" | "name" | "websiteUrl" | "accessType"> & {
@@ -414,25 +414,27 @@ function CollectionWorkspace({ explore }: { explore: boolean }) {
                   <CardDescription className="whitespace-pre-wrap break-words">
                     {selected.description || "No description provided."}
                   </CardDescription>
-                  <div className="flex flex-wrap gap-2">
-                    <Button
-                      variant="outline"
-                      disabled={busy || linked === null}
-                      onClick={() => openForm(true)}
-                    >
-                      Edit collection
-                    </Button>
-                    <Button
-                      variant="destructive"
-                      disabled={busy || linked === null}
-                      onClick={() => {
-                        setError(null);
-                        setDialog("delete");
-                      }}
-                    >
-                      Delete collection
-                    </Button>
-                  </div>
+                  {selected.isOwner && (
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        variant="outline"
+                        disabled={busy || linked === null}
+                        onClick={() => openForm(true)}
+                      >
+                        Edit collection
+                      </Button>
+                      <Button
+                        variant="destructive"
+                        disabled={busy || linked === null}
+                        onClick={() => {
+                          setError(null);
+                          setDialog("delete");
+                        }}
+                      >
+                        Delete collection
+                      </Button>
+                    </div>
+                  )}
                 </CardHeader>
                 <CardContent className="grid gap-4">
                   {linked === null ? (

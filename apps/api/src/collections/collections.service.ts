@@ -8,6 +8,8 @@ import { PrismaService } from '../prisma/index.js';
 import { LinksService } from '../links/index.js';
 import type { CollectionDto } from './collection.dto.js';
 
+const OWNER_ONLY = 'Only the collection owner can change or delete it.';
+
 @Injectable()
 export class CollectionsService {
   constructor(
@@ -78,13 +80,9 @@ export class CollectionsService {
   }
 
   async update(userId: string, id: string, dto: Partial<CollectionDto>) {
+    // Only the owner changes a collection. Public means readable, not editable.
     const [collection] = await this.prisma.collection.updateManyAndReturn({
-      where: {
-        id,
-        ...(dto.visibility === undefined
-          ? this.accessibleBy(userId)
-          : { userId }),
-      },
+      where: { id, userId },
       data: {
         name: dto.name?.trim(),
         description:
@@ -95,13 +93,8 @@ export class CollectionsService {
       },
     });
     if (!collection) {
-      if (dto.visibility !== undefined) {
-        await this.findOne(userId, id);
-        throw new ForbiddenException(
-          'Only the collection owner can change visibility.',
-        );
-      }
-      throw new NotFoundException('Collection not found.');
+      await this.findOne(userId, id);
+      throw new ForbiddenException(OWNER_ONLY);
     }
     return collection;
   }
@@ -109,9 +102,12 @@ export class CollectionsService {
   remove(userId: string, id: string) {
     return this.prisma.$transaction(async (tx) => {
       const result = await tx.collection.deleteMany({
-        where: { id, ...this.accessibleBy(userId) },
+        where: { id, userId },
       });
-      if (!result.count) throw new NotFoundException('Collection not found.');
+      if (!result.count) {
+        await this.findOne(userId, id, tx);
+        throw new ForbiddenException(OWNER_ONLY);
+      }
       await this.links.removeForCollection(id, tx);
     });
   }
