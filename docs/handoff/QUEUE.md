@@ -5,7 +5,6 @@ Take the first unfinished item after confirming it still applies. One PR at a ti
 ## Now
 
 - [ ] Package `apps/tracker` for staging alongside the existing stack. **owner** (deployment configuration, needs a staging server)
-- [ ] Organization workspaces: creation, invitations and role changes. **owner** (permissions)
 
 ## Next
 
@@ -25,7 +24,8 @@ Take the first unfinished item after confirming it still applies. One PR at a ti
 - [x] `/api/v2` workspaces, members, roles and workspace tools (PR #22).
 - [x] `/api/v2` subscriptions with exact decimal amounts (PR #24), and payments, reversals and renewals (PR #25).
 - [x] `/api/v2` overview and options (PR #27).
-- [x] `/api/v2` activity feed, atomic archive and restore, and personal favorites.
+- [x] `/api/v2` activity feed, atomic archive and restore, and personal favorites (PR #28).
+- [x] Organization workspaces with invitation links, member roles and leaving. Invitations are links for now; email delivery waits for an email provider.
 - [x] Promotion of staging to main at 13ce366 (PR #26).
 
 ## Completed before 2026-12-17

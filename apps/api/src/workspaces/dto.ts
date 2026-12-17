@@ -352,3 +352,37 @@ export class ArchiveInput {
   @Type(() => RevisionTargetInput)
   targets!: RevisionTargetInput[];
 }
+
+export const ROLES = ['Supervisor', 'Staff', 'Viewer'] as const;
+export type RoleName = (typeof ROLES)[number];
+
+export class WorkspaceInput {
+  @Transform(trim)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(160)
+  name!: string;
+
+  @IsOptional()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(160)
+  timeZone?: string;
+
+  @IsOptional()
+  @IsString()
+  @Matches(/^[A-Z]{3}$/)
+  defaultCurrency?: string;
+}
+
+export class RoleInput {
+  @IsIn(ROLES)
+  role!: RoleName;
+}
+
+export class AcceptInput {
+  @IsString()
+  @MinLength(20)
+  @MaxLength(200)
+  token!: string;
+}

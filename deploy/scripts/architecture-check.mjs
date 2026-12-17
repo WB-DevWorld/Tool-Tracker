@@ -24,6 +24,7 @@ const ownership = {
   WorkspaceActivity: 'workspaces',
   WorkspaceFavorite: 'workspaces',
   WorkspaceOperation: 'workspaces',
+  WorkspaceInvitation: 'workspaces',
   User: 'auth',
   Session: 'auth',
   Account: 'auth',
