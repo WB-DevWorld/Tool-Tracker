@@ -18,12 +18,14 @@ import {
 } from 'lucide-react'
 import { type State, bytes, when } from '../lib/types'
 import { downloadVersion, visible } from '../lib/model'
+import { accountsEnabled, signIn, signUp } from '../lib/account'
 import { Brand, Modal } from './Kit'
 import Viewer from './Viewer'
 import './public.css'
 
 type Section =
   | 'Sign in'
+  | 'Create account'
   | 'Privacy and storage'
   | 'Personal workspace'
   | 'How it works'
@@ -136,6 +138,89 @@ const guides = [
   },
 ]
 
+// Email and password sign-in for server builds. The API sets the session
+// cookie; nothing about the password is kept in the browser.
+function AccountForm({ create, done, other }: { create: boolean; done: () => void; other: () => void }) {
+  const [name, setName] = useState('')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [pending, wait] = useState(false)
+  const [error, warn] = useState('')
+  async function submit(event: React.FormEvent) {
+    event.preventDefault()
+    if (pending) return
+    wait(true)
+    warn('')
+    try {
+      if (create) await signUp(name, email, password)
+      else await signIn(email, password)
+      done()
+    } catch (e) {
+      warn(e instanceof Error ? e.message : 'Something went wrong. Please try again.')
+    } finally {
+      wait(false)
+    }
+  }
+  return (
+    <form className="tt-account-form" onSubmit={submit} noValidate>
+      <div className="tt-access-icon">
+        <LockKeyhole />
+      </div>
+      <h3>{create ? 'Create your account' : 'Sign in to Tool Tracker'}</h3>
+      {create && (
+        <label className="label">
+          Name
+          <input
+            className="input"
+            autoComplete="name"
+            maxLength={120}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            required
+          />
+        </label>
+      )}
+      <label className="label">
+        Email
+        <input
+          className="input"
+          type="email"
+          autoComplete="email"
+          maxLength={254}
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          required
+        />
+      </label>
+      <label className="label">
+        Password
+        <input
+          className="input"
+          type="password"
+          autoComplete={create ? 'new-password' : 'current-password'}
+          minLength={create ? 8 : undefined}
+          maxLength={128}
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          required
+        />
+      </label>
+      {create && <small>Use at least 8 characters.</small>}
+      {error && (
+        <p className="tt-account-error" role="alert">
+          {error}
+        </p>
+      )}
+      <button className="btn primary wide" type="submit" disabled={pending || !email || !password}>
+        {pending ? 'Please wait…' : create ? 'Create account' : 'Sign in'}
+      </button>
+      <button type="button" className="text-btn tt-access-back" onClick={other}>
+        {create ? 'Already have an account? Sign in' : 'New here? Create an account'}
+      </button>
+    </form>
+  )
+}
+
 export function Entry({
   enter,
   start,
@@ -146,6 +231,7 @@ export function Entry({
   personalStarted?: boolean
 }) {
   const [section, show] = useState<Section>()
+  const accounts = accountsEnabled()
   const [pending, wait] = useState(false)
   const [error, warn] = useState('')
   function close() {
@@ -191,16 +277,22 @@ export function Entry({
             receipt from the last one.
           </p>
           <div className="tt-public-actions">
-            <button className="btn primary" onClick={enter}>
-              <Building2 /> Explore the workspace
-            </button>
-            {start && (
+            {accounts ? (
+              <button className="btn primary" onClick={() => show('Create account')}>
+                <UserRound /> Create a free account
+              </button>
+            ) : (
+              <button className="btn primary" onClick={enter}>
+                <Building2 /> Explore the workspace
+              </button>
+            )}
+            {!accounts && start && (
               <button className="text-btn" onClick={() => show('Personal workspace')}>
                 {personalLabel}
               </button>
             )}
           </div>
-          <small>Local demo · Changes stay in this browser</small>
+          <small>{accounts ? 'Already registered? Choose Sign in.' : 'Local demo · Changes stay in this browser'}</small>
         </div>
         <WeekPreview />
       </div>
@@ -224,7 +316,15 @@ export function Entry({
       </footer>
       {section && (
         <Modal key={section} title={section} close={close} styleName="tt-access">
-          {section === 'Sign in' && (
+          {accounts && (section === 'Sign in' || section === 'Create account') && (
+            <AccountForm
+              key={section}
+              create={section === 'Create account'}
+              done={enter}
+              other={() => show(section === 'Sign in' ? 'Create account' : 'Sign in')}
+            />
+          )}
+          {!accounts && section === 'Sign in' && (
             <>
               <div className="tt-access-icon">
                 <LockKeyhole />

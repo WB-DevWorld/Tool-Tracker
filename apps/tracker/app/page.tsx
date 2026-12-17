@@ -4,6 +4,7 @@ import { seed, spaces } from '../lib/seed'
 import { type State, type Workspace, type Item, LIMIT, ROOT } from '../lib/types'
 import { total } from '../lib/model'
 import { selectStore } from '../lib/store'
+import { accountsEnabled, currentAccount, signOut } from '../lib/account'
 import { Entry, Recipient } from '../components/Entry'
 import Tracker, { CollectionPreview } from '../components/Tracker'
 import { demoCatalog, resetStudio } from '../lib/demo'
@@ -16,6 +17,7 @@ import { X, WifiOff, RefreshCw } from 'lucide-react'
 
 const SCOPE = 'tt03-workspace'
 const store = selectStore(process.env.NEXT_PUBLIC_TRACKER_STORE)
+const accounts = accountsEnabled()
 function route() {
   return location.hash.slice(2).split('/')
 }
@@ -53,7 +55,11 @@ export default function Home() {
         return
       }
       const path = route()
-      if (path[0] === 'welcome') sessionStorage.setItem('tt03-signed-out', 'yes')
+      if (path[0] === 'welcome') {
+        // Leaving for the welcome page ends a real session too.
+        if (accounts && !sessionStorage.getItem('tt03-signed-out')) signOut().catch(() => {})
+        sessionStorage.setItem('tt03-signed-out', 'yes')
+      }
       go(
         sessionStorage.getItem('tt03-signed-out') && !['s', 'collection-preview'].includes(path[0])
           ? ['welcome']
@@ -75,6 +81,16 @@ export default function Home() {
     }
     load()
     network()
+    // Server builds open the workspace only for a signed-in account.
+    if (accounts)
+      currentAccount()
+        .then((account) => {
+          if (account) return
+          sessionStorage.setItem('tt03-signed-out', 'yes')
+          if (route()[0] !== 'welcome') location.hash = '/welcome'
+          else go(['welcome'])
+        })
+        .catch(() => {})
     try {
       choose(localStorage.getItem(SCOPE) === 'personal' ? 'personal' : 'team')
       navigate()
@@ -146,7 +162,8 @@ export default function Home() {
   }
   function enter() {
     sessionStorage.removeItem('tt03-signed-out')
-    switchSpace('team')
+    // A real account starts in its own workspace, not the shared sample.
+    switchSpace(accounts ? 'personal' : 'team')
   }
   function switchSpace(w: Workspace) {
     choose(w)
