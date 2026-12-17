@@ -1488,6 +1488,161 @@ describe('compiled API against disposable PostgreSQL', () => {
     expect(theirs.entries.map(({ id }) => id)).not.toContain(workspace);
   });
 
+  it('records v2 subscriptions with exact money, real dates and workspace-only tools', async () => {
+    cookie = '';
+    expect(
+      (
+        await post(
+          'sign-up/email',
+          {
+            email: `payer-${crypto.randomUUID()}@example.com`,
+            password,
+            name: 'Payer',
+          },
+          '192.0.2.56',
+        )
+      ).ok,
+    ).toBe(true);
+    const payer = cookie;
+    const v2 = (
+      path: string,
+      init: {
+        method?: string;
+        body?: object;
+        headers?: Record<string, string>;
+      } = {},
+    ) =>
+      fetch(`${base}/api/v2/workspaces${path}`, {
+        method: init.method ?? 'GET',
+        headers: {
+          origin: base,
+          cookie: payer,
+          ...(init.body ? { 'content-type': 'application/json' } : {}),
+          ...init.headers,
+        },
+        body: init.body ? JSON.stringify(init.body) : undefined,
+      });
+    const create = (path: string, body: object) =>
+      v2(path, {
+        method: 'POST',
+        body,
+        headers: { 'idempotency-key': crypto.randomUUID() },
+      });
+    const {
+      entries: [workspace],
+    } = (await (await v2('')).json()) as { entries: { id: string }[] };
+    const base2 = `/${workspace.id}`;
+    const tool = (await (
+      await create(`${base2}/tools`, {
+        name: 'Dispatch app',
+        category: 'Utilities',
+        access: 'Subscription',
+        status: 'Active',
+      })
+    ).json()) as { id: string };
+    const phone = {
+      name: 'Dispatch phone service',
+      category: 'Utilities',
+      department: 'Operations',
+      toolId: null,
+      status: 'Active',
+      cost: { amount: '250.00', currency: 'GHS' },
+      cycle: 'Monthly',
+      renewal: '2027-01-31',
+      plan: 'Business',
+      seats: 3,
+    };
+    const created = await create(`${base2}/subscriptions`, phone);
+    expect(created.status).toBe(201);
+    expect(created.headers.get('etag')).toBe('"1"');
+    const subscription = (await created.json()) as { id: string };
+    expect(subscription).toMatchObject({
+      ...phone,
+      anchorDay: 31,
+      revision: 1,
+    });
+
+    for (const invalid of [
+      { ...phone, cost: { amount: '250.001', currency: 'GHS' } },
+      { ...phone, cost: { amount: '-1', currency: 'GHS' } },
+      { ...phone, cost: { amount: '1', currency: 'ZZZ' } },
+      { ...phone, renewal: '2027-02-30' },
+      { ...phone, seats: 0 },
+      { ...phone, toolId: crypto.randomUUID() },
+      { ...phone, cycle: 'Daily' },
+    ])
+      expect((await create(`${base2}/subscriptions`, invalid)).status).toBe(
+        422,
+      );
+
+    const yen = (await (
+      await create(`${base2}/subscriptions`, {
+        ...phone,
+        name: 'Design suite',
+        toolId: tool.id,
+        cost: { amount: '1200', currency: 'JPY' },
+        cycle: 'Yearly',
+        renewal: '2027-06-15',
+      })
+    ).json()) as { id: string; cost: { amount: string }; toolId: string };
+    expect(yen.cost.amount).toBe('1200');
+    expect(yen.toolId).toBe(tool.id);
+
+    const ids = async (query: string) =>
+      (
+        (await (await v2(`${base2}/subscriptions${query}`)).json()) as {
+          entries: { id: string }[];
+        }
+      ).entries.map(({ id }) => id);
+    expect(await ids('?dueBy=2027-02-01')).toEqual([subscription.id]);
+    expect(await ids('?currency=JPY')).toEqual([yen.id]);
+    expect(await ids(`?toolId=${tool.id}`)).toEqual([yen.id]);
+    expect(await ids('?q=business&sort=name')).toEqual([
+      yen.id,
+      subscription.id,
+    ]);
+    expect((await v2(`${base2}/subscriptions?dueBy=2027-02-30`)).status).toBe(
+      400,
+    );
+
+    const path = `${base2}/subscriptions/${subscription.id}`;
+    const moved = await v2(path, {
+      method: 'PUT',
+      body: { ...phone, renewal: '2027-03-15', status: 'Paused' },
+      headers: { 'if-match': '"1"' },
+    });
+    expect(moved.status).toBe(200);
+    expect(await moved.json()).toMatchObject({
+      revision: 2,
+      anchorDay: 15,
+      status: 'Paused',
+    });
+    expect(
+      (
+        await v2(path, {
+          method: 'PUT',
+          body: phone,
+          headers: { 'if-match': '"1"' },
+        })
+      ).status,
+    ).toBe(412);
+
+    cookie = '';
+    await post(
+      'sign-up/email',
+      {
+        email: `onlooker-${crypto.randomUUID()}@example.com`,
+        password,
+        name: 'Onlooker',
+      },
+      '192.0.2.57',
+    );
+    const onlooker = await fetch(`${base}/api/v2/workspaces${path}`, {
+      headers: { origin: base, cookie },
+    });
+    expect(onlooker.status).toBe(404);
+  });
+
   it('seeds all CETECH departments and default categories idempotently', async () => {
     const prisma = new PrismaClient({
       adapter: new PrismaPg({

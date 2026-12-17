@@ -6,13 +6,11 @@ import {
   Headers,
   HttpCode,
   Param,
-  ParseUUIDPipe,
   Post,
   Put,
   Query,
   Res,
   UseFilters,
-  ValidationPipe,
 } from '@nestjs/common';
 import type { Response } from 'express';
 
@@ -20,44 +18,9 @@ import { Session } from '@thallesp/nestjs-better-auth';
 import type { UserSession } from '@thallesp/nestjs-better-auth';
 
 import { PageQuery, ToolInput, ToolListQuery } from './dto.js';
-import { Problem, ProblemFilter, fieldErrors } from './problem.js';
+import { ProblemFilter } from './problem.js';
+import { body, etag, idempotencyKey, query, revision, uuid } from './pipes.js';
 import { WorkspacesService, toolBody } from './workspaces.service.js';
-
-const options = {
-  whitelist: true,
-  forbidNonWhitelisted: true,
-  transform: true,
-};
-const query = new ValidationPipe({
-  ...options,
-  exceptionFactory: (errors) =>
-    new Problem(
-      400,
-      'INVALID_REQUEST',
-      'The request is not valid.',
-      fieldErrors(errors),
-    ),
-});
-const body = new ValidationPipe({
-  ...options,
-  exceptionFactory: (errors) =>
-    new Problem(
-      422,
-      'VALIDATION_FAILED',
-      'Some fields need attention.',
-      fieldErrors(errors),
-    ),
-});
-const uuid = new ParseUUIDPipe({
-  exceptionFactory: () =>
-    new Problem(404, 'NOT_FOUND', 'This item is unavailable.'),
-});
-const UUID =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
-function etag(response: Response, revision: number) {
-  response.setHeader('ETag', `"${revision}"`);
-}
 
 // Tracker v2: workspace-scoped tools for the v0.3 frontend. Every route checks
 // membership on the server; the client never names the acting user.
@@ -92,16 +55,10 @@ export class WorkspacesController {
     @Body(body) input: ToolInput,
     @Res({ passthrough: true }) response: Response,
   ) {
-    if (!key || !UUID.test(key))
-      throw new Problem(
-        400,
-        'IDEMPOTENCY_KEY_REQUIRED',
-        'Send a UUID Idempotency-Key header.',
-      );
     const tool = await this.workspaces.createTool(
       workspaceId,
       session.user.id,
-      key.toLowerCase(),
+      idempotencyKey(key),
       input,
     );
     etag(response, tool.revision);
@@ -135,19 +92,11 @@ export class WorkspacesController {
     @Body(body) input: ToolInput,
     @Res({ passthrough: true }) response: Response,
   ) {
-    if (!ifMatch) throw new Problem(428);
-    const match = /^"([0-9]{1,9})"$/.exec(ifMatch);
-    if (!match)
-      throw new Problem(
-        400,
-        'INVALID_IF_MATCH',
-        'If-Match must be a quoted revision, such as "5".',
-      );
     const tool = await this.workspaces.updateTool(
       workspaceId,
       session.user.id,
       toolId,
-      Number(match[1]),
+      revision(ifMatch),
       input,
     );
     etag(response, tool.revision);

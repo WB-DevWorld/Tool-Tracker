@@ -1,0 +1,332 @@
+import { Injectable } from '@nestjs/common';
+
+import { PrismaService } from '../prisma/index.js';
+import {
+  BillingCycle,
+  Prisma,
+  SubscriptionStatus,
+} from '../generated/prisma/client.js';
+
+import {
+  type Cycle,
+  PAGE_DEFAULT,
+  type SubscriptionInput,
+  type SubscriptionListQuery,
+  type SubscriptionStatusName,
+} from './dto.js';
+import {
+  dateKey,
+  decodeCursor,
+  digest,
+  encodeCursor,
+  unavailable,
+} from './paging.js';
+import { Problem, type ProblemField } from './problem.js';
+import { WorkspacesService } from './workspaces.service.js';
+
+const statusToDb: Record<SubscriptionStatusName, SubscriptionStatus> = {
+  Active: SubscriptionStatus.ACTIVE,
+  Paused: SubscriptionStatus.PAUSED,
+  Cancelled: SubscriptionStatus.CANCELLED,
+};
+const statusFromDb: Record<SubscriptionStatus, SubscriptionStatusName> = {
+  ACTIVE: 'Active',
+  PAUSED: 'Paused',
+  CANCELLED: 'Cancelled',
+};
+const cycleToDb: Record<Cycle, BillingCycle> = {
+  Weekly: BillingCycle.WEEKLY,
+  Monthly: BillingCycle.MONTHLY,
+  Quarterly: BillingCycle.QUARTERLY,
+  Yearly: BillingCycle.YEARLY,
+};
+const cycleFromDb: Record<BillingCycle, Cycle> = {
+  WEEKLY: 'Weekly',
+  MONTHLY: 'Monthly',
+  QUARTERLY: 'Quarterly',
+  YEARLY: 'Yearly',
+};
+
+const currencies = new Set(Intl.supportedValuesOf('currency'));
+
+// Minor-unit digits for an ISO 4217 currency, or undefined when unknown.
+export function currencyDigits(code: string) {
+  if (!currencies.has(code)) return undefined;
+  return new Intl.NumberFormat('en', {
+    style: 'currency',
+    currency: code,
+  }).resolvedOptions().maximumFractionDigits;
+}
+
+// A calendar date as stored in a DATE column (UTC midnight).
+export function calendarDate(value: string) {
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return Number.isNaN(date.getTime()) ||
+    date.toISOString().slice(0, 10) !== value
+    ? undefined
+    : date;
+}
+
+type SubscriptionRow = Prisma.WorkspaceSubscriptionGetPayload<object>;
+
+export function subscriptionBody(row: SubscriptionRow) {
+  return {
+    id: row.id,
+    revision: row.revision,
+    updatedAt: row.updatedAt.toISOString(),
+    archivedAt: row.archivedAt?.toISOString() ?? null,
+    name: row.name,
+    description: row.description,
+    category: row.category,
+    ...(row.department ? { department: row.department } : {}),
+    toolId: row.toolId,
+    status: statusFromDb[row.status],
+    cost: {
+      amount: row.costAmount.toFixed(currencyDigits(row.currency) ?? 2),
+      currency: row.currency,
+    },
+    cycle: cycleFromDb[row.cycle],
+    renewal: row.renewal.toISOString().slice(0, 10),
+    plan: row.plan,
+    seats: row.seats,
+    anchorDay: row.anchorDay,
+  };
+}
+
+@Injectable()
+export class SubscriptionsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly workspaces: WorkspacesService,
+  ) {}
+
+  // Checks the parts class-validator cannot: currency precision, real
+  // calendar dates and that a linked tool is in the same workspace.
+  private async fields(workspaceId: string, input: SubscriptionInput) {
+    const errors: ProblemField[] = [];
+    const digits = currencyDigits(input.cost.currency);
+    if (digits === undefined)
+      errors.push({ pointer: '/cost/currency', code: 'unknownCurrency' });
+    else if ((input.cost.amount.split('.')[1] ?? '').length > digits)
+      errors.push({ pointer: '/cost/amount', code: 'precision' });
+    const renewal = calendarDate(input.renewal);
+    if (!renewal) errors.push({ pointer: '/renewal', code: 'invalidDate' });
+    const toolId = input.toolId ?? null;
+    if (
+      toolId &&
+      !(await this.prisma.workspaceTool.findFirst({
+        where: { id: toolId, workspaceId },
+        select: { id: true },
+      }))
+    )
+      errors.push({ pointer: '/toolId', code: 'unknownTool' });
+    if (errors.length || !renewal)
+      throw new Problem(
+        422,
+        'VALIDATION_FAILED',
+        'Some fields need attention.',
+        errors,
+      );
+    return {
+      name: input.name,
+      description: input.description ?? '',
+      category: input.category,
+      department: input.department ?? null,
+      toolId,
+      status: statusToDb[input.status],
+      costAmount: new Prisma.Decimal(input.cost.amount),
+      currency: input.cost.currency,
+      cycle: cycleToDb[input.cycle],
+      renewal,
+      plan: input.plan,
+      seats: input.seats,
+    };
+  }
+
+  async list(
+    workspaceId: string,
+    userId: string,
+    query: SubscriptionListQuery,
+  ) {
+    await this.workspaces.role(workspaceId, userId);
+    const limit = query.limit ?? PAGE_DEFAULT;
+    const sort = query.sort ?? 'modified';
+    const filters: Prisma.WorkspaceSubscriptionWhereInput[] = [
+      { workspaceId },
+      { archivedAt: query.archived ? { not: null } : null },
+    ];
+    if (query.q)
+      filters.push({
+        OR: [
+          { name: { contains: query.q, mode: 'insensitive' } },
+          { description: { contains: query.q, mode: 'insensitive' } },
+          { plan: { contains: query.q, mode: 'insensitive' } },
+        ],
+      });
+    if (query.category) filters.push({ category: query.category });
+    if (query.department) filters.push({ department: query.department });
+    if (query.toolId) filters.push({ toolId: query.toolId });
+    if (query.status) filters.push({ status: statusToDb[query.status] });
+    if (query.currency) filters.push({ currency: query.currency });
+    if (query.dueBy) {
+      const dueBy = calendarDate(query.dueBy);
+      if (!dueBy)
+        throw new Problem(400, 'INVALID_REQUEST', 'The request is not valid.', [
+          { pointer: '/dueBy', code: 'invalidDate' },
+        ]);
+      filters.push({ renewal: { lte: dueBy } });
+    }
+    const {
+      q,
+      category,
+      department,
+      archived,
+      toolId,
+      status,
+      dueBy,
+      currency,
+    } = query;
+    const scope = digest([
+      'subscriptions',
+      userId,
+      workspaceId,
+      {
+        q,
+        category,
+        department,
+        archived,
+        toolId,
+        status,
+        dueBy,
+        currency,
+        sort,
+      },
+    ]).slice(0, 24);
+    if (query.cursor) {
+      const [key, id] = decodeCursor(query.cursor, scope);
+      filters.push(
+        sort === 'name'
+          ? { OR: [{ name: { gt: key } }, { name: key, id: { gt: id } }] }
+          : {
+              OR: [
+                { updatedAt: { lt: dateKey(key) } },
+                { updatedAt: dateKey(key), id: { lt: id } },
+              ],
+            },
+      );
+    }
+    const rows = await this.prisma.workspaceSubscription.findMany({
+      where: { AND: filters },
+      orderBy:
+        sort === 'name'
+          ? [{ name: 'asc' }, { id: 'asc' }]
+          : [{ updatedAt: 'desc' }, { id: 'desc' }],
+      take: limit + 1,
+    });
+    const page = rows.slice(0, limit);
+    const last = page.at(-1);
+    return {
+      entries: page.map(subscriptionBody),
+      ...(rows.length > limit && last
+        ? {
+            nextCursor: encodeCursor(scope, [
+              sort === 'name' ? last.name : last.updatedAt.toISOString(),
+              last.id,
+            ]),
+          }
+        : {}),
+    };
+  }
+
+  async get(workspaceId: string, userId: string, id: string) {
+    await this.workspaces.role(workspaceId, userId);
+    const row = await this.prisma.workspaceSubscription.findFirst({
+      where: { id, workspaceId },
+    });
+    if (!row) throw unavailable();
+    return row;
+  }
+
+  async create(
+    workspaceId: string,
+    userId: string,
+    idempotencyKey: string,
+    input: SubscriptionInput,
+  ) {
+    await this.workspaces.editor(workspaceId, userId);
+    const data = await this.fields(workspaceId, input);
+    const requestHash = digest({
+      ...data,
+      costAmount: data.costAmount.toString(),
+    });
+    const key = {
+      workspaceId_createdById_idempotencyKey: {
+        workspaceId,
+        createdById: userId,
+        idempotencyKey,
+      },
+    };
+    const replay = async () => {
+      const earlier = await this.prisma.workspaceSubscription.findUnique({
+        where: key,
+      });
+      if (earlier && earlier.requestHash !== requestHash)
+        throw new Problem(
+          409,
+          'IDEMPOTENCY_KEY_REUSED',
+          'This Idempotency-Key was already used for a different request.',
+        );
+      return earlier ?? undefined;
+    };
+    const earlier = await replay();
+    if (earlier) return earlier;
+    try {
+      return await this.prisma.workspaceSubscription.create({
+        data: {
+          ...data,
+          anchorDay: data.renewal.getUTCDate(),
+          workspaceId,
+          createdById: userId,
+          idempotencyKey,
+          requestHash,
+        },
+      });
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        const raced = await replay();
+        if (raced) return raced;
+      }
+      throw error;
+    }
+  }
+
+  async update(
+    workspaceId: string,
+    userId: string,
+    id: string,
+    expectedRevision: number,
+    input: SubscriptionInput,
+  ) {
+    await this.workspaces.editor(workspaceId, userId);
+    const current = await this.prisma.workspaceSubscription.findFirst({
+      where: { id, workspaceId },
+    });
+    if (!current) throw unavailable();
+    if (current.revision !== expectedRevision) throw new Problem(412);
+    const data = await this.fields(workspaceId, input);
+    // Setting a new renewal date explicitly also sets a new anchor day.
+    const anchorDay =
+      data.renewal.getTime() === current.renewal.getTime()
+        ? current.anchorDay
+        : data.renewal.getUTCDate();
+    const { count } = await this.prisma.workspaceSubscription.updateMany({
+      where: { id, workspaceId, revision: expectedRevision },
+      data: { ...data, anchorDay, revision: { increment: 1 } },
+    });
+    if (!count) throw new Problem(412);
+    return this.get(workspaceId, userId, id);
+  }
+}

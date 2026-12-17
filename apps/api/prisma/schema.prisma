@@ -226,8 +226,9 @@ model Workspace {
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
 
-  members WorkspaceMember[]
-  tools   WorkspaceTool[]
+  members       WorkspaceMember[]
+  tools         WorkspaceTool[]
+  subscriptions WorkspaceSubscription[]
 
   @@map("workspaces")
 }
@@ -264,9 +265,60 @@ model WorkspaceTool {
   requestHash    String            @db.Char(64)
   createdAt      DateTime          @default(now())
   updatedAt      DateTime          @updatedAt
+  subscriptions  WorkspaceSubscription[]
 
   @@unique([workspaceId, createdById, idempotencyKey])
   @@index([workspaceId, updatedAt, id])
   @@index([workspaceId, name, id])
   @@map("workspace_tools")
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  PAUSED
+  CANCELLED
+}
+
+enum BillingCycle {
+  WEEKLY
+  MONTHLY
+  QUARTERLY
+  YEARLY
+}
+
+// An agreement the workspace pays for. It can stand alone or point at one tool
+// in the same workspace. Cost is per billing cycle for the whole agreement.
+model WorkspaceSubscription {
+  id             String             @id @default(uuid()) @db.Uuid
+  workspaceId    String             @db.Uuid
+  workspace      Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  toolId         String?            @db.Uuid
+  tool           WorkspaceTool?     @relation(fields: [toolId], references: [id], onDelete: SetNull)
+  revision       Int                @default(1)
+  name           String             @db.VarChar(160)
+  description    String             @default("") @db.VarChar(4000)
+  category       String             @db.VarChar(160)
+  department     String?            @db.VarChar(160)
+  status         SubscriptionStatus
+  costAmount     Decimal            @db.Decimal(20, 6)
+  currency       String             @db.Char(3)
+  cycle          BillingCycle
+  renewal        DateTime           @db.Date
+  // Day of month the schedule keeps after a short month.
+  anchorDay      Int
+  plan           String             @db.VarChar(160)
+  seats          Int
+  archivedAt     DateTime?
+  createdById    String
+  idempotencyKey String             @db.Uuid
+  requestHash    String             @db.Char(64)
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+
+  @@unique([workspaceId, createdById, idempotencyKey])
+  @@index([workspaceId, updatedAt, id])
+  @@index([workspaceId, name, id])
+  @@index([workspaceId, renewal])
+  @@index([toolId])
+  @@map("workspace_subscriptions")
 }
