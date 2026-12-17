@@ -1,0 +1,448 @@
+/* Local view controls */
+.vx-strip,
+.vx-layout,
+.vx-layout button,
+.vx-chips,
+.vx-chips button,
+.vx-bookmark,
+.vx-pages,
+.vx-filename,
+.vx-saved,
+.vx-tags button,
+.vx-tile,
+.vx-board h3,
+.vx-timeline h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.vx-strip {
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 0 0 16px;
+  justify-content: space-between;
+}
+.panel .vx-strip {
+  padding-inline: 22px;
+}
+.vx-layout {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.vx-layout button,
+.vx-bookmark,
+.vx-tags button,
+.vx-chips button {
+  font-size: 0.875rem;
+  font-weight: 540;
+  padding: 7px 10px;
+  min-height: 35px;
+  border-radius: 8px;
+  color: var(--muted);
+}
+.vx-layout button:hover,
+.vx-bookmark:hover,
+.vx-tags button:hover,
+.vx-line:hover,
+.vx-tile:hover,
+.vx-saved button:hover {
+  background: var(--subtle);
+  color: var(--ink);
+}
+.vx-layout button[aria-pressed='true'],
+.vx-chips button:not(.text-btn),
+.vx-tags button[aria-pressed='true'] {
+  background: var(--bluewash);
+  color: var(--primary);
+}
+.vx-bookmark {
+  color: var(--primary);
+  gap: 6px;
+}
+.vx-chips {
+  flex-basis: 100%;
+  flex-wrap: wrap;
+}
+.vx-chips button {
+  max-width: 100%;
+  font-size: 0.84rem;
+  min-height: 32px;
+}
+.vx-chips button:hover {
+  box-shadow: 0 0 0 1px var(--primary) inset;
+}
+.vx-saved {
+  margin-top: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.vx-saved button:first-child {
+  flex: 1;
+  padding: 10px 6px;
+  border-radius: 8px;
+  text-align: left;
+  font-size: 0.925rem;
+  overflow-wrap: anywhere;
+}
+.vx-saved small {
+  margin-top: 4px;
+}
+.vx-name {
+  margin: 18px 0 8px;
+}
+.vx-wide {
+  width: min(620px, calc(100vw - 24px));
+}
+.vx-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin: 14px 0;
+}
+.vx-grid select.input,
+.vx-filter {
+  appearance: none;
+  padding-right: 35px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23667085' stroke-width='1.7'%3E%3Cpath d='m5 8 5 5 5-5'/%3E%3C/svg%3E");
+  background-size: 18px;
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  text-overflow: ellipsis;
+}
+.vx-tags {
+  border: 0;
+  margin: 18px 0 6px;
+  padding: 0;
+  max-height: 220px;
+  overflow: auto;
+  min-width: 0;
+}
+.vx-tags legend {
+  font-size: 0.9rem;
+  font-weight: 550;
+  padding: 0;
+  margin: 0 0 6px;
+}
+.vx-tags button {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  margin: 4px 6px 4px 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+}
+.vx-tags button[aria-pressed='true'] {
+  border-color: currentColor;
+}
+.modal .vx-actions {
+  position: sticky;
+  bottom: -1px;
+  justify-content: space-between;
+  background: var(--surface, white);
+  padding-top: 10px;
+  padding-bottom: 8px;
+  margin-top: 14px;
+  z-index: 2;
+  flex-wrap: wrap;
+}
+.vx-pick {
+  padding: 24px;
+  margin: 22px 0 15px;
+  border: 1px dashed var(--muted);
+  border-radius: 12px;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  text-align: center;
+}
+.vx-pick svg {
+  color: var(--primary);
+}
+.vx-pick input {
+  font-size: 0.85rem;
+}
+.vx-filename,
+.vx-pages {
+  justify-content: space-between;
+  margin: 15px 0;
+}
+.vx-filename button {
+  flex: none;
+}
+.vx-check {
+  display: grid;
+  grid-template-columns: 1.8rem minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px;
+  border-bottom: 1px solid var(--line);
+  padding: 12px 2px;
+  overflow-wrap: anywhere;
+  font-size: 0.9rem;
+}
+.vx-check > small:last-child {
+  max-width: 10rem;
+  text-align: right;
+}
+.vx-filter {
+  margin: 12px 0 6px;
+}
+.vx-check .danger {
+  color: var(--warn);
+}
+.vx-check .accent {
+  color: var(--primary);
+}
+.vx-line {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) minmax(0, 0.7fr) 94px;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 18px;
+  border-top: 1px solid var(--line);
+  font-size: 0.925rem;
+  width: 100%;
+  text-align: left;
+}
+.vx-line .tool-logo {
+  width: 28px;
+  height: 28px;
+  font-size: 0.9rem;
+}
+.vx-line .tool-logo img,
+.vx-line .tool-logo svg {
+  max-width: 21px;
+  max-height: 21px;
+}
+.vx-line .status {
+  justify-self: end;
+}
+.vx-board {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(235px, 100%), 1fr));
+  align-items: start;
+  gap: 12px;
+  padding: 0 0 16px;
+}
+.panel .vx-board {
+  padding-inline: 16px;
+}
+.vx-board section {
+  background: var(--subtle);
+  border-radius: 13px;
+  padding: 12px;
+  min-width: 0;
+}
+.vx-tile {
+  width: 100%;
+  border: 1px solid var(--line);
+  padding: 14px;
+  background: var(--surface, white);
+  text-align: left;
+  align-items: flex-start;
+  border-radius: 12px;
+  font-size: 0.94rem;
+  overflow-wrap: anywhere;
+  gap: 12px;
+  margin-top: 10px;
+}
+.vx-tile:hover {
+  border-color: var(--primary);
+}
+.vx-tile small {
+  margin-top: 3px;
+}
+.vx-board h3,
+.vx-timeline h3 {
+  font-size: 0.9rem;
+  font-weight: 600;
+  letter-spacing: normal;
+}
+.vx-board h3 span,
+.vx-timeline h3 span {
+  font-size: 0.8rem;
+  color: var(--muted);
+  font-weight: 500;
+}
+.vx-timeline {
+  padding: 6px 18px 20px;
+}
+.vx-timeline section {
+  margin-left: 7px;
+  border-left: 1px solid var(--line);
+  padding: 18px 0 0;
+}
+.vx-timeline h3 {
+  margin-left: -5px;
+  margin-bottom: 12px;
+  gap: 12px;
+}
+.vx-timeline h3:before {
+  display: block;
+  content: '';
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--primary);
+}
+.vx-timeline .vx-line {
+  margin-left: 18px;
+  padding-inline: 0;
+  width: calc(100% - 18px);
+}
+@media (max-width: 980px) {
+  .vx-layout button:not([aria-pressed='true']) span {
+    display: none;
+  }
+  .vx-layout button,
+  .vx-bookmark,
+  .vx-tags button {
+    min-height: 40px;
+  }
+}
+@media (max-width: 680px) {
+  .panel .vx-strip {
+    padding-inline: 12px;
+  }
+  .vx-layout button,
+  .vx-bookmark {
+    padding: 8px;
+    min-width: 36px;
+    justify-content: center;
+  }
+  .vx-layout,
+  .vx-strip {
+    gap: 4px;
+  }
+  .vx-bookmark span {
+    display: none;
+  }
+  .vx-line {
+    grid-template-columns: 28px minmax(0, 1fr) auto;
+    padding: 9px 12px;
+    gap: 3px 9px;
+  }
+  .vx-line .tool-logo,
+  .vx-line .status {
+    grid-row: span 2;
+  }
+  .vx-line .status {
+    grid-column: 3;
+    grid-row: 1/3;
+  }
+  .vx-line small {
+    grid-column: 2;
+  }
+  .vx-timeline {
+    padding-inline: 11px;
+  }
+  .vx-timeline .vx-line {
+    margin-left: 10px;
+    width: calc(100% - 10px);
+  }
+  .vx-check > small:last-child {
+    max-width: 7rem;
+  }
+}
+@media (max-width: 460px) {
+  .vx-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .vx-layout button {
+    font-size: 0.82rem;
+    gap: 5px;
+  }
+  .vx-actions .btn {
+    padding-inline: 11px;
+  }
+}
+@media (max-width: 380px) {
+  .vx-layout button span {
+    display: none;
+  }
+  .vx-grid select,
+  .vx-grid input {
+    font-size: 1rem;
+  }
+}
+.vx-columns {
+  margin: 12px 0;
+  font-size: 0.9rem;
+}
+.vx-columns summary {
+  cursor: pointer;
+  padding: 8px 0;
+  color: var(--primary);
+  font-weight: 600;
+}
+.vx-columns > div {
+  max-height: 200px;
+  overflow: auto;
+  padding: 8px 0;
+  display: grid;
+  gap: 6px;
+}
+.vx-columns label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  overflow-wrap: anywhere;
+}
+.vx-columns input {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+.vx-confirm {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.vx-table {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.vx-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+.vx-table table th,
+.vx-table table td {
+  text-align: left;
+  padding: 12px 14px;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+  min-width: 8rem;
+  max-width: 18rem;
+  font-weight: 450;
+}
+.vx-table table thead th {
+  color: var(--muted);
+  background-color: var(--subtle);
+  font-weight: 520;
+  font-size: 0.85rem;
+}
+.vx-table table th:has(.selection),
+.vx-table table td:has(.selection) {
+  width: 44px;
+  min-width: 44px;
+}
+.vx-table th[scope='row'] button {
+  min-width: 10rem;
+  display: flex;
+  text-align: left;
+  align-items: center;
+  gap: 8px;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+.vx-table th[scope='row'] button:hover {
+  color: var(--primary);
+}
+.vx-table tbody tr:hover {
+  background: var(--subtle);
+}

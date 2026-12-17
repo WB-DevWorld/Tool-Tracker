@@ -1,0 +1,5 @@
+Tool Tracker frontend evaluation 0.3.0
+Independent review source revision c33a853532c798f223f27447afd09b8810571da0
+The compiled application is in out/. Site-specific hosting metadata is excluded.
+The demo uses fictional, browser-local data. This package carries no saved workspace.
+Read docs/review-v03.md and README.md to begin.
