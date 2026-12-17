@@ -15,6 +15,7 @@ import { authClient } from "@/lib/auth-client";
 import {
   apiRequest,
   filterTools,
+  getToolListScope,
   type AccessFilter,
   type CategoryCatalog,
   type Tool,
@@ -232,6 +233,8 @@ export default function ToolsPage() {
     categoryFilter,
     departmentFilter,
   );
+
+  const toolListScope = getToolListScope(tools.length, filteredTools.length);
 
   if (sessionPending) {
     return (
@@ -451,10 +454,16 @@ export default function ToolsPage() {
           ) : (
             <>
               <div className="mb-5 flex items-center justify-between gap-3">
-                <p className="text-sm text-slate-600">
-                  Showing <strong>{filteredTools.length}</strong> of{" "}
-                  <strong>{tools.length}</strong> loaded tools
-                </p>
+                <div className="max-w-2xl">
+                  <p className="text-sm text-slate-600">
+                    {toolListScope.summary}
+                  </p>
+                  {toolListScope.limitNotice && (
+                    <p className="mt-1 text-xs leading-5 text-amber-700">
+                      {toolListScope.limitNotice}
+                    </p>
+                  )}
+                </div>
 
                 <button
                   type="button"

@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { filterTools, getCategoryEditorState } from "../src/lib/tools.ts";
+import {
+  TOOL_LIST_LIMIT,
+  filterTools,
+  getCategoryEditorState,
+  getToolListScope,
+} from "../src/lib/tools.ts";
 
 const finance = { id: "finance" };
 const hr = { id: "hr" };
@@ -113,4 +118,16 @@ test("category editor distinguishes loading, failure, empty, and selectable data
     getCategoryEditorState({ status: "ready", categories }, "deleted").message,
     /no longer available/i,
   );
+});
+
+test("tool list scope explains the server limit without claiming more records exist", () => {
+  assert.deepEqual(getToolListScope(TOOL_LIST_LIMIT, 27), {
+    summary: "Showing 27 of 100 loaded tools",
+    limitNotice:
+      "This view loads up to 100 of your most recently added tools. Search and filters apply only to these loaded tools.",
+  });
+  assert.deepEqual(getToolListScope(99, 27), {
+    summary: "Showing 27 of 99 loaded tools",
+    limitNotice: null,
+  });
 });
