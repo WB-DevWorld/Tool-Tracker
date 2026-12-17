@@ -1,0 +1,1082 @@
+'use client'
+import { useState, useRef, type FormEvent } from 'react'
+import {
+  Check,
+  ClipboardCheck,
+  Folder,
+  UserRoundPlus,
+  Users,
+  Search,
+  UserRoundCheck,
+  Building2,
+  LockKeyhole,
+  Plus,
+  ShieldCheck,
+  Eye,
+  History,
+  Link2,
+} from 'lucide-react'
+import {
+  type Role,
+  type Member,
+  roleOf,
+  canEdit,
+  identity,
+  visibleToMember,
+  branches,
+  switchMember,
+  inviteMember,
+  addBranch,
+  changeAccess,
+  memberAction,
+  reviewRecord,
+  reviewSignature,
+  reviewState,
+  changeCollection,
+  publishedTools,
+} from '../lib/team'
+import type { Catalog, Collection, Entry, RecordItem, Tool } from '../lib/tracker'
+import { Modal } from './Kit'
+import { Revisions } from './Revisions'
+import { reviewTimeline } from '../lib/revisions'
+import type { Item } from '../lib/types'
+import './team.css'
+
+type Props = {
+  catalog: Catalog
+  update: (catalog: Catalog, action: string) => Promise<unknown>
+}
+
+const labels = {
+  Supervisor: 'Manage members, oversee all branches and review submissions.',
+  Staff: 'Edit your branch’s unassigned items or your own work. Submit completed records for review.',
+  Viewer: 'Read your branch’s records and shared items. Editing and approvals are disabled.',
+}
+
+function useAction(update: Props['update']) {
+  const lock = useRef(false)
+  const [busy, pending] = useState(false),
+    [error, warn] = useState('')
+  async function run(change: () => Catalog, message: string, after?: () => void) {
+    if (lock.current) return
+    lock.current = true
+    pending(true)
+    warn('')
+    try {
+      const next = change()
+      const result = await update(next, message)
+      if (result !== false) after?.()
+    } catch (e) {
+      warn(e instanceof Error ? e.message : 'Your changes could not be saved. Try again.')
+    } finally {
+      pending(false)
+      lock.current = false
+    }
+  }
+  return { busy, error, run, reset: () => warn('') }
+}
+function Avatar({ member }: { member: Member }) {
+  return (
+    <span className={'tm-avatar tm-' + member.role} aria-hidden>
+      {member.name
+        .split(/\s+/)
+        .slice(0, 2)
+        .map((x) => x[0])
+        .join('')
+        .toUpperCase()}
+    </span>
+  )
+}
+function date(at: number) {
+  return new Date(at).toLocaleString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+}
+export function TeamFields({ catalog, initial }: { catalog: Catalog; initial?: Entry }) {
+  const team = catalog.team,
+    member = identity(catalog)
+  const admin = member.role === 'Supervisor'
+  const [branch, chooseBranch] = useState(admin || initial?.id ? initial?.branch || '' : member.branch)
+  const [assigned, assign] = useState(admin ? initial?.assignee || '' : member.name)
+  if (!team) return null
+  if (!admin)
+    return (
+      <div className="ed-full tm-assigned">
+        <UserRoundCheck size={17} />
+        <span>
+          {member.name} · {branch || 'All branches'}
+        </span>
+        <input type="hidden" name="assignee" value={assigned} />
+        <input type="hidden" name="branch" value={branch} />
+      </div>
+    )
+  const people = team.members.filter(
+    (m) => m.state === 'Active' && m.role !== 'Viewer' && (!branch || !m.branch || m.branch === branch),
+  )
+  return (
+    <>
+      <label className="label">
+        Branch
+        <select
+          name="branch"
+          className="input"
+          value={branch}
+          onChange={(e) => {
+            const b = e.target.value
+            chooseBranch(b)
+            if (b && team.members.some((m) => m.name === assigned && !!m.branch && m.branch !== b))
+              assign('')
+          }}
+        >
+          <option value="">All branches</option>
+          {branches(catalog).map((b) => (
+            <option key={b}>{b}</option>
+          ))}
+        </select>
+      </label>
+      <label className="label">
+        Assigned to
+        <select
+          name="assignee"
+          className="input"
+          value={assigned}
+          onChange={(e) => assign(e.target.value)}
+        >
+          <option value="">Unassigned</option>
+          {assigned && !people.some((m) => m.name === assigned) && (
+            <option value={assigned}>{assigned} · unavailable</option>
+          )}
+          {people.map((m) => (
+            <option key={m.id} value={m.name}>
+              {m.name}
+              {m.branch ? ' · ' + m.branch : ''}
+            </option>
+          ))}
+        </select>
+      </label>
+    </>
+  )
+}
+export function Workflow({
+  catalog,
+  update,
+  row,
+  files = [],
+  showFile,
+}: Props & { row: RecordItem; files?: Item[]; showFile?: (file: Item, version?: string) => void }) {
+  const { busy, error, run } = useAction(update)
+  const [note, setNote] = useState('')
+  const [acknowledged, acknowledge] = useState(() => reviewSignature(row))
+  if (!catalog.team || row.workspace !== 'team' || row.deleted || !visibleToMember(catalog, row))
+    return null
+  const state = reviewState(row),
+    current = identity(catalog)
+  const supervisor = current.role === 'Supervisor'
+  const submitted = state === 'Submitted'
+  const approved = state === 'Approved'
+  const editable = canEdit(catalog, row)
+  const { versions, visible } = reviewTimeline(row, supervisor ? undefined : current.branch)
+  const history = visible.reverse()
+  const stale = acknowledged !== reviewSignature(row)
+  function act(action: 'Submit' | 'Approve' | 'Return' | 'Reopen') {
+    const verb = {
+      Submit: 'Submitted',
+      Approve: 'Approved',
+      Return: 'Returned',
+      Reopen: 'Reopened',
+    }[action]
+    let saved = ''
+    run(
+      () => {
+        const latest = catalog.entries.find((e) => e.id === row.id)
+        if (stale || reviewSignature(latest) !== acknowledged)
+          throw Error('Reopen the record to review the latest changes.')
+        const result = reviewRecord(catalog, row.id, action, note)
+        saved = reviewSignature(result.entries.find((e) => e.id === row.id))
+        return result
+      },
+      verb + ' · ' + row.name,
+      () => {
+        acknowledge(saved)
+        setNote('')
+      },
+    )
+  }
+  return (
+    <section className="tm-workflow" aria-label="Approval workflow">
+      <div className="tm-line">
+        <h3>Review</h3>
+        <span className={'tm-pill tm-' + state}>{state === 'Submitted' ? 'In review' : state}</span>
+      </div>
+      <small>
+        {row.branch || 'All branches'} · {row.assignee || 'Unassigned'}
+      </small>
+      {state === 'Returned' && history[0] === row.reviews?.at(-1) && history[0]?.note && (
+        <p className="tm-feedback">{history[0].note}</p>
+      )}
+      {versions.length > 0 && (
+        <Revisions
+          key={row.id + ':' + versions.length + ':' + history.length}
+          versions={versions}
+          entries={catalog.entries.filter((e) => visibleToMember(catalog, e))}
+          files={files}
+          showFile={showFile}
+        />
+      )}
+      {current.role === 'Viewer' ? (
+        <small>View only · Editing and approval actions are unavailable.</small>
+      ) : stale ? (
+        <div role="alert">
+          <p>This record has changed. Review the latest version before continuing.</p>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              acknowledge(reviewSignature(row))
+              setNote('')
+            }}
+          >
+            Review latest changes
+          </button>
+        </div>
+      ) : submitted && !supervisor ? (
+        <small>Waiting for a supervisor. This submission is locked.</small>
+      ) : approved && !supervisor ? (
+        <small>Approved records are locked. A supervisor can reopen this record.</small>
+      ) : !submitted && !approved && !editable ? (
+        <small>Only the assignee or supervisor can submit this record.</small>
+      ) : !submitted && !approved && row.status === 'Draft' ? (
+        <small>Set this record to Complete before submitting it.</small>
+      ) : (
+        <>
+          <label className="label">
+            {supervisor && (submitted || approved) ? 'Review note' : 'Note for supervisor'}
+            <textarea
+              className="input"
+              placeholder={
+                approved
+                  ? 'Reason for reopening'
+                  : submitted
+                    ? 'Required when returning for changes'
+                    : 'Optional note'
+              }
+              rows={2}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              maxLength={500}
+            />
+          </label>
+          <div className="tm-actions">
+            {approved ? (
+              <button className="btn" disabled={busy} onClick={() => act('Reopen')}>
+                Reopen for changes
+              </button>
+            ) : submitted ? (
+              <>
+                <button className="btn" disabled={busy} onClick={() => act('Return')}>
+                  Return for changes
+                </button>
+                <button className="btn primary" disabled={busy} onClick={() => act('Approve')}>
+                  <Check />
+                  Approve
+                </button>
+              </>
+            ) : (
+              <button className="btn primary" disabled={busy} onClick={() => act('Submit')}>
+                {state === 'Returned' ? 'Resubmit' : 'Submit for review'}
+              </button>
+            )}
+          </div>
+        </>
+      )}
+      {error && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
+      {history.length > 0 && (
+        <details>
+          <summary>Review history ({history.length})</summary>
+          {history.map((event, i) => (
+            <div className="tm-log" key={i}>
+              <strong>
+                {event.state} · {event.by}
+              </strong>
+              <small>{date(event.at)}</small>
+              {event.note && <p>{event.note}</p>}
+            </div>
+          ))}
+        </details>
+      )}
+    </section>
+  )
+}
+
+type TeamDialog = 'invite' | 'access' | 'branch' | 'revoke' | null
+
+export function Team({ catalog, update, open }: Props & { open: (entry: Entry) => void }) {
+  const { busy, error, run, reset } = useAction(update)
+  const [modal, setModal] = useState<TeamDialog>(null)
+  const [target, setTarget] = useState<Member>()
+  const [branch, filter] = useState('')
+  const [queue, tab] = useState('Submitted')
+  const team = catalog.team
+  if (!team)
+    return (
+      <section className="panel tm-empty">
+        <Users size={30} />
+        <h2>Team workspace</h2>
+        <p>Switch to Studio North to review submissions and manage members.</p>
+      </section>
+    )
+  const current = identity(catalog)
+  const manager = current.role === 'Supervisor'
+  const visibleBranch = manager ? branch : current.branch
+  const members = team.members.filter(
+    (m) =>
+      (!visibleBranch || !m.branch || m.branch === visibleBranch) && (manager || m.state === 'Active'),
+  )
+  const items = catalog.entries
+    .filter(
+      (e): e is RecordItem =>
+        e.kind === 'record' &&
+        e.workspace === 'team' &&
+        !e.deleted &&
+        visibleToMember(catalog, e) &&
+        (!visibleBranch || !e.branch || e.branch === visibleBranch),
+    )
+    .sort((a, b) => b.modified - a.modified)
+  const todo = items.filter((e) => reviewState(e) === 'Submitted')
+  const filtered = items.filter((e) => queue === 'All' || queue === reviewState(e))
+  function show(value: TeamDialog) {
+    reset()
+    setModal(value)
+  }
+  function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    const d = new FormData(e.currentTarget)
+    const str = (key: string) => String(d.get(key) ?? '').trim()
+    if (modal === 'invite') {
+      run(
+        () =>
+          inviteMember(catalog, {
+            name: str('name'),
+            email: str('email'),
+            role: str('role') as Role,
+            department: str('department'),
+            branch: str('branch'),
+          }),
+        'Local invitation created',
+        () => show(null),
+      )
+    } else if (modal === 'access' && target) {
+      run(
+        () =>
+          changeAccess(catalog, target.id, {
+            role: str('role') as Role,
+            department: str('department'),
+            branch: str('branch'),
+          }),
+        'Updated access for ' + target.name,
+        () => {
+          filter('')
+          show(null)
+        },
+      )
+    } else if (modal === 'branch') {
+      run(
+        () => addBranch(catalog, str('name')),
+        'Added branch',
+        () => show(null),
+      )
+    } else if (modal === 'revoke' && target) {
+      run(
+        () => memberAction(catalog, target.id, 'Revoke'),
+        'Access revoked for ' + target.name,
+        () => show(null),
+      )
+    }
+  }
+  return (
+    <div className="tm-area">
+      <section className="panel tm-panel">
+        <div className="tm-line">
+          <div className="tm-person">
+            <Avatar member={current} />
+            <div>
+              <h2>{current.name}</h2>
+              <small>
+                {current.role} · {current.department} · {current.branch || 'All branches'}
+              </small>
+            </div>
+          </div>
+          <label className="tm-profile">
+            Sample profile
+            <select
+              className="input"
+              aria-label="Switch sample profile"
+              value={current.id}
+              disabled={busy}
+              onChange={(e) => {
+                const key = e.target.value
+                run(
+                  () => switchMember(catalog, key),
+                  'Changed sample profile',
+                  () => {
+                    filter('')
+                    tab('Submitted')
+                  },
+                )
+              }}
+            >
+              {team.members
+                .filter((m) => m.state === 'Active')
+                .map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name} · {m.role}
+                  </option>
+                ))}
+            </select>
+          </label>
+        </div>
+        <div className="tm-note">
+          <ShieldCheck size={18} />
+          <span>{labels[current.role]} Profile changes and invitations are local simulations.</span>
+        </div>
+      </section>
+      {!modal && error && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
+      <div className="tm-line">
+        <div className="tm-person">
+          <Building2 size={18} />
+          {manager ? (
+            <select
+              className="input"
+              value={branch}
+              onChange={(e) => filter(e.target.value)}
+              aria-label="Filter by branch"
+            >
+              <option value="">All branches</option>
+              {team.branches.map((b) => (
+                <option key={b}>{b}</option>
+              ))}
+            </select>
+          ) : (
+            <strong>{visibleBranch} branch</strong>
+          )}
+        </div>
+        {manager && (
+          <div className="tm-actions">
+            <button className="btn" onClick={() => show('branch')}>
+              <Plus />
+              Add branch
+            </button>
+            <button className="btn primary" onClick={() => show('invite')}>
+              <UserRoundPlus />
+              Invite member
+            </button>
+          </div>
+        )}
+      </div>
+      <div className="tm-columns">
+        <section className="panel tm-panel">
+          <div className="tm-line">
+            <h2>Record reviews</h2>
+            <span className="tm-pill tm-Submitted">{todo.length} waiting</span>
+          </div>
+          <div className="tm-tabs" role="group" aria-label="Review queue">
+            {['Submitted', 'Returned', 'Approved', 'All'].map((key) => (
+              <button key={key} aria-pressed={queue === key} onClick={() => tab(key)}>
+                {key === 'Submitted' ? 'In review' : key}
+              </button>
+            ))}
+          </div>
+          {filtered.length ? (
+            filtered.map((item) => (
+              <button key={item.id} className="tm-row tm-record" onClick={() => open(item)}>
+                <span>
+                  <strong>{item.name}</strong>
+                  <small>
+                    {item.assignee || 'Unassigned'} · {item.branch || 'All branches'}
+                  </small>
+                  {reviewTimeline(item, manager ? undefined : current.branch).versions.length > 1 && (
+                    <small className="tm-comparable">Compare versions</small>
+                  )}
+                </span>
+                <span className={'tm-pill tm-' + reviewState(item)}>
+                  {item.status === 'Draft' ? 'Draft' : reviewState(item)}
+                </span>
+              </button>
+            ))
+          ) : (
+            <div className="tm-empty">
+              <ClipboardCheck size={30} />
+              <h3>{queue === 'Submitted' ? 'No pending reviews' : 'No matching records'}</h3>
+              <small>
+                {current.role === 'Viewer'
+                  ? 'This branch has no records in this view.'
+                  : 'Open a completed record to submit it for review.'}
+              </small>
+              {queue !== 'All' && (
+                <button className="text-btn" onClick={() => tab('All')}>
+                  View all records
+                </button>
+              )}
+            </div>
+          )}
+        </section>
+        <section className="panel tm-panel">
+          <div className="tm-line">
+            <h2>Members</h2>
+            <small>{members.filter((m) => m.state === 'Active').length} active</small>
+          </div>
+          {members.map((m) => (
+            <div className="tm-row" key={m.id}>
+              <div className="tm-person">
+                <Avatar member={m} />
+                <div>
+                  <strong>
+                    {m.name}
+                    {m.id === current.id && ' (you)'}
+                  </strong>
+                  <small>
+                    {m.role} · {m.department} · {m.branch || 'All branches'}
+                  </small>
+                  {m.state !== 'Active' && <span className="tm-pill">{m.state}</span>}
+                </div>
+              </div>
+              {manager && m.id !== current.id && m.state !== 'Revoked' && (
+                <div className="tm-actions">
+                  {m.state === 'Invited' && (
+                    <button
+                      className="text-btn"
+                      disabled={busy}
+                      onClick={() =>
+                        run(
+                          () => memberAction(catalog, m.id, 'Activate'),
+                          'Simulated acceptance for ' + m.name,
+                        )
+                      }
+                    >
+                      Simulate acceptance
+                    </button>
+                  )}
+                  {m.state === 'Active' && (
+                    <button
+                      className="text-btn"
+                      disabled={busy}
+                      aria-label={'Manage access for ' + m.name}
+                      onClick={() => {
+                        setTarget(m)
+                        show('access')
+                      }}
+                    >
+                      Manage access
+                    </button>
+                  )}
+                  <button
+                    className="text-btn danger"
+                    disabled={busy}
+                    aria-label={'Revoke access for ' + m.name}
+                    onClick={() => {
+                      setTarget(m)
+                      show('revoke')
+                    }}
+                  >
+                    Revoke
+                  </button>
+                </div>
+              )}
+            </div>
+          ))}
+        </section>
+      </div>
+      {manager && (
+        <details className="panel tm-panel">
+          <summary>
+            <History size={17} /> Member and branch history
+          </summary>
+          {team.activity.length ? (
+            team.activity.map((x, i) => (
+              <div key={i} className="tm-log">
+                {x.message}
+                <small>{date(x.at)}</small>
+              </div>
+            ))
+          ) : (
+            <small>No membership changes yet.</small>
+          )}
+        </details>
+      )}
+      {modal && (
+        <Modal
+          title={
+            modal === 'invite'
+              ? 'Invite member'
+              : modal === 'branch'
+                ? 'Add branch'
+                : modal === 'access'
+                  ? 'Manage access'
+                  : 'Revoke access'
+          }
+          close={() => show(null)}
+        >
+          <form className="tm-form" onSubmit={submit}>
+            {modal === 'invite' || modal === 'access' ? (
+              <>
+                {modal === 'access' ? (
+                  <div>
+                    <strong>{target?.name}</strong>
+                    <small>
+                      Changing a role affects this profile immediately. Existing assignments stay in
+                      their original branch. Reassign open work as needed.
+                    </small>
+                  </div>
+                ) : (
+                  <>
+                    <small>
+                      Use fictional details. This invitation stays in the browser and sends no email.
+                    </small>
+                    <label className="label">
+                      Full name
+                      <input name="name" className="input" maxLength={60} required />
+                    </label>
+                    <label className="label">
+                      Sample email
+                      <input
+                        type="email"
+                        className="input"
+                        name="email"
+                        placeholder="name@example.com"
+                        required
+                        maxLength={120}
+                      />
+                    </label>
+                  </>
+                )}
+                <label className="label">
+                  Branch
+                  <select
+                    name="branch"
+                    className="input"
+                    defaultValue={modal === 'access' ? target?.branch : branch || team.branches[0]}
+                  >
+                    {team.branches.map((b) => (
+                      <option key={b}>{b}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="label">
+                  Department
+                  <input
+                    className="input"
+                    name="department"
+                    required
+                    defaultValue={modal === 'access' ? target?.department : 'Operations'}
+                    maxLength={40}
+                  />
+                </label>
+                <label className="label">
+                  Role
+                  <select
+                    name="role"
+                    className="input"
+                    defaultValue={modal === 'access' ? target?.role : 'Staff'}
+                  >
+                    <option>Staff</option>
+                    <option>Viewer</option>
+                  </select>
+                </label>
+              </>
+            ) : modal === 'branch' ? (
+              <label className="label">
+                Branch name
+                <input className="input" name="name" required maxLength={48} />
+              </label>
+            ) : (
+              <p>
+                Revoke access for {target?.name}? Their sample profile will be disabled. Previous records
+                and review history will remain available.
+              </p>
+            )}
+            {error && (
+              <p role="alert" className="error">
+                {error}
+              </p>
+            )}
+            <footer>
+              <button type="button" className="btn" onClick={() => show(null)}>
+                Cancel
+              </button>
+              <button className={'btn primary' + (modal === 'revoke' ? ' danger' : '')} disabled={busy}>
+                {modal === 'invite'
+                  ? 'Create invitation'
+                  : modal === 'branch'
+                    ? 'Add branch'
+                    : modal === 'access'
+                      ? 'Save access'
+                      : 'Revoke access'}
+              </button>
+            </footer>
+          </form>
+        </Modal>
+      )}
+    </div>
+  )
+}
+
+function CollectionSheet({
+  catalog,
+  update,
+  group,
+  close,
+}: Props & { group: Collection; close: () => void }) {
+  const { busy, error, run } = useAction(update)
+  const [query, search] = useState('')
+  const [selected, pick] = useState('')
+  const [ask, confirm] = useState(false)
+  const user = identity(catalog)
+  const manage = user.role === 'Supervisor'
+  const readOnly = user.role === 'Viewer'
+  const publicRows = publishedTools(catalog, group)
+  const candidates = catalog.entries
+    .filter(
+      (e): e is Tool =>
+        e.kind === 'tool' &&
+        e.workspace === group.workspace &&
+        !e.deleted &&
+        !e.collections.includes(group.id) &&
+        canEdit(catalog, e),
+    )
+    .filter((e) => (e.name + ' ' + e.category).toLowerCase().includes(query.toLowerCase().trim()))
+    .sort((a, b) => a.name.localeCompare(b.name))
+  const chosen = candidates.find((e) => e.id === selected)
+  const shareUrl = group.shareId ? '#/collection-preview/' + group.shareId : ''
+  return (
+    <Modal title={group.name} close={close}>
+      <div className="tm-form">
+        <div className="tm-note">
+          <Eye size={18} />
+          <span>
+            Recipients see the tool names and categories below. Notes, files, records and billing details
+            stay hidden.
+          </span>
+        </div>
+        {manage && catalog.team && (
+          <label className="tm-visibility">
+            <input
+              type="checkbox"
+              disabled={busy}
+              checked={!!group.listed}
+              onChange={() =>
+                run(
+                  () => changeCollection(catalog, group.id, group.listed ? 'Unlist' : 'List'),
+                  group.listed ? 'Removed from Explore' : 'Listed in Explore',
+                )
+              }
+            />
+            List in team Explore
+          </label>
+        )}
+        {group.shared && shareUrl && manage && (
+          <div className="tm-line">
+            <a className="text-btn" href={shareUrl}>
+              Preview local link
+            </a>
+            {manage && (
+              <button
+                className="text-btn danger"
+                disabled={busy}
+                onClick={() => run(() => changeCollection(catalog, group.id, 'Revoke'), 'Link revoked')}
+              >
+                Revoke link
+              </button>
+            )}
+          </div>
+        )}
+        {manage &&
+          !group.shared &&
+          (!ask ? (
+            <button className="btn" disabled={busy} onClick={() => confirm(true)}>
+              <Link2 />
+              Create local link
+            </button>
+          ) : (
+            <div className="tm-confirm">
+              <p>
+                Anyone using this browser with the link can see the collection’s tool names and
+                categories, including future additions.
+              </p>
+              <div className="tm-actions">
+                <button className="btn" onClick={() => confirm(false)}>
+                  Cancel
+                </button>
+                <button
+                  className="btn primary"
+                  disabled={busy}
+                  onClick={() =>
+                    run(
+                      () => changeCollection(catalog, group.id, 'Share'),
+                      'Created local link',
+                      () => confirm(false),
+                    )
+                  }
+                >
+                  Enable link
+                </button>
+              </div>
+            </div>
+          ))}
+        {error && (
+          <p role="alert" className="error">
+            {error}
+          </p>
+        )}
+        <div>
+          <h3>Included tools ({publicRows.length})</h3>
+          {publicRows.length === 0 && <small>This collection has no available tools.</small>}
+          {publicRows.map((tool) => {
+            const mine = group.contributions?.some((x) => x.tool === tool.id && x.by === user.id)
+            return (
+              <div key={tool.id} className="tm-row">
+                <div>
+                  <strong>{tool.name}</strong>
+                  <small>
+                    {tool.category || 'Uncategorized'}
+                    {mine ? ' · Your contribution' : ''}
+                  </small>
+                </div>
+                {!readOnly && (manage || mine) && (
+                  <button
+                    className="text-btn danger"
+                    disabled={busy}
+                    aria-label={'Withdraw ' + tool.name}
+                    onClick={() =>
+                      run(
+                        () => changeCollection(catalog, group.id, 'Withdraw', tool.id),
+                        'Withdrew ' + tool.name + ' from ' + group.name,
+                      )
+                    }
+                  >
+                    Withdraw
+                  </button>
+                )}
+              </div>
+            )
+          })}
+        </div>
+        {!readOnly && (
+          <>
+            <h3>Contribute a tool</h3>
+            <input
+              className="input"
+              aria-label="Find a tool to contribute"
+              placeholder="Search by name or category"
+              type="search"
+              value={query}
+              onChange={(e) => {
+                search(e.target.value)
+                pick('')
+              }}
+            />
+            <select
+              className="input"
+              value={selected}
+              onChange={(e) => pick(e.target.value)}
+              aria-label="Available tools"
+            >
+              <option value="">
+                {candidates.length ? 'Choose a tool (' + candidates.length + ')' : 'No matching tools'}
+              </option>
+              {candidates.map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.name} · {e.category || 'Uncategorized'}
+                </option>
+              ))}
+            </select>
+            {chosen && (
+              <small>
+                Share “{chosen.name}” and its category with{' '}
+                {group.listed ? 'the team' : 'this collection'}
+                {group.shared ? ' and anyone using the local link' : ''}. Withdrawing keeps the source
+                tool in your workspace.
+              </small>
+            )}
+            <button
+              className="btn primary"
+              disabled={busy || !chosen}
+              onClick={() =>
+                chosen &&
+                run(
+                  () => changeCollection(catalog, group.id, 'Add', chosen.id),
+                  'Added ' + chosen.name + ' to ' + group.name,
+                  () => {
+                    pick('')
+                    search('')
+                  },
+                )
+              }
+            >
+              <Plus />
+              Add to collection
+            </button>
+          </>
+        )}
+        {readOnly && (
+          <small>
+            Your viewer profile can preview collections. Switch profiles in Team to contribute.
+          </small>
+        )}
+      </div>
+    </Modal>
+  )
+}
+
+export function Explore({ catalog, update }: Props) {
+  const [selected, pick] = useState('')
+  const [query, search] = useState('')
+  const [mine, onlyMine] = useState(false)
+  const [manage, showPrivate] = useState(false)
+  const user = identity(catalog)
+  const manager = user.role === 'Supervisor'
+  const groups = catalog.collections.filter(
+    (g) =>
+      (!catalog.team || g.listed || (manager && manage)) &&
+      (!mine ||
+        g.contributions?.some(
+          (x) =>
+            x.by === user.id &&
+            catalog.entries.some((e) => e.id === x.tool && !e.deleted && e.collections.includes(g.id)),
+        )),
+  )
+  const q = query.toLowerCase().trim()
+  const matching = groups.filter(
+    (g) =>
+      !q ||
+      g.name.toLowerCase().includes(q) ||
+      publishedTools(catalog, g).some((x) => (x.name + ' ' + x.category).toLowerCase().includes(q)),
+  )
+  const current = catalog.collections.find((g) => g.id === selected && (manager || g.listed))
+  return (
+    <div className="tm-area">
+      <div className="tm-line">
+        <label className="tm-search">
+          <Search size={18} />
+          <input
+            type="search"
+            aria-label="Find collections or tools"
+            placeholder="Find collections or tools"
+            value={query}
+            onChange={(e) => search(e.target.value)}
+          />
+        </label>
+        <div className="tm-actions">
+          {catalog.team && manager && (
+            <button className="btn" aria-pressed={manage} onClick={() => showPrivate(!manage)}>
+              <LockKeyhole />
+              {manage ? 'Hide unlisted' : 'Include unlisted'}
+            </button>
+          )}
+          {user.role !== 'Viewer' && (
+            <button className="btn" aria-pressed={mine} onClick={() => onlyMine(!mine)}>
+              <UserRoundCheck />
+              My contributions
+            </button>
+          )}
+        </div>
+      </div>
+      <small>
+        {catalog.team
+          ? 'Explore the team’s shared tools.'
+          : 'Browse collections from your personal workspace.'}{' '}
+        Only tool names and categories appear in a recipient preview.
+      </small>
+      <div className="tm-groups">
+        {matching.map((g) => {
+          const tools = publishedTools(catalog, g)
+          return (
+            <button className="panel tm-group" key={g.id} onClick={() => pick(g.id)}>
+              <span className="tm-line">
+                <span className="tm-folder" style={{ backgroundColor: g.color + '15' }}>
+                  <Folder color={g.color} fill={g.color + '30'} size={26} />
+                </span>
+                <span className="tm-actions">
+                  {g.shared && (
+                    <span className="tm-pill">
+                      <Link2 size={14} /> Link
+                    </span>
+                  )}
+                  {catalog.team && (
+                    <span className="tm-pill">
+                      {g.listed ? <Users size={14} /> : <LockKeyhole size={14} />}
+                      {g.listed ? 'Team' : 'Unlisted'}
+                    </span>
+                  )}
+                </span>
+              </span>
+              <span className="tm-group-name">{g.name}</span>
+              <small>
+                {tools.length} {tools.length === 1 ? 'tool' : 'tools'}
+                {tools.length
+                  ? ' · ' +
+                    tools
+                      .slice(0, 3)
+                      .map((t) => t.name)
+                      .join(', ')
+                  : ''}
+                {tools.length > 3 ? ' and ' + (tools.length - 3) + ' more' : ''}
+              </small>
+              <span className="tm-line">
+                <span className="text-btn">
+                  {user.role === 'Viewer' ? 'Preview' : 'Preview and contribute'}
+                </span>
+                <Eye size={18} />
+              </span>
+            </button>
+          )
+        })}
+      </div>
+      {!matching.length && (
+        <div className="panel tm-empty">
+          <Folder size={30} />
+          <h2>No collections found</h2>
+          {query || mine ? (
+            <button
+              className="text-btn"
+              onClick={() => {
+                search('')
+                onlyMine(false)
+              }}
+            >
+              Clear filters
+            </button>
+          ) : (
+            <small>
+              {catalog.team && manager && !manage
+                ? 'Include unlisted collections to make one available to your team.'
+                : manager
+                  ? 'Create a collection in the sidebar.'
+                  : 'Your supervisor can list a collection in Explore.'}
+            </small>
+          )}
+        </div>
+      )}
+      {current && (
+        <CollectionSheet
+          key={current.id}
+          catalog={catalog}
+          update={update}
+          group={current}
+          close={() => pick('')}
+        />
+      )}
+    </div>
+  )
+}

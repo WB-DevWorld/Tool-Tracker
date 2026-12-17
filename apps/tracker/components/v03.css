@@ -1,0 +1,142 @@
+.tracker .sidebar .workspace-switch {
+  margin-bottom: 16px;
+}
+.tracker .sidebar nav[aria-label='Workspace'] > button {
+  height: 39px;
+}
+.tracker .sidebar .pinned {
+  margin-top: 14px;
+  padding-top: 14px;
+}
+.entry-stamp {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding-top: 10px;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+.expense-finance {
+  margin-block: 12px;
+  border: 1px solid var(--line);
+  padding: 12px 16px;
+  border-radius: 14px;
+}
+.expense-finance > .metric {
+  margin-top: 0;
+}
+.expense-finance .finance-history {
+  margin-top: 10px;
+}
+.finance-basis {
+  display: grid;
+  gap: 8px;
+  background: var(--subtle);
+  border-radius: 10px;
+  padding: 14px;
+}
+.finance-basis > .row,
+.confirm-reset {
+  font-size: 0.9rem;
+  min-height: 36px;
+}
+.finance-basis input,
+.confirm-reset input {
+  accent-color: var(--primary);
+}
+.scuts {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  margin: 0 0 16px;
+}
+.scuts-types {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.scuts-types button,
+.cat-choices button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 0.9rem;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-weight: 550;
+}
+.scuts-types button[aria-pressed='true'],
+.scuts-types button:hover,
+.cat-choices button[aria-pressed='true'],
+.cat-choices button:hover {
+  background: var(--bluewash);
+  color: var(--primary);
+}
+.scuts-types button span,
+.cat-choices button strong {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.cat-choices {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-block: 18px;
+}
+.cat-choices button {
+  border: 1px solid var(--line);
+  min-height: 52px;
+  color: var(--ink);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.cat-choices button svg {
+  color: var(--primary);
+  flex-shrink: 0;
+}
+.cat-choices strong {
+  margin-left: auto;
+  color: var(--muted);
+}
+.modal.cat-dialog {
+  width: min(650px, 100%);
+}
+.modal.backup-dialog {
+  width: min(610px, 100%);
+}
+@media (max-width: 740px) {
+  .scuts-types {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .scuts-types button {
+    justify-content: space-between;
+    border: 1px solid var(--line);
+    padding-inline: 10px;
+  }
+  .scuts > .row {
+    width: 100%;
+  }
+  .scuts > .row > .btn {
+    flex: 1;
+  }
+  .scuts {
+    gap: 7px;
+  }
+  .expense-finance {
+    padding: 10px;
+  }
+}
+@media (max-width: 500px) {
+  .cat-choices {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

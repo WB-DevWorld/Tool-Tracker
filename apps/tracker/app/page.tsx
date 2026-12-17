@@ -1,0 +1,254 @@
+'use client'
+import { useState, useRef, useEffect } from 'react'
+import { seed, spaces } from '../lib/seed'
+import { type State, type Workspace, type Item, LIMIT, ROOT } from '../lib/types'
+import { total } from '../lib/model'
+import { selectStore } from '../lib/store'
+import { Entry, Recipient } from '../components/Entry'
+import Tracker, { CollectionPreview } from '../components/Tracker'
+import { demoCatalog, resetStudio } from '../lib/demo'
+import { useAppearance } from '../components/Preferences'
+import { roleOf } from '../lib/team'
+import { starterTemplates } from '../components/RecordFields'
+import type { Catalog } from '../lib/tracker'
+import WorkspaceApp from '../components/WorkspaceApp'
+import { X, WifiOff, RefreshCw } from 'lucide-react'
+
+const SCOPE = 'tt03-workspace'
+const store = selectStore(process.env.NEXT_PUBLIC_TRACKER_STORE)
+function route() {
+  return location.hash.slice(2).split('/')
+}
+function initialData(): State {
+  const initial = seed()
+  initial.items = initial.items.filter((x) => x.workspace === 'team')
+  return {
+    ...initial,
+    catalog: demoCatalog([...starterTemplates('team'), ...starterTemplates('personal')], initial.items),
+  }
+}
+export default function Home() {
+  useAppearance()
+  const [data, setData] = useState<State>(),
+    [parts, go] = useState<string[]>([]),
+    [workspace, choose] = useState<Workspace>('team')
+  const [error, fail] = useState(''),
+    [message, say] = useState(''),
+    [offline, setOffline] = useState(false)
+  const [epoch, refresh] = useState(0)
+  const [undoReset, keepReset] = useState<State>()
+  const [offlineSaves, countSaves] = useState(0)
+  const busy = useRef(false),
+    channel = useRef<BroadcastChannel | null>(null),
+    toast = useRef<number>(undefined)
+  const notify = (s: string) => {
+    say(s)
+    clearTimeout(toast.current)
+    toast.current = window.setTimeout(() => say(''), 4500)
+  }
+  useEffect(() => {
+    function navigate(event?: HashChangeEvent) {
+      if (event && !window.dispatchEvent(new Event('tracker-before-route', { cancelable: true }))) {
+        history.replaceState(history.state, '', event.oldURL)
+        return
+      }
+      const path = route()
+      if (path[0] === 'welcome') sessionStorage.setItem('tt03-signed-out', 'yes')
+      go(
+        sessionStorage.getItem('tt03-signed-out') && !['s', 'collection-preview'].includes(path[0])
+          ? ['welcome']
+          : path,
+      )
+      window.scrollTo(0, 0)
+    }
+    function load() {
+      store.load(initialData)
+        .then((next) => setData((old) => (!old || next.revision > old.revision ? next : old)))
+        .catch((e) => fail(e.message))
+    }
+    function network(event?: Event) {
+      if (event?.type === 'online') {
+        notify('Back online. This preview keeps changes on this device.')
+        countSaves(0)
+      }
+      setOffline(!navigator.onLine)
+    }
+    load()
+    network()
+    try {
+      choose(localStorage.getItem(SCOPE) === 'personal' ? 'personal' : 'team')
+      navigate()
+    } catch {
+      fail('Site storage is unavailable. Enable storage and reload.')
+    }
+    if ('BroadcastChannel' in window) {
+      channel.current = new BroadcastChannel('tt03-live')
+      channel.current.onmessage = load
+    }
+    window.addEventListener('hashchange', navigate)
+    window.addEventListener('focus', load)
+    window.addEventListener('online', network)
+    window.addEventListener('offline', network)
+    if ('serviceWorker' in navigator && process.env.NODE_ENV === 'production')
+      navigator.serviceWorker
+        .register('/sw.js')
+        .catch(() => notify('Offline setup unavailable. You can still work here.'))
+    return () => {
+      window.removeEventListener('hashchange', navigate)
+      window.removeEventListener('focus', load)
+      window.removeEventListener('offline', network)
+      window.removeEventListener('online', network)
+      channel.current?.close()
+    }
+  }, [])
+  async function commit(items: Item[], action: string, catalog?: Catalog) {
+    if (!data || busy.current) throw Error('Another change is saving. Try again in a moment.')
+    if (workspace === 'team' && data.catalog && roleOf(data.catalog) === 'Viewer' && !catalog)
+      throw Error('Viewer access is read-only. Switch role under Team.')
+    if (total(items.filter((x) => x.workspace === workspace)) > LIMIT)
+      throw Error('Workspace is full. Empty the trash or try a smaller file.')
+    busy.current = true
+    try {
+      const next: State = {
+        catalog: catalog || data.catalog,
+        items,
+        events: action
+          ? [{ workspace, action, at: Date.now() }, ...data.events].slice(0, 200)
+          : data.events,
+        revision: data.revision + 1,
+      }
+      await store.save(next)
+      if (!navigator.onLine) countSaves((n) => n + 1)
+      setData(next)
+      keepReset(undefined)
+      channel.current?.postMessage(next.revision)
+    } finally {
+      busy.current = false
+    }
+  }
+  async function restore(next: State, reset = false) {
+    if (!data || busy.current || next.revision !== data.revision + 1)
+      throw Error('The workspace changed. Choose the backup again.')
+    if (workspace === 'team' && roleOf(data.catalog!) !== 'Supervisor')
+      throw Error('Switch to the supervisor profile first.')
+    busy.current = true
+    try {
+      await store.save(next)
+      keepReset(reset ? data : undefined)
+      setData(next)
+      refresh((n) => n + 1)
+      channel.current?.postMessage(next.revision)
+      go(['overview'])
+      location.hash = '/overview'
+    } finally {
+      busy.current = false
+    }
+  }
+  function enter() {
+    sessionStorage.removeItem('tt03-signed-out')
+    switchSpace('team')
+  }
+  function switchSpace(w: Workspace) {
+    choose(w)
+    localStorage.setItem(SCOPE, w)
+    location.hash = '/overview'
+    go(['overview'])
+    notify(spaces[w] + ' workspace')
+  }
+  if (error)
+    return (
+      <main className="empty">
+        <h1>Workspace unavailable</h1>
+        <p>{error}</p>
+        <button className="btn" onClick={() => location.reload()}>
+          <RefreshCw />
+          Try again
+        </button>
+      </main>
+    )
+  if (!data)
+    return (
+      <div className="skeleton" role="status" aria-label="Loading your workspace">
+        <i />
+        {Array.from({ length: 8 }, (_, i) => (
+          <b key={i} />
+        ))}
+      </div>
+    )
+  const role = workspace === 'team' ? roleOf(data.catalog!) : 'Supervisor'
+  const instance = workspace === 'team' ? workspace + '-' + data.catalog?.team?.current : workspace
+  const display = role === 'Supervisor' ? data : { ...data, events: [] }
+  return (
+    <>
+      {offline && (
+        <div className="offline">
+          <WifiOff size={16} />
+          Offline ·{' '}
+          {offlineSaves
+            ? offlineSaves + ' local save' + (offlineSaves === 1 ? '' : 's') + ' this session'
+            : 'Changes stay on this device'}
+        </div>
+      )}
+      {parts[0] === 'welcome' ? (
+        <Entry
+          enter={enter}
+          personalStarted={data.catalog!.entries.some((e) => e.workspace === 'personal')}
+          start={() => {
+            sessionStorage.removeItem('tt03-signed-out')
+            switchSpace('personal')
+          }}
+        />
+      ) : parts[0] === 's' ? (
+        <Recipient data={data} token={parts[1]} />
+      ) : parts[0] === 'collection-preview' ? (
+        <CollectionPreview catalog={data.catalog!} token={parts[1]} />
+      ) : !['files', 'recent', 'starred', 'shared', 'trash'].includes(parts[0]) ? (
+        <Tracker
+          key={instance + epoch}
+          restore={restore}
+          resetDemo={async () => {
+            await restore(resetStudio(data, initialData()), true)
+            notify('Studio North restored to sample data')
+          }}
+          undoReset={
+            workspace === 'team' &&
+            role === 'Supervisor' &&
+            undoReset &&
+            data.revision === undoReset.revision + 1
+              ? async () => {
+                  await restore({ ...undoReset, revision: data.revision + 1 })
+                  notify('Reset undone')
+                }
+              : undefined
+          }
+          {...{ data: display, workspace, commit, switchSpace, notify }}
+          view={parts[0] || 'overview'}
+          collectionId={parts[0] === 'collection' ? parts[1] : undefined}
+        />
+      ) : role === 'Viewer' ? (
+        <main className="empty">
+          <h1>File management is unavailable</h1>
+          <p>Open attached evidence from a record. Switch to an editor under Team to manage files.</p>
+          <button className="btn" onClick={() => (location.hash = '/overview')}>
+            Back to Tracker
+          </button>
+        </main>
+      ) : (
+        <WorkspaceApp
+          key={instance}
+          {...{ data: display, workspace, commit, switchSpace, notify, message }}
+          view={parts[0] || 'files'}
+          folderId={(parts[0] === 'files' && parts[1]) || ROOT}
+        />
+      )}
+      {message && (
+        <div role="status" className="toast">
+          {message}
+          <button onClick={() => say('')} aria-label="Dismiss notification">
+            <X size={16} />
+          </button>
+        </div>
+      )}
+    </>
+  )
+}

@@ -1,0 +1,36 @@
+# Historical requirements and decision register
+
+16 December 2026 · Local project sources
+
+The existing ToolTrack catalog and the configurable records proposal now share one review direction. On 16 December the owner chose tools, subscriptions and configurable records, with DonLoft for files. This supersedes the drive positioning in the attached brief. Preserve the existing accounts, deployments and migrations while evaluating the independent frontend.
+
+## How to read the evidence
+
+Numbers refer to the private source inventory (kept outside this repository), using the supplied project numbering. Line numbers refer to the original text or Markdown. Paths refer to files inside an identified archive. Dates on exported chats come from conversation metadata in UTC. Historical assistant recommendations and passages pasted for critique carry less weight than explicit owner decisions, verifiable source or the latest direct instruction. This register covers the local evidence. It does not establish the present state of a live deployment.
+
+| ID | Date and evidence | Evidence status | Consequence |
+|---|---|---|---|
+| H01 | Nov 2026 · 02, ZIP comment `7c0db72`, `apps/api/prisma/schema.prisma` lines 12–175 and five migrations | Implemented in the supplied snapshot | Better Auth identities, user-owned tools, categories, tags, collections and links exist. A subscription is an access type. No renewal schedule, payment ledger, workspace, file tree or object-version model appears in that schema. |
+| H02 | Nov 2026 · 02, `apps/web/src/app/page.tsx` lines 4–6, tools and collections pages. 05 and 06, `src/App.tsx` and `src/data.ts` | Separate prototypes | The repository entry redirects to tools. The two React/Vite demos explore dashboards, categories, cards, lists, settings and local persistence. Their screens offer design evidence only. |
+| H03 | 27 Nov · 23/24, opening request. 27/28, lines 5, 284–396 and 2517–2524 in 27. 02, Prisma schema | Owner direction plus implementation | Preserve Next.js, NestJS, PostgreSQL and domain ownership. The catalog uses relationships inside a domain and scalar references between domains. The Medusa and web rendering studies in 01/03/08/21/22/25/26/29–31 inform options. No platform change was established. |
+| H04 | 27 Nov · 17/18, lines 11 and 772 in 18. Additional rendering in 07 | Owner direction | Users want personal and organizational records with editable fields, repeatable groups and card/detail views. The owner considered AccessLobby alongside or in place of Better Auth. A live identity migration needs explicit mapping and qualification. |
+| H05 | 27–28 Nov · 04/09/11/12, 10, 15/16, 18 lines 98–112, 248–280 and 459–470 | Examples and proposals | One expense sample illustrates uncertain amounts and schedules. Separate recurring obligations from payments and one-off repeaters from longitudinal history. A six-month model tests commercial assumptions. Prices, quotas, automatic renewals and unlimited usage remain unapproved. |
+| H06 | 27 Nov · 18 lines 2075–2128 | Historical recommendation | Keep an attachment ID, workspace, object version, type, size, scan state, integrity data, retention and linked revision. Authorize each read, including derivatives. A temporary download URL is unsuitable as a permanent reference. Treat revision history, audit, approvals, trash and backup as separate mechanisms. |
+| H07 | 28–30 Nov · 13/14, lines 42–52, 280–301, 449–493 and 514–558 in 13 | Historical ecosystem mapping | DonLoft supplies object custody and stable file references. Tracker controls access to records. AccessLobby supplies identity and eligible context. POII may receive deliberately selected revisions as evidence. Keep ResearchFlow independent and scope MindMesh processing to authorized content. No live Tracker integration follows from this map. |
+| H08 | 27 Nov and 15 Dec · 19/20, 32, 36 `00-OWNER-REVIEW.md`, 37/38 | Owner decision | Use WB-DevWorld/Tool-Tracker for future project work. The later WB packet records the historical import and supersedes 33–35 on repository status. Import approval covered source history and release files. Production operations remained separate. |
+| H09 | 15 Dec · 36 `02-AUDIT.md`, 02 `apps/api/src/tools/tools.service.ts` lines 105–115 and `collections/collections.service.ts` lines 109–120 | Dated source findings | The supplied snapshot limits the tool list to 100. Its public collection mutation rules are unsuitable for private records or files. Recheck against the latest development head. Require scoped queries, complete retrieval and explicit mutation permissions before production reuse. |
+| H10 | 16 Dec · 39 lines 113–162, 394–535 and 639–681 | Attachment instruction | The brief asks for a file workspace, ecosystem discovery and a functional frontend with realistic mock services. Its capability list is a research agenda. The owner reviews the frontend before full NestJS and PostgreSQL implementation. |
+| H11 | 16 Dec · Owner’s direct clarification in this session | Authoritative scope decision | Adapt the brief to tools, subscriptions and configurable records. Use DonLoft for files. This supersedes H10’s drive positioning. Retain the frontend approval gate. The browser-local DonLoft experience is a simulation pending service qualification. |
+
+## Decisions to keep separate
+
+- **Product scope.** Treat the current conversation as authoritative for the preview. The brief alone does not authorize moving catalog data or assigning permanent custody of existing DonLoft objects. Record any production ownership change separately.
+- **Access.** Preserve existing principals. Confirm organization membership and resource permissions independently. Never use an account switch, display label or unverified email as authorization.
+- **Reliability.** A browser copy can support evaluation. Confirm backup, retention, export, restore, conflict resolution and deletion propagation independently before making durability promises.
+- **Coordination.** Check existing FieldForms and FieldWorks ownership before introducing another shared form engine. A photo attached to an inspection, a POII decision and an inventory transaction have separate lifecycles.
+
+## Coverage and duplication
+
+All 39 source files were inventoried, representing 35 distinct byte sequences. Text searches covered tracking, file custody and management, cloud drives, sharing, collaboration, synchronization, backup, recovery, document and media handling, infrastructure, peers and named ecosystem applications. Relevant passages, code, schema, workflows and exported user-facing conversations were examined selectively. Multiple renderings count as one conversation. The ten JSON exports are individual discussions.
+
+The five ZIP archives passed CRC checks. The earlier and WB recovery manifests matched all 22 and 23 listed entries respectively. Files 34 and 35 match the earlier packet's handover and HTML reader byte for byte. Files 01/08 are duplicates, as are 04/09/11/12. The attachment is byte-identical to 39. Its two 852-line halves match, giving one brief and one review gate. The inventory includes hashes and source descriptions so a later reviewer can check the exact material without copying private records into the product.

@@ -1,0 +1,125 @@
+.bk,
+.bk-import {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.bk small,
+.bk-warning,
+.bk-confirm {
+  font-size: 0.875rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.bk-head,
+.bk-actions,
+.bk-confirm,
+.bk-warning,
+.bk-import > div,
+.bk-downloaded {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.bk-head > span {
+  background: var(--bluewash);
+  color: var(--primary);
+  display: grid;
+  place-items: center;
+  border-radius: 13px;
+  width: 46px;
+  height: 46px;
+  flex: none;
+}
+.bk-head small {
+  display: block;
+  margin-top: 3px;
+}
+.bk-facts {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.bk-facts td,
+.bk-facts th {
+  font-size: 0.875rem;
+  padding: 8px 6px;
+  text-align: right;
+  border-bottom: 1px solid var(--line);
+}
+.bk-facts thead th {
+  color: var(--muted);
+  font-weight: 600;
+}
+.bk-facts tbody th {
+  font-weight: 500;
+}
+.bk-facts td:nth-child(3) {
+  color: var(--primary);
+  font-weight: 600;
+}
+.bk-facts th:first-child {
+  text-align: left;
+}
+.bk svg,
+.bk-confirm input {
+  flex: none;
+}
+.bk-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.bk-warning,
+.bk-import {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--subtle);
+  padding: 14px;
+}
+.bk-warning,
+.bk-confirm {
+  align-items: flex-start;
+}
+.bk-warning svg {
+  width: 18px;
+  height: 18px;
+  color: var(--warn);
+}
+.bk-confirm {
+  cursor: pointer;
+}
+.bk-confirm input {
+  margin: 2px 0 0;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--primary);
+}
+.bk-import {
+  gap: 9px;
+}
+.bk-import > div {
+  font-weight: 600;
+}
+.bk-downloaded svg {
+  width: 18px;
+  height: 18px;
+  color: var(--primary);
+}
+.bk button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+:root[data-theme='dark'] .bk .btn.primary.danger {
+  background: #b42837;
+  color: white;
+  border-color: #b42837;
+}
+@media (max-width: 460px) {
+  .bk-actions > .btn {
+    width: 100%;
+  }
+  .bk-facts td,
+  .bk-facts th {
+    padding: 8px 3px;
+  }
+}

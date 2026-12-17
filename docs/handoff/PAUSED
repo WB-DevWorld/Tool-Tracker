@@ -1,0 +1,8 @@
+The earlier scheduled development routine is paused as of 2026-12-17.
+
+The owner chose the Tool Tracker v0.3 frontend as the product frontend and handed
+continued development to an owner-directed operator. See DECISIONS_LOG.md (2026-12-17)
+and QUEUE.md. Scheduled or unattended routines must not start new work while this
+file exists. Owner-directed sessions recorded in the decision log continue.
+
+Remove this file through a reviewed PR to resume the scheduled routine.
