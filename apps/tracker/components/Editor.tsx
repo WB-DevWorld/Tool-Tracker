@@ -1,4 +1,5 @@
 'use client'
+import { enabled } from '../lib/features'
 import { useUnsavedGuard } from './useUnsavedGuard'
 
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
@@ -670,7 +671,7 @@ export default function Editor({
                   )}
               </fieldset>
             )}
-            <div className="ed-full">
+            <div className="ed-full" hidden={!enabled.files}>
               <AttachmentPicker
                 files={files.filter((f) => f.workspace === workspace && !f.tint && !f.deleted)}
                 selected={attachments}

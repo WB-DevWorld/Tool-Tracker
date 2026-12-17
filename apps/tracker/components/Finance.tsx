@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { enabled } from '../lib/features'
 import type { Receipt } from '../lib/finance'
 import type { Item } from '../lib/types'
 import { useUnsavedGuard } from './useUnsavedGuard'
@@ -403,7 +404,7 @@ export function PaymentForm({ row, save, close, files = [] }: PaymentProps & { c
             placeholder={waive ? 'Why is the rest waived?' : 'Payment reference'}
           />
         </label>
-        <label className="label">
+        <label className="label" hidden={!enabled.files}>
           Supporting file · DonLoft preview (optional)
           <select
             className="input"
