@@ -1471,7 +1471,7 @@ describe('compiled API against disposable PostgreSQL', () => {
       await v2(`/${workspace}/tools?q=pro&access=Subscription`, keeper)
     ).json()) as { entries: { id: string }[] };
     expect(page.entries.map(({ id }) => id)).toEqual([first.id]);
-    expect((await v2(`/${workspace}/tools?favorite=true`, keeper)).status).toBe(
+    expect((await v2(`/${workspace}/tools?unknown=true`, keeper)).status).toBe(
       400,
     );
 
@@ -1641,6 +1641,647 @@ describe('compiled API against disposable PostgreSQL', () => {
       headers: { origin: base, cookie },
     });
     expect(onlooker.status).toBe(404);
+  });
+
+  it('records payments, reversals and renewals against the subscription revision', async () => {
+    cookie = '';
+    expect(
+      (
+        await post(
+          'sign-up/email',
+          {
+            email: `treasurer-${crypto.randomUUID()}@example.com`,
+            password,
+            name: 'Treasurer',
+          },
+          '192.0.2.58',
+        )
+      ).ok,
+    ).toBe(true);
+    const actor = cookie;
+    const call = async (
+      path: string,
+      init: { method?: string; body?: object; revision?: number } = {},
+    ) => {
+      const response = await fetch(`${base}/api/v2/workspaces${path}`, {
+        method: init.method ?? 'GET',
+        headers: {
+          origin: base,
+          cookie: actor,
+          ...(init.body
+            ? {
+                'content-type': 'application/json',
+                'idempotency-key': crypto.randomUUID(),
+              }
+            : {}),
+          ...(init.revision ? { 'if-match': `"${init.revision}"` } : {}),
+        },
+        body: init.body ? JSON.stringify(init.body) : undefined,
+      });
+      return {
+        status: response.status,
+        body: (await response.json()) as Record<string, unknown>,
+      };
+    };
+    const {
+      body: { entries },
+    } = await call('');
+    const workspace = (entries as { id: string }[])[0].id;
+    const created = await call(`/${workspace}/subscriptions`, {
+      method: 'POST',
+      body: {
+        name: 'Dispatch phone service',
+        category: 'Utilities',
+        status: 'Active',
+        cost: { amount: '250.00', currency: 'GHS' },
+        cycle: 'Monthly',
+        renewal: '2027-01-31',
+        plan: 'Business',
+        seats: 3,
+      },
+    });
+    expect(created.status).toBe(201);
+    const path = `/${workspace}/subscriptions/${String(created.body.id)}`;
+    const payment = {
+      date: '2027-01-30',
+      amount: { amount: '250.00', currency: 'GHS' },
+      note: 'Receipt entered by branch manager',
+    };
+
+    expect(
+      (await call(`${path}/payments`, { method: 'POST', body: payment }))
+        .status,
+    ).toBe(428);
+    const renewal = await call(`${path}/renewals`, {
+      method: 'POST',
+      body: { expectedDue: '2027-01-31', payment },
+      revision: 1,
+    });
+    expect(renewal.status).toBe(201);
+    expect(renewal.body).toMatchObject({
+      due: '2027-01-31',
+      nextDue: '2027-02-28',
+      expected: { amount: '250.00', currency: 'GHS' },
+    });
+    expect(
+      (
+        await call(`${path}/renewals`, {
+          method: 'POST',
+          body: { expectedDue: '2027-01-31' },
+          revision: 2,
+        })
+      ).status,
+    ).toBe(409);
+    const second = await call(`${path}/renewals`, {
+      method: 'POST',
+      body: { expectedDue: '2027-02-28' },
+      revision: 2,
+    });
+    expect(second.body).toMatchObject({
+      due: '2027-02-28',
+      nextDue: '2027-03-31',
+    });
+    expect(second.body).not.toHaveProperty('paymentId');
+    expect((await call(path)).body).toMatchObject({
+      renewal: '2027-03-31',
+      anchorDay: 31,
+      revision: 3,
+    });
+
+    const extra = await call(`${path}/payments`, {
+      method: 'POST',
+      body: {
+        date: '2027-02-02',
+        amount: { amount: '20.00', currency: 'GHS' },
+      },
+      revision: 3,
+    });
+    expect(extra.status).toBe(201);
+    expect(
+      (
+        await call(`${path}/payments`, {
+          method: 'POST',
+          body: {
+            date: '2027-02-02',
+            amount: { amount: '20.00', currency: 'GHS' },
+          },
+          revision: 3,
+        })
+      ).status,
+    ).toBe(412);
+    const reversal = await call(
+      `${path}/payments/${String(extra.body.id)}/reversals`,
+      {
+        method: 'POST',
+        body: { date: '2027-02-03', reason: 'Entered twice' },
+        revision: 4,
+      },
+    );
+    expect(reversal.status).toBe(201);
+    expect(reversal.body).toMatchObject({
+      reversesId: extra.body.id,
+      amount: { amount: '20.00', currency: 'GHS' },
+      note: 'Entered twice',
+    });
+    expect(
+      (
+        await call(`${path}/payments/${String(extra.body.id)}/reversals`, {
+          method: 'POST',
+          body: { date: '2027-02-03', reason: 'Again' },
+          revision: 5,
+        })
+      ).status,
+    ).toBe(409);
+    const history = (await call(`${path}/payments?limit=2`)).body as {
+      entries: { id: string }[];
+      nextCursor?: string;
+    };
+    expect(history.entries.map(({ id }) => id)).toEqual([
+      reversal.body.id,
+      extra.body.id,
+    ]);
+    const rest = (await call(`${path}/payments?cursor=${history.nextCursor}`))
+      .body as {
+      entries: { renewalId?: string }[];
+    };
+    expect(rest.entries).toEqual([
+      expect.objectContaining({ renewalId: renewal.body.id }),
+    ]);
+    expect(
+      ((await call(`${path}/renewals`)).body.entries as unknown[]).length,
+    ).toBe(2);
+  });
+
+  it('summarizes a workspace by currency without converting money', async () => {
+    cookie = '';
+    expect(
+      (
+        await post(
+          'sign-up/email',
+          {
+            email: `analyst-${crypto.randomUUID()}@example.com`,
+            password,
+            name: 'Analyst',
+          },
+          '192.0.2.59',
+        )
+      ).ok,
+    ).toBe(true);
+    const actor = cookie;
+    const call = async (
+      path: string,
+      init: { body?: object; revision?: number } = {},
+    ) => {
+      const response = await fetch(`${base}/api/v2/workspaces${path}`, {
+        method: init.body ? 'POST' : 'GET',
+        headers: {
+          origin: base,
+          cookie: actor,
+          ...(init.body
+            ? {
+                'content-type': 'application/json',
+                'idempotency-key': crypto.randomUUID(),
+              }
+            : {}),
+          ...(init.revision ? { 'if-match': `"${init.revision}"` } : {}),
+        },
+        body: init.body ? JSON.stringify(init.body) : undefined,
+      });
+      return {
+        status: response.status,
+        body: (await response.json()) as Record<string, unknown>,
+      };
+    };
+    const workspace = ((await call('')).body.entries as { id: string }[])[0].id;
+    const at = `/${workspace}`;
+    await call(`${at}/tools`, {
+      body: {
+        name: 'Router admin',
+        category: 'Network',
+        department: 'IT',
+        access: 'Free',
+        status: 'Active',
+      },
+    });
+    const subscription = (name: string, extra: object) =>
+      call(`${at}/subscriptions`, {
+        body: {
+          name,
+          category: 'Utilities',
+          department: 'Operations',
+          status: 'Active',
+          plan: 'Business',
+          seats: 1,
+          ...extra,
+        },
+      });
+    const yearly = await subscription('Annual licence', {
+      cost: { amount: '1200.00', currency: 'GHS' },
+      cycle: 'Yearly',
+      renewal: '2027-01-10',
+    });
+    await subscription('Phone line', {
+      cost: { amount: '250.00', currency: 'GHS' },
+      cycle: 'Monthly',
+      renewal: '2027-02-15',
+    });
+    await subscription('Hosting', {
+      cost: { amount: '30', currency: 'USD' },
+      cycle: 'Monthly',
+      renewal: '2027-03-20',
+      status: 'Paused',
+    });
+    expect(
+      (
+        await call(`${at}/subscriptions/${String(yearly.body.id)}/payments`, {
+          body: {
+            date: '2027-01-20',
+            amount: { amount: '100.00', currency: 'GHS' },
+          },
+          revision: 1,
+        })
+      ).status,
+    ).toBe(201);
+
+    const overview = await call(
+      `${at}/overview?asOf=2027-02-01&until=2027-02-28`,
+    );
+    expect(overview.status).toBe(200);
+    expect(overview.body).toEqual({
+      asOf: '2027-02-01',
+      until: '2027-02-28',
+      tools: 1,
+      subscriptions: 3,
+      records: 0,
+      activeSubscriptions: 2,
+      overdue: 1,
+      dueSoon: 1,
+      byCurrency: [
+        {
+          currency: 'GHS',
+          monthlyEquivalent: '350.00',
+          loggedPayments: '100.00',
+          loggedReversals: '0.00',
+        },
+      ],
+      months: [
+        {
+          currency: 'GHS',
+          period: '2027-01',
+          loggedPayments: '100.00',
+          loggedReversals: '0.00',
+        },
+      ],
+    });
+    const defaults = await call(`${at}/overview`);
+    expect(defaults.status).toBe(200);
+    expect(defaults.body.asOf).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(
+      (await call(`${at}/overview?asOf=2027-02-01&until=2026-01-01`)).status,
+    ).toBe(400);
+    expect((await call(`${at}/options`)).body).toEqual({
+      categories: ['Network', 'Utilities'],
+      departments: ['IT', 'Operations'],
+    });
+  });
+
+  it('keeps favorites personal, archives atomically and logs activity', async () => {
+    cookie = '';
+    expect(
+      (
+        await post(
+          'sign-up/email',
+          {
+            email: `organizer-${crypto.randomUUID()}@example.com`,
+            password,
+            name: 'Organizer',
+          },
+          '192.0.2.60',
+        )
+      ).ok,
+    ).toBe(true);
+    const actor = cookie;
+    const call = async (
+      path: string,
+      init: { method?: string; body?: object; key?: string } = {},
+    ) => {
+      const response = await fetch(`${base}/api/v2/workspaces${path}`, {
+        method: init.method ?? 'GET',
+        headers: {
+          origin: base,
+          cookie: actor,
+          ...(init.body ? { 'content-type': 'application/json' } : {}),
+          ...(init.method === 'POST'
+            ? { 'idempotency-key': init.key ?? crypto.randomUUID() }
+            : {}),
+        },
+        body: init.body ? JSON.stringify(init.body) : undefined,
+      });
+      const text = await response.text();
+      return {
+        status: response.status,
+        body: (text ? JSON.parse(text) : {}) as Record<string, unknown>,
+      };
+    };
+    const workspace = ((await call('')).body.entries as { id: string }[])[0].id;
+    const at = `/${workspace}`;
+    const tools: string[] = [];
+    for (const name of ['Alpha', 'Beta']) {
+      const created = await call(`${at}/tools`, {
+        method: 'POST',
+        body: { name, category: 'General', access: 'Free', status: 'Active' },
+      });
+      tools.push(String(created.body.id));
+    }
+    const listed = async (query: string) =>
+      (
+        (await call(`${at}/tools${query}`)).body.entries as { id: string }[]
+      ).map(({ id }) => id);
+
+    expect(
+      (
+        await call(`${at}/favorites`, {
+          method: 'PUT',
+          body: { target: { kind: 'tool', id: tools[0] }, favorite: true },
+        })
+      ).status,
+    ).toBe(204);
+    expect(
+      (
+        await call(`${at}/favorites`, {
+          method: 'PUT',
+          body: {
+            target: { kind: 'tool', id: crypto.randomUUID() },
+            favorite: true,
+          },
+        })
+      ).status,
+    ).toBe(404);
+    expect(await listed('?favorite=true')).toEqual([tools[0]]);
+    expect(await listed('?favorite=false')).toEqual([tools[1]]);
+
+    // A stale revision in the selection rolls back the whole archive.
+    expect(
+      (
+        await call(`${at}/archive`, {
+          method: 'POST',
+          body: {
+            action: 'archive',
+            targets: [
+              { kind: 'tool', id: tools[0], revision: 1 },
+              { kind: 'tool', id: tools[1], revision: 9 },
+            ],
+          },
+        })
+      ).status,
+    ).toBe(412);
+    expect((await listed('')).sort()).toEqual([...tools].sort());
+    const key = crypto.randomUUID();
+    const selection = {
+      action: 'archive',
+      targets: tools.map((id) => ({ kind: 'tool', id, revision: 1 })),
+    };
+    expect(
+      (await call(`${at}/archive`, { method: 'POST', body: selection, key }))
+        .status,
+    ).toBe(204);
+    expect(
+      (await call(`${at}/archive`, { method: 'POST', body: selection, key }))
+        .status,
+    ).toBe(204);
+    expect(await listed('')).toEqual([]);
+    expect((await listed('?archived=true')).sort()).toEqual([...tools].sort());
+    expect(
+      (
+        await call(`${at}/archive`, {
+          method: 'POST',
+          body: {
+            action: 'restore',
+            targets: [{ kind: 'tool', id: tools[1], revision: 2 }],
+          },
+        })
+      ).status,
+    ).toBe(204);
+    expect(await listed('')).toEqual([tools[1]]);
+
+    const activity = (await call(`${at}/activity?limit=3`)).body as {
+      entries: { action: string; target?: { id: string } }[];
+      nextCursor?: string;
+    };
+    expect(activity.entries.map(({ action }) => action)).toEqual([
+      'tool.restored',
+      'tool.archived',
+      'tool.archived',
+    ]);
+    const older = (await call(`${at}/activity?cursor=${activity.nextCursor}`))
+      .body.entries as { action: string }[];
+    expect(older.map(({ action }) => action)).toEqual([
+      'tool.created',
+      'tool.created',
+    ]);
+  });
+
+  it('shares an organization workspace through invitations and roles', async () => {
+    const users: string[] = [];
+    for (const [name, ip] of [
+      ['Lead', '192.0.2.61'],
+      ['Joiner', '192.0.2.62'],
+      ['Stranger', '192.0.2.63'],
+    ]) {
+      cookie = '';
+      const response = await post(
+        'sign-up/email',
+        {
+          email: `${name.toLowerCase()}-${crypto.randomUUID()}@example.com`,
+          password,
+          name,
+        },
+        ip,
+      );
+      expect(response.ok).toBe(true);
+      users.push(cookie);
+    }
+    const [lead, joiner, stranger] = users;
+    const call = async (
+      path: string,
+      actor: string,
+      init: { method?: string; body?: object } = {},
+    ) => {
+      const response = await fetch(`${base}/api/v2${path}`, {
+        method: init.method ?? 'GET',
+        headers: {
+          origin: base,
+          cookie: actor,
+          ...(init.body ? { 'content-type': 'application/json' } : {}),
+          ...(init.method === 'POST'
+            ? { 'idempotency-key': crypto.randomUUID() }
+            : {}),
+        },
+        body: init.body ? JSON.stringify(init.body) : undefined,
+      });
+      const text = await response.text();
+      return {
+        status: response.status,
+        body: (text ? JSON.parse(text) : {}) as Record<string, unknown>,
+      };
+    };
+
+    expect(
+      (
+        await call('/workspaces', lead, {
+          method: 'POST',
+          body: { name: 'Studio', timeZone: 'Mars/Base' },
+        })
+      ).status,
+    ).toBe(422);
+    const created = await call('/workspaces', lead, {
+      method: 'POST',
+      body: {
+        name: ' Studio ',
+        timeZone: 'Africa/Accra',
+        defaultCurrency: 'GHS',
+      },
+    });
+    expect(created.status).toBe(201);
+    expect(created.body).toMatchObject({
+      name: 'Studio',
+      kind: 'organization',
+      timeZone: 'Africa/Accra',
+      defaultCurrency: 'GHS',
+    });
+    const at = `/workspaces/${String(created.body.id)}`;
+
+    // Only supervisors invite; the token is never listed again.
+    expect(
+      (
+        await call(`${at}/invitations`, stranger, {
+          method: 'POST',
+          body: { role: 'Staff' },
+        })
+      ).status,
+    ).toBe(404);
+    const invitation = await call(`${at}/invitations`, lead, {
+      method: 'POST',
+      body: { role: 'Staff' },
+    });
+    expect(invitation.status).toBe(201);
+    const token = String(invitation.body.token);
+    const pending = await call(`${at}/invitations`, lead);
+    expect(JSON.stringify(pending.body)).not.toContain(token);
+    expect((pending.body.entries as unknown[]).length).toBe(1);
+
+    expect(
+      (
+        await call('/invitations/accept', joiner, {
+          method: 'POST',
+          body: { token: 'x'.repeat(43) },
+        })
+      ).status,
+    ).toBe(404);
+    const joined = await call('/invitations/accept', joiner, {
+      method: 'POST',
+      body: { token },
+    });
+    expect(joined.status).toBe(200);
+    expect(joined.body.id).toBe(created.body.id);
+    expect(
+      (
+        await call('/invitations/accept', stranger, {
+          method: 'POST',
+          body: { token },
+        })
+      ).status,
+    ).toBe(404);
+
+    // Staff can add tools but cannot manage members, and see no emails.
+    expect(
+      (
+        await call(`${at}/tools`, joiner, {
+          method: 'POST',
+          body: {
+            name: 'Shared',
+            category: 'General',
+            access: 'Free',
+            status: 'Active',
+          },
+        })
+      ).status,
+    ).toBe(201);
+    const seen = (await call(`${at}/members`, joiner)).body.entries as {
+      userId: string;
+      role: string;
+      email?: string;
+      isYou: boolean;
+    }[];
+    expect(seen.map(({ role }) => role)).toEqual(['Supervisor', 'Staff']);
+    expect(seen.some(({ email }) => email)).toBe(false);
+    const leadId = seen.find(({ isYou }) => !isYou)!.userId;
+    const joinerId = seen.find(({ isYou }) => isYou)!.userId;
+    expect(
+      (
+        await call(`${at}/members/${leadId}`, joiner, {
+          method: 'PATCH',
+          body: { role: 'Viewer' },
+        })
+      ).status,
+    ).toBe(403);
+
+    // The last supervisor cannot step down or leave.
+    expect(
+      (
+        await call(`${at}/members/${leadId}`, lead, {
+          method: 'PATCH',
+          body: { role: 'Staff' },
+        })
+      ).body.code,
+    ).toBe('LAST_SUPERVISOR');
+    expect(
+      (await call(`${at}/members/${leadId}`, lead, { method: 'DELETE' })).body
+        .code,
+    ).toBe('LAST_SUPERVISOR');
+
+    expect(
+      (
+        await call(`${at}/members/${joinerId}`, lead, {
+          method: 'PATCH',
+          body: { role: 'Viewer' },
+        })
+      ).body,
+    ).toEqual({ userId: joinerId, role: 'Viewer' });
+    expect(
+      (
+        await call(`${at}/tools`, joiner, {
+          method: 'POST',
+          body: {
+            name: 'Blocked',
+            category: 'General',
+            access: 'Free',
+            status: 'Active',
+          },
+        })
+      ).status,
+    ).toBe(403);
+    expect(
+      (await call(`${at}/members/${joinerId}`, joiner, { method: 'DELETE' }))
+        .status,
+    ).toBe(204);
+    expect((await call(`${at}/tools`, joiner)).status).toBe(404);
+
+    // Personal workspaces stay single-member.
+    const personal = (
+      (await call('/workspaces', lead)).body.entries as {
+        id: string;
+        kind: string;
+      }[]
+    ).find(({ kind }) => kind === 'personal')!;
+    expect(
+      (
+        await call(`/workspaces/${personal.id}/invitations`, lead, {
+          method: 'POST',
+          body: { role: 'Staff' },
+        })
+      ).body.code,
+    ).toBe('PERSONAL_WORKSPACE');
   });
 
   it('seeds all CETECH departments and default categories idempotently', async () => {

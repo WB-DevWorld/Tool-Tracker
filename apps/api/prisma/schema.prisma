@@ -229,6 +229,10 @@ model Workspace {
   members       WorkspaceMember[]
   tools         WorkspaceTool[]
   subscriptions WorkspaceSubscription[]
+  activity      WorkspaceActivity[]
+  favorites     WorkspaceFavorite[]
+  operations    WorkspaceOperation[]
+  invitations   WorkspaceInvitation[]
 
   @@map("workspaces")
 }
@@ -314,6 +318,8 @@ model WorkspaceSubscription {
   requestHash    String             @db.Char(64)
   createdAt      DateTime           @default(now())
   updatedAt      DateTime           @updatedAt
+  payments       SubscriptionPayment[]
+  renewals       SubscriptionRenewal[]
 
   @@unique([workspaceId, createdById, idempotencyKey])
   @@index([workspaceId, updatedAt, id])
@@ -321,4 +327,120 @@ model WorkspaceSubscription {
   @@index([workspaceId, renewal])
   @@index([toolId])
   @@map("workspace_subscriptions")
+}
+
+// An actual payment, or a compensating reversal of one (reversesId set).
+// Entries are append-only: a mistake is corrected with a reversal.
+model SubscriptionPayment {
+  id             String                @id @default(uuid()) @db.Uuid
+  subscriptionId String                @db.Uuid
+  subscription   WorkspaceSubscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  actorId        String
+  date           DateTime              @db.Date
+  amount         Decimal               @db.Decimal(20, 6)
+  currency       String                @db.Char(3)
+  note           String                @default("") @db.VarChar(4000)
+  reversesId     String?               @unique @db.Uuid
+  reverses       SubscriptionPayment?  @relation("Reversal", fields: [reversesId], references: [id], onDelete: Cascade)
+  reversedBy     SubscriptionPayment?  @relation("Reversal")
+  reason         String?               @db.VarChar(160)
+  renewal        SubscriptionRenewal?
+  // Null for a payment recorded as part of a renewal request.
+  idempotencyKey String?               @db.Uuid
+  requestHash    String                @db.Char(64)
+  createdAt      DateTime              @default(now())
+
+  @@unique([subscriptionId, actorId, idempotencyKey])
+  @@index([subscriptionId, createdAt, id])
+  @@map("subscription_payments")
+}
+
+// One confirmed billing period. Confirming a renewal is not a charge.
+model SubscriptionRenewal {
+  id             String                @id @default(uuid()) @db.Uuid
+  subscriptionId String                @db.Uuid
+  subscription   WorkspaceSubscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  actorId        String
+  due            DateTime              @db.Date
+  nextDue        DateTime              @db.Date
+  expectedAmount Decimal               @db.Decimal(20, 6)
+  currency       String                @db.Char(3)
+  paymentId      String?               @unique @db.Uuid
+  payment        SubscriptionPayment?  @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+  idempotencyKey String                @db.Uuid
+  requestHash    String                @db.Char(64)
+  createdAt      DateTime              @default(now())
+
+  @@unique([subscriptionId, due])
+  @@unique([subscriptionId, actorId, idempotencyKey])
+  @@index([subscriptionId, createdAt, id])
+  @@map("subscription_renewals")
+}
+
+enum TargetKind {
+  TOOL
+  SUBSCRIPTION
+  RECORD
+}
+
+// Append-only audit of changes in a workspace, written in the same
+// transaction as the change it describes.
+model WorkspaceActivity {
+  id          String      @id @default(uuid()) @db.Uuid
+  workspaceId String      @db.Uuid
+  workspace   Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  actorId     String
+  action      String      @db.VarChar(160)
+  targetKind  TargetKind?
+  targetId    String?     @db.Uuid
+  createdAt   DateTime    @default(now())
+
+  @@index([workspaceId, createdAt, id])
+  @@map("workspace_activity")
+}
+
+// A personal mark: each member keeps their own favorites.
+model WorkspaceFavorite {
+  workspaceId String     @db.Uuid
+  workspace   Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  userId      String
+  targetKind  TargetKind
+  targetId    String     @db.Uuid
+  createdAt   DateTime   @default(now())
+
+  @@id([workspaceId, userId, targetKind, targetId])
+  @@index([workspaceId, targetKind, targetId])
+  @@map("workspace_favorites")
+}
+
+// Idempotency receipt for bulk operations that return no body.
+model WorkspaceOperation {
+  workspaceId    String    @db.Uuid
+  workspace      Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  actorId        String
+  idempotencyKey String    @db.Uuid
+  requestHash    String    @db.Char(64)
+  createdAt      DateTime  @default(now())
+
+  @@id([workspaceId, actorId, idempotencyKey])
+  @@map("workspace_operations")
+}
+
+// A one-time join link for an organization workspace. Only a hash of the
+// token is stored; the token is shown once to the supervisor who made it.
+model WorkspaceInvitation {
+  id           String        @id @default(uuid()) @db.Uuid
+  workspaceId  String        @db.Uuid
+  workspace    Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  role         WorkspaceRole
+  tokenHash    String        @unique @db.Char(64)
+  createdById  String
+  expiresAt    DateTime
+  acceptedById String?
+  acceptedAt   DateTime?
+  revokedAt    DateTime?
+  createdAt    DateTime      @default(now())
+
+  @@index([workspaceId, createdAt])
+  @@map("workspace_invitations")
 }

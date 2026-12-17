@@ -86,6 +86,9 @@ describe('subscription helpers', () => {
 
 describe('SubscriptionsService', () => {
   const prisma = {
+    $transaction: vi.fn(),
+    workspaceActivity: { create: vi.fn() },
+    workspaceFavorite: { findMany: vi.fn() },
     workspaceTool: { findFirst: vi.fn() },
     workspaceSubscription: {
       findFirst: vi.fn(),
@@ -99,7 +102,12 @@ describe('SubscriptionsService', () => {
     prisma as unknown as PrismaService,
     workspaces as unknown as WorkspacesService,
   );
-  beforeEach(() => vi.resetAllMocks());
+  beforeEach(() => {
+    vi.resetAllMocks();
+    prisma.$transaction.mockImplementation(
+      (run: (client: typeof prisma) => Promise<unknown>) => run(prisma),
+    );
+  });
 
   it('rejects bad precision, impossible dates and tools from elsewhere', async () => {
     prisma.workspaceTool.findFirst.mockResolvedValue(null);

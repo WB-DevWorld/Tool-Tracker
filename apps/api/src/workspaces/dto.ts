@@ -1,5 +1,9 @@
 import { Transform, Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
+  IsBoolean,
   IsDefined,
   IsIn,
   IsInt,
@@ -43,6 +47,11 @@ export class PageQuery {
 }
 
 export class ToolListQuery extends PageQuery {
+  @IsOptional()
+  @Transform(flag)
+  @IsIn([true, false])
+  favorite?: boolean;
+
   @IsOptional()
   @Transform(trim)
   @IsString()
@@ -199,6 +208,11 @@ export class SubscriptionInput {
 
 export class SubscriptionListQuery extends PageQuery {
   @IsOptional()
+  @Transform(flag)
+  @IsIn([true, false])
+  favorite?: boolean;
+
+  @IsOptional()
   @Transform(trim)
   @IsString()
   @MaxLength(200)
@@ -244,4 +258,131 @@ export class SubscriptionListQuery extends PageQuery {
   @IsString()
   @Matches(/^[A-Z]{3}$/)
   currency?: string;
+}
+
+export class PaymentInput {
+  @IsString()
+  @Matches(DATE)
+  date!: string;
+
+  @IsDefined()
+  @ValidateNested()
+  @Type(() => MoneyInput)
+  amount!: MoneyInput;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(4000)
+  note?: string;
+}
+
+export class ReversalInput {
+  @IsString()
+  @Matches(DATE)
+  date!: string;
+
+  @Transform(trim)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(160)
+  reason!: string;
+}
+
+export class RenewalInput {
+  @IsString()
+  @Matches(DATE)
+  expectedDue!: string;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => PaymentInput)
+  payment?: PaymentInput;
+
+  @IsOptional()
+  @IsUUID()
+  existingPaymentId?: string;
+}
+
+export class OverviewQuery {
+  @IsOptional()
+  @IsString()
+  @Matches(DATE)
+  asOf?: string;
+
+  @IsOptional()
+  @IsString()
+  @Matches(DATE)
+  until?: string;
+}
+
+export const KINDS = ['tool', 'subscription', 'record'] as const;
+
+export class TargetInput {
+  @IsIn(KINDS)
+  kind!: (typeof KINDS)[number];
+
+  @IsUUID()
+  id!: string;
+}
+
+export class RevisionTargetInput extends TargetInput {
+  @IsInt()
+  @Min(1)
+  revision!: number;
+}
+
+export class FavoriteInput {
+  @IsDefined()
+  @ValidateNested()
+  @Type(() => TargetInput)
+  target!: TargetInput;
+
+  @IsBoolean()
+  favorite!: boolean;
+}
+
+export class ArchiveInput {
+  @IsIn(['archive', 'restore'])
+  action!: 'archive' | 'restore';
+
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(100)
+  @ValidateNested({ each: true })
+  @Type(() => RevisionTargetInput)
+  targets!: RevisionTargetInput[];
+}
+
+export const ROLES = ['Supervisor', 'Staff', 'Viewer'] as const;
+export type RoleName = (typeof ROLES)[number];
+
+export class WorkspaceInput {
+  @Transform(trim)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(160)
+  name!: string;
+
+  @IsOptional()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(160)
+  timeZone?: string;
+
+  @IsOptional()
+  @IsString()
+  @Matches(/^[A-Z]{3}$/)
+  defaultCurrency?: string;
+}
+
+export class RoleInput {
+  @IsIn(ROLES)
+  role!: RoleName;
+}
+
+export class AcceptInput {
+  @IsString()
+  @MinLength(20)
+  @MaxLength(200)
+  token!: string;
 }
