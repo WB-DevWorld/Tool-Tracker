@@ -107,6 +107,26 @@ export interface CreateToolInput {
   tagIds?: string[];
 }
 
+export const TOOL_LIST_LIMIT = 100;
+
+export type ToolListScope = {
+  summary: string;
+  limitNotice: string | null;
+};
+
+export function getToolListScope(
+  loadedCount: number,
+  visibleCount: number,
+): ToolListScope {
+  return {
+    summary: `Showing ${visibleCount} of ${loadedCount} loaded tools`,
+    limitNotice:
+      loadedCount === TOOL_LIST_LIMIT
+        ? "This view loads up to 100 of your most recently added tools. Search and filters apply only to these loaded tools."
+        : null,
+  };
+}
+
 export function filterTools(
   tools: Tool[],
   search: string,
