@@ -16,8 +16,6 @@ export function features(name = process.env.NEXT_PUBLIC_TRACKER_STORE) {
     collections: demo,
     teamWorkspace: demo,
     backup: demo,
-    // Archived items stay in Trash until the API can delete them for good.
-    purge: demo,
     view: (key: string) => demo || LIVE_VIEWS.includes(key),
     kind: (kind: string) => demo || LIVE_KINDS.includes(kind),
   }
