@@ -1,14 +1,18 @@
 import { Transform, Type } from 'class-transformer';
 import {
+  IsDefined,
   IsIn,
   IsInt,
   IsOptional,
   IsString,
   IsUrl,
+  IsUUID,
+  Matches,
   MaxLength,
   Max,
   Min,
   MinLength,
+  ValidateNested,
 } from 'class-validator';
 
 export const ACCESS = ['Free', 'Licensed', 'Subscription'] as const;
@@ -118,4 +122,126 @@ export class ToolInput {
 
   @IsIn(STATUS)
   status!: Status;
+}
+
+export const SUBSCRIPTION_STATUS = ['Active', 'Paused', 'Cancelled'] as const;
+export const CYCLES = ['Weekly', 'Monthly', 'Quarterly', 'Yearly'] as const;
+export type SubscriptionStatusName = (typeof SUBSCRIPTION_STATUS)[number];
+export type Cycle = (typeof CYCLES)[number];
+const DATE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+
+export class MoneyInput {
+  @IsString()
+  @Matches(/^(0|[1-9][0-9]{0,13})([.][0-9]{1,6})?$/)
+  amount!: string;
+
+  @IsString()
+  @Matches(/^[A-Z]{3}$/)
+  currency!: string;
+}
+
+export class SubscriptionInput {
+  @Transform(trim)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(160)
+  name!: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(4000)
+  description?: string;
+
+  @Transform(trim)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(160)
+  category!: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(160)
+  department?: string;
+
+  // Omitted or null: an independent subscription.
+  @IsOptional()
+  @IsUUID()
+  toolId?: string | null;
+
+  @IsIn(SUBSCRIPTION_STATUS)
+  status!: SubscriptionStatusName;
+
+  @IsDefined()
+  @ValidateNested()
+  @Type(() => MoneyInput)
+  cost!: MoneyInput;
+
+  @IsIn(CYCLES)
+  cycle!: Cycle;
+
+  @IsString()
+  @Matches(DATE)
+  renewal!: string;
+
+  @Transform(trim)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(160)
+  plan!: string;
+
+  @IsInt()
+  @Min(1)
+  @Max(1_000_000)
+  seats!: number;
+}
+
+export class SubscriptionListQuery extends PageQuery {
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(200)
+  q?: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(160)
+  category?: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(160)
+  department?: string;
+
+  @IsOptional()
+  @Transform(flag)
+  @IsIn([true, false])
+  archived?: boolean;
+
+  @IsOptional()
+  @IsIn(SORT)
+  sort?: (typeof SORT)[number];
+
+  @IsOptional()
+  @IsUUID()
+  toolId?: string;
+
+  @IsOptional()
+  @IsIn(SUBSCRIPTION_STATUS)
+  status?: SubscriptionStatusName;
+
+  @IsOptional()
+  @IsString()
+  @Matches(DATE)
+  dueBy?: string;
+
+  @IsOptional()
+  @IsString()
+  @Matches(/^[A-Z]{3}$/)
+  currency?: string;
 }

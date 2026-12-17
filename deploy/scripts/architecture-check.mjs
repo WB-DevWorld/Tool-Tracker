@@ -18,6 +18,7 @@ const ownership = {
   Workspace: 'workspaces',
   WorkspaceMember: 'workspaces',
   WorkspaceTool: 'workspaces',
+  WorkspaceSubscription: 'workspaces',
   User: 'auth',
   Session: 'auth',
   Account: 'auth',
