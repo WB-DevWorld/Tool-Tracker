@@ -1812,6 +1812,139 @@ describe('compiled API against disposable PostgreSQL', () => {
     ).toBe(2);
   });
 
+  it('summarizes a workspace by currency without converting money', async () => {
+    cookie = '';
+    expect(
+      (
+        await post(
+          'sign-up/email',
+          {
+            email: `analyst-${crypto.randomUUID()}@example.com`,
+            password,
+            name: 'Analyst',
+          },
+          '192.0.2.59',
+        )
+      ).ok,
+    ).toBe(true);
+    const actor = cookie;
+    const call = async (
+      path: string,
+      init: { body?: object; revision?: number } = {},
+    ) => {
+      const response = await fetch(`${base}/api/v2/workspaces${path}`, {
+        method: init.body ? 'POST' : 'GET',
+        headers: {
+          origin: base,
+          cookie: actor,
+          ...(init.body
+            ? {
+                'content-type': 'application/json',
+                'idempotency-key': crypto.randomUUID(),
+              }
+            : {}),
+          ...(init.revision ? { 'if-match': `"${init.revision}"` } : {}),
+        },
+        body: init.body ? JSON.stringify(init.body) : undefined,
+      });
+      return {
+        status: response.status,
+        body: (await response.json()) as Record<string, unknown>,
+      };
+    };
+    const workspace = ((await call('')).body.entries as { id: string }[])[0].id;
+    const at = `/${workspace}`;
+    await call(`${at}/tools`, {
+      body: {
+        name: 'Router admin',
+        category: 'Network',
+        department: 'IT',
+        access: 'Free',
+        status: 'Active',
+      },
+    });
+    const subscription = (name: string, extra: object) =>
+      call(`${at}/subscriptions`, {
+        body: {
+          name,
+          category: 'Utilities',
+          department: 'Operations',
+          status: 'Active',
+          plan: 'Business',
+          seats: 1,
+          ...extra,
+        },
+      });
+    const yearly = await subscription('Annual licence', {
+      cost: { amount: '1200.00', currency: 'GHS' },
+      cycle: 'Yearly',
+      renewal: '2027-01-10',
+    });
+    await subscription('Phone line', {
+      cost: { amount: '250.00', currency: 'GHS' },
+      cycle: 'Monthly',
+      renewal: '2027-02-15',
+    });
+    await subscription('Hosting', {
+      cost: { amount: '30', currency: 'USD' },
+      cycle: 'Monthly',
+      renewal: '2027-03-20',
+      status: 'Paused',
+    });
+    expect(
+      (
+        await call(`${at}/subscriptions/${String(yearly.body.id)}/payments`, {
+          body: {
+            date: '2027-01-20',
+            amount: { amount: '100.00', currency: 'GHS' },
+          },
+          revision: 1,
+        })
+      ).status,
+    ).toBe(201);
+
+    const overview = await call(
+      `${at}/overview?asOf=2027-02-01&until=2027-02-28`,
+    );
+    expect(overview.status).toBe(200);
+    expect(overview.body).toEqual({
+      asOf: '2027-02-01',
+      until: '2027-02-28',
+      tools: 1,
+      subscriptions: 3,
+      records: 0,
+      activeSubscriptions: 2,
+      overdue: 1,
+      dueSoon: 1,
+      byCurrency: [
+        {
+          currency: 'GHS',
+          monthlyEquivalent: '350.00',
+          loggedPayments: '100.00',
+          loggedReversals: '0.00',
+        },
+      ],
+      months: [
+        {
+          currency: 'GHS',
+          period: '2027-01',
+          loggedPayments: '100.00',
+          loggedReversals: '0.00',
+        },
+      ],
+    });
+    const defaults = await call(`${at}/overview`);
+    expect(defaults.status).toBe(200);
+    expect(defaults.body.asOf).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(
+      (await call(`${at}/overview?asOf=2027-02-01&until=2026-01-01`)).status,
+    ).toBe(400);
+    expect((await call(`${at}/options`)).body).toEqual({
+      categories: ['Network', 'Utilities'],
+      departments: ['IT', 'Operations'],
+    });
+  });
+
   it('seeds all CETECH departments and default categories idempotently', async () => {
     const prisma = new PrismaClient({
       adapter: new PrismaPg({

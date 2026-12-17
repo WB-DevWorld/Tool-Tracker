@@ -288,3 +288,15 @@ export class RenewalInput {
   @IsUUID()
   existingPaymentId?: string;
 }
+
+export class OverviewQuery {
+  @IsOptional()
+  @IsString()
+  @Matches(DATE)
+  asOf?: string;
+
+  @IsOptional()
+  @IsString()
+  @Matches(DATE)
+  until?: string;
+}

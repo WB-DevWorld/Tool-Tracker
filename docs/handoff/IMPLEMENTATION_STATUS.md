@@ -1,9 +1,27 @@
 # Implementation status
 
+## Backend v2 and collections, 2026-12-17
+
+- `/api/v2` (module `apps/api/src/workspaces`) follows `apps/tracker/docs/openapi.json`:
+  - Personal workspaces are created on first use. Roles are Supervisor, Staff and Viewer.
+  - Workspace tools and subscriptions use decimal money, renewal dates and anchor days.
+  - Payments are append-only and corrected with reversals. Renewal confirmation advances the schedule.
+  - The overview reports totals by currency, and options lists the labels already used.
+- Every `/api/v2` write checks membership, needs an Idempotency-Key on create and needs If-Match on change. Errors are returned as problem+json.
+- Not yet built:
+  - organization workspace creation and invitations
+  - activity, archive and favorites
+  - records, templates, collections, shares and attachments under v2
+  - the tracker server store and sign-in
+- Public collections (v1):
+  - Only the owner edits, deletes or removes tools.
+  - The owner switches decide whether others can add tools and whether readers can comment.
+- Known issues still open: sign-up has no email verification or password reset, and staging has no server yet.
+
 ## Direction change, 2026-12-17
 
 - The Tool Tracker v0.3 frontend is the product frontend. It runs entirely in the browser (IndexedDB) with sample data and simulated roles, sign-in and files. It is being brought into this repository as `apps/tracker`. See the decision log and queue.
-- Known issues carried forward: public collections can be edited or deleted by any signed-in user; the tools API returns at most the 100 newest tools; sign-up has no email verification or password reset.
+- Known issues carried forward at the time: public collections could be edited or deleted by any signed-in user (fixed in PR #18); the tools API returned at most the 100 newest tools (paged search added in PR #20); sign-up has no email verification or password reset.
 - No WB hosted environment exists yet. Staging needs a server and owner-provided credentials before deployment flags are enabled.
 
 ## WB transition, 2026-12-15
