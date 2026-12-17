@@ -16,11 +16,9 @@ test('real-user builds show only parts that save to the server', () => {
   const f = features('server')
   assert.equal(f.demo, false)
   assert.equal(f.files || f.connections || f.collections || f.teamWorkspace || f.backup, false)
-  for (const view of ['overview', 'tools', 'calendar', 'insights', 'favorites', 'bin'])
+  for (const view of ['overview', 'tools', 'subscriptions', 'renewals', 'calendar', 'insights', 'favorites', 'bin'])
     assert.equal(f.view(view), true)
   for (const view of [
-    'subscriptions',
-    'renewals',
     'expenses',
     'records',
     'templates',
@@ -30,5 +28,6 @@ test('real-user builds show only parts that save to the server', () => {
   ])
     assert.equal(f.view(view), false, view)
   assert.equal(f.kind('tool'), true)
-  assert.equal(f.kind('subscription'), false)
+  assert.equal(f.kind('subscription'), true)
+  assert.equal(f.kind('record'), false)
 })

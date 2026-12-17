@@ -2001,6 +2001,41 @@ describe('compiled API against disposable PostgreSQL', () => {
       'Waiver',
       'Payment',
     ]);
+
+    // Trash keeps a subscription with payments; one without can go for good.
+    const archive = (id: unknown, revision: number) =>
+      fetch(`${base}/api/v2/workspaces/${workspace}/archive`, {
+        method: 'POST',
+        headers: {
+          origin: base,
+          cookie: actor,
+          'content-type': 'application/json',
+          'idempotency-key': crypto.randomUUID(),
+        },
+        body: JSON.stringify({
+          action: 'archive',
+          targets: [{ kind: 'subscription', id, revision }],
+        }),
+      });
+    const remove = (id: unknown, revision: number) =>
+      fetch(
+        `${base}/api/v2/workspaces/${workspace}/subscriptions/${String(id)}`,
+        {
+          method: 'DELETE',
+          headers: { origin: base, cookie: actor, 'if-match': `"${revision}"` },
+        },
+      );
+    expect((await remove(created.body.id, 5)).status).toBe(409);
+    expect((await archive(created.body.id, 5)).status).toBe(204);
+    expect((await remove(created.body.id, 6)).status).toBe(409);
+    const spare = await call(`/${workspace}/subscriptions`, {
+      method: 'POST',
+      body: { ...plan, name: 'Spare plan' },
+    });
+    expect((await archive(spare.body.id, 1)).status).toBe(204);
+    expect((await remove(spare.body.id, 1)).status).toBe(412);
+    expect((await remove(spare.body.id, 2)).status).toBe(204);
+    expect((await call(`${path}`)).status).toBe(200);
   });
 
   it('summarizes a workspace by currency without converting money', async () => {

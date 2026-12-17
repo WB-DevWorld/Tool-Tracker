@@ -221,9 +221,9 @@ export class SubscriptionInput {
   @Matches(DATE)
   renewal!: string;
 
+  // The plan or tier name; may be blank, as in the tracker.
   @Transform(trim)
   @IsString()
-  @MinLength(1)
   @MaxLength(160)
   plan!: string;
 

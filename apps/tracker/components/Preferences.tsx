@@ -16,6 +16,7 @@ import {
   CheckCircle2,
 } from 'lucide-react'
 import { Modal } from './Kit'
+import { enabled } from '../lib/features'
 import { spaces } from '../lib/seed'
 import type { Workspace } from '../lib/types'
 import type { Entry } from '../lib/tracker'
@@ -211,7 +212,7 @@ const help = [
   ],
   [
     'Find an upcoming commitment',
-    'Compare your schedule with the amount actually paid. Recording a payment updates this demo only. It never charges an account.',
+    'Compare your schedule with the amount actually paid. Recording a payment never charges an account.',
     'calendar',
     'Open calendar',
   ],
@@ -240,10 +241,14 @@ const help = [
     '',
   ],
 ] as const
+// Tips for parts a real-user build does not have yet, or that only describe
+// the browser-only demo, are left out there.
+const DEMO_ONLY = new Set(['Work with files', 'Protect local data'])
 function Help({ open }: { open?: (path: string) => void }) {
+  const tips = help.filter(([title, , path]) => (enabled.demo || !DEMO_ONLY.has(title)) && (!path || enabled.view(path)))
   return (
     <div className="tt-prefs-help">
-      {help.map(([title, description, path, action]) => (
+      {tips.map(([title, description, path, action]) => (
         <details key={title}>
           <summary>{title}</summary>
           <p>{description}</p>
