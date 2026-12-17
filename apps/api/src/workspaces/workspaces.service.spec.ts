@@ -23,6 +23,7 @@ const row = {
   description: '',
   category: 'Scheduling',
   department: null,
+  departments: [] as string[],
   website: null,
   access: 'SUBSCRIPTION',
   status: 'ACTIVE',
@@ -79,7 +80,9 @@ describe('WorkspacesService', () => {
       name: 'Studio calendar',
       description: '',
       category: 'Scheduling',
+      departments: [],
       website: null,
+      createdAt: '2026-12-17T00:00:00.000Z',
       access: 'Subscription',
       status: 'Active',
     });

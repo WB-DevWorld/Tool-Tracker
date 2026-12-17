@@ -55,7 +55,9 @@ export function toolBody(tool: ToolRow) {
     description: tool.description,
     category: tool.category,
     ...(tool.department ? { department: tool.department } : {}),
+    departments: tool.departments,
     website: tool.website,
+    createdAt: tool.createdAt.toISOString(),
     access: accessFromDb[tool.access],
     status: tool.status === TrackerToolStatus.ACTIVE ? 'Active' : 'Inactive',
   };
@@ -67,7 +69,14 @@ function fields(input: ToolInput) {
     name: input.name,
     description: input.description ?? '',
     category: input.category,
-    department: input.department ?? null,
+    department: input.departments?.length
+      ? input.departments[0]
+      : (input.department ?? null),
+    departments: input.departments?.length
+      ? [...new Set(input.departments)]
+      : input.department
+        ? [input.department]
+        : [],
     website: input.website ?? null,
     access: accessToDb[input.access],
     status: statusToDb[input.status],
