@@ -40,9 +40,9 @@ test('local deployment only publishes web on loopback and retains its database',
 });
 test('Node major and service image digest stay aligned', () => {
   const major = read('.node-version').split('.')[0];
-  const bases = ['api','web'].flatMap(app => read('apps/' + app + '/Dockerfile')
+  const bases = ['api','web','tracker'].flatMap(app => read('apps/' + app + '/Dockerfile')
     .split('\n').filter(s => s.startsWith('FROM ')).map(s => s.split(' ')[1]));
-  assert.equal(bases.length, 4);
+  assert.equal(bases.length, 6);
   assert.equal(new Set(bases).size, 1);
   assert.ok(bases[0].startsWith('node:' + major + '-alpine@sha256:'));
 });
