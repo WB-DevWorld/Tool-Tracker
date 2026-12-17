@@ -14,7 +14,9 @@ import {
   type PaymentInput,
   type RenewalInput,
   type ReversalInput,
+  type SettlementInput,
 } from './dto.js';
+import { reversal, settle, today, type LedgerEntry } from './ledger.js';
 import {
   dateKey,
   decodeCursor,
@@ -51,7 +53,72 @@ export function paymentBody(row: PaymentRow) {
     ...((row.reason ?? row.note) ? { note: row.reason ?? row.note } : {}),
     ...(row.reversesId ? { reversesId: row.reversesId } : {}),
     ...(row.renewal ? { renewalId: row.renewal.id } : {}),
+    sequence: row.sequence,
+    action: actionFromDb[row.action],
+    ...(row.dueOn ? { dueOn: day(row.dueOn) } : {}),
+    ...(row.actualAmount
+      ? { actual: money(row.actualAmount, row.currency) }
+      : {}),
+    ...(row.waivedAmount
+      ? { waived: money(row.waivedAmount, row.currency) }
+      : {}),
+    ...(row.movedTo ? { movedTo: day(row.movedTo) } : {}),
+    ...(row.billBase ? { billBase: money(row.billBase, row.currency) } : {}),
+    ...(row.billRate ? { billRate: row.billRate.toFixed(2) } : {}),
+    ...(row.cycleAtEntry ? { cycleAtEntry: cycleName[row.cycleAtEntry] } : {}),
+    ...(row.originalAnchor ? { originalAnchor: row.originalAnchor } : {}),
+    ...(row.planName ? { planName: row.planName } : {}),
+    ...(row.planLabel ? { planLabel: row.planLabel } : {}),
   };
+}
+
+const actionFromDb = {
+  PAYMENT: 'Payment',
+  WAIVER: 'Waiver',
+  REVERSAL: 'Reversal',
+} as const;
+const cycleName = {
+  WEEKLY: 'Weekly',
+  MONTHLY: 'Monthly',
+  QUARTERLY: 'Quarterly',
+  YEARLY: 'Yearly',
+} as const;
+
+// The next place in a subscription's ledger. Callers hold the revision
+// lock, so two writers cannot take the same number.
+async function nextSequence(
+  tx: Prisma.TransactionClient,
+  subscriptionId: string,
+) {
+  const last = await tx.subscriptionPayment.aggregate({
+    where: { subscriptionId },
+    _max: { sequence: true },
+  });
+  return (last._max.sequence ?? 0) + 1;
+}
+
+const ledgerSelect = {
+  id: true,
+  sequence: true,
+  action: true,
+  amount: true,
+  actualAmount: true,
+  dueOn: true,
+  movedTo: true,
+  reversesId: true,
+  cycleAtEntry: true,
+  originalAnchor: true,
+  waivedAmount: true,
+} as const;
+async function ledger(
+  tx: Prisma.TransactionClient,
+  subscriptionId: string,
+): Promise<LedgerEntry[]> {
+  return tx.subscriptionPayment.findMany({
+    where: { subscriptionId },
+    select: ledgerSelect,
+    orderBy: [{ sequence: 'asc' }, { createdAt: 'asc' }],
+  });
 }
 
 export function renewalBody(row: RenewalRow) {
@@ -274,6 +341,7 @@ export class PaymentsService {
           actorId: userId,
           idempotencyKey,
           requestHash,
+          sequence: await nextSequence(tx, subscriptionId),
         },
         include: withRenewal,
       });
@@ -326,6 +394,23 @@ export class PaymentsService {
     try {
       return await this.prisma.$transaction(async (tx) => {
         await this.claim(tx, workspaceId, subscriptionId, revision);
+        // A settlement line undoes its period: it must be the latest entry,
+        // and the schedule it moved returns to the period it paid.
+        let restore: { renewal: Date; anchorDay: number } | undefined;
+        if (original.dueOn) {
+          const plan = await tx.workspaceSubscription.findUniqueOrThrow({
+            where: { id: subscriptionId },
+          });
+          restore = reversal(
+            plan,
+            await ledger(tx, subscriptionId),
+            original.id,
+          );
+          await tx.workspaceSubscription.update({
+            where: { id: subscriptionId },
+            data: { renewal: restore.renewal, anchorDay: restore.anchorDay },
+          });
+        }
         await recordActivity(tx, workspaceId, userId, 'payment.reversed', {
           kind: 'subscription',
           id: subscriptionId,
@@ -341,6 +426,15 @@ export class PaymentsService {
             reason: input.reason,
             idempotencyKey,
             requestHash,
+            sequence: await nextSequence(tx, subscriptionId),
+            action: 'REVERSAL',
+            dueOn: original.dueOn,
+            actualAmount: original.actualAmount,
+            waivedAmount: original.waivedAmount,
+            cycleAtEntry: original.cycleAtEntry,
+            originalAnchor: original.originalAnchor,
+            planName: original.planName,
+            planLabel: original.planLabel,
           },
           include: withRenewal,
         });
@@ -476,5 +570,104 @@ export class PaymentsService {
         );
       throw error;
     }
+  }
+
+  // Pays part or all of the current period, or waives what is left.
+  async settle(
+    workspaceId: string,
+    userId: string,
+    subscriptionId: string,
+    idempotencyKey: string,
+    revision: number,
+    input: SettlementInput,
+  ) {
+    await this.treasurer(workspaceId, userId);
+    const subscription = await this.subscription(workspaceId, subscriptionId);
+    const digits = currencyDigits(subscription.currency) ?? 2;
+    const date = calendarDate(input.date);
+    const errors: ProblemField[] = date
+      ? []
+      : [{ pointer: '/date', code: 'invalidDate' }];
+    for (const [key, value] of [
+      ['amount', input.amount],
+      ['actual', input.actual],
+      ['billBase', input.billBase],
+    ] as const)
+      if (value !== undefined && (value.split('.')[1] ?? '').length > digits)
+        errors.push({ pointer: `/${key}`, code: 'precision' });
+    if (errors.length || !date) throw invalid(errors);
+    const requestHash = digest(['settlement', input]);
+    const earlier = await this.replayPayment(
+      subscriptionId,
+      userId,
+      idempotencyKey,
+      requestHash,
+    );
+    if (earlier) return earlier;
+    if (
+      subscription.status !== SubscriptionStatus.ACTIVE ||
+      subscription.archivedAt
+    )
+      throw new Problem(
+        409,
+        'NOT_ACTIVE',
+        'Only an active plan can accept a payment.',
+      );
+    const workspace = await this.prisma.workspace.findUniqueOrThrow({
+      where: { id: workspaceId },
+      select: { timeZone: true },
+    });
+    const D = Prisma.Decimal;
+    return this.prisma.$transaction(async (tx) => {
+      await this.claim(tx, workspaceId, subscriptionId, revision);
+      const plan = await tx.workspaceSubscription.findUniqueOrThrow({
+        where: { id: subscriptionId },
+      });
+      const outcome = settle(
+        plan,
+        await ledger(tx, subscriptionId),
+        {
+          date,
+          amount: new D(input.amount),
+          actual: input.actual === undefined ? undefined : new D(input.actual),
+          billBase:
+            input.billBase === undefined ? undefined : new D(input.billBase),
+          waive: input.waive ?? false,
+          note: input.note ?? '',
+        },
+        today(workspace.timeZone),
+        digits,
+      );
+      const { nextRenewal, ...line } = outcome;
+      if (nextRenewal.getTime() !== plan.renewal.getTime())
+        await tx.workspaceSubscription.update({
+          where: { id: subscriptionId },
+          data: { renewal: nextRenewal },
+        });
+      await recordActivity(
+        tx,
+        workspaceId,
+        userId,
+        input.waive ? 'payment.waived' : 'payment.recorded',
+        { kind: 'subscription', id: subscriptionId },
+      );
+      return tx.subscriptionPayment.create({
+        data: {
+          ...line,
+          subscriptionId,
+          actorId: userId,
+          date,
+          amount: new D(input.amount),
+          currency: plan.currency,
+          note: input.note ?? '',
+          planName: plan.name,
+          planLabel: plan.plan,
+          idempotencyKey,
+          requestHash,
+          sequence: await nextSequence(tx, subscriptionId),
+        },
+        include: withRenewal,
+      });
+    });
   }
 }

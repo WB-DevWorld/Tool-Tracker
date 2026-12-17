@@ -154,6 +154,18 @@ export type SubscriptionStatusName = (typeof SUBSCRIPTION_STATUS)[number];
 export type Cycle = (typeof CYCLES)[number];
 const DATE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 
+const AMOUNT = /^(0|[1-9][0-9]{0,13})([.][0-9]{1,6})?$/;
+
+export const AMOUNT_BASES = [
+  'Exact',
+  'Estimate',
+  'Variable',
+  'Range',
+  'Unknown',
+  'Percentage',
+] as const;
+export type AmountBasisName = (typeof AMOUNT_BASES)[number];
+
 export class MoneyInput {
   @IsString()
   @Matches(/^(0|[1-9][0-9]{0,13})([.][0-9]{1,6})?$/)
@@ -219,6 +231,42 @@ export class SubscriptionInput {
   @Min(1)
   @Max(1_000_000)
   seats!: number;
+
+  // How certain the cost is. Omitted: Exact.
+  @IsOptional()
+  @IsIn(AMOUNT_BASES)
+  basis?: AmountBasisName;
+
+  // Range plans: the most a period can cost; cost is the least.
+  @IsOptional()
+  @IsString()
+  @Matches(AMOUNT)
+  upper?: string;
+
+  // Percentage plans: the rate, and the base it applies to. The cost is
+  // worked out on the server from these two.
+  @IsOptional()
+  @IsString()
+  @Matches(/^(100([.]0{1,2})?|[0-9]{1,2}([.][0-9]{1,2})?)$/)
+  rate?: string;
+
+  @IsOptional()
+  @IsString()
+  @Matches(AMOUNT)
+  baseAmount?: string;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @Transform(({ value }: { value: unknown }) =>
+    Array.isArray(value)
+      ? value.map((v) => (typeof v === 'string' ? v.trim() : v))
+      : value,
+  )
+  @IsString({ each: true })
+  @MinLength(1, { each: true })
+  @MaxLength(160, { each: true })
+  departments?: string[];
 }
 
 export class SubscriptionListQuery extends PageQuery {
@@ -284,6 +332,39 @@ export class PaymentInput {
   @ValidateNested()
   @Type(() => MoneyInput)
   amount!: MoneyInput;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(4000)
+  note?: string;
+}
+
+// One settlement of the current period: a payment toward its bill, or a
+// waiver of whatever is left. Currency is the subscription's.
+export class SettlementInput {
+  @IsString()
+  @Matches(DATE)
+  date!: string;
+
+  @IsString()
+  @Matches(AMOUNT)
+  amount!: string;
+
+  // The bill for this period, when the plan's amount is not exact.
+  @IsOptional()
+  @IsString()
+  @Matches(AMOUNT)
+  actual?: string;
+
+  // For a percentage plan, the base this period's bill was worked out from.
+  @IsOptional()
+  @IsString()
+  @Matches(AMOUNT)
+  billBase?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  waive?: boolean;
 
   @IsOptional()
   @IsString()

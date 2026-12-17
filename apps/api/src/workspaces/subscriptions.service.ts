@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 
 import { PrismaService } from '../prisma/index.js';
 import {
+  AmountBasis,
   BillingCycle,
   Prisma,
   TargetKind,
@@ -9,6 +10,7 @@ import {
 } from '../generated/prisma/client.js';
 
 import {
+  type AmountBasisName,
   type Cycle,
   PAGE_DEFAULT,
   type SubscriptionInput,
@@ -49,6 +51,18 @@ const cycleFromDb: Record<BillingCycle, Cycle> = {
   YEARLY: 'Yearly',
 };
 
+const basisToDb: Record<AmountBasisName, AmountBasis> = {
+  Exact: AmountBasis.EXACT,
+  Estimate: AmountBasis.ESTIMATE,
+  Variable: AmountBasis.VARIABLE,
+  Range: AmountBasis.RANGE,
+  Unknown: AmountBasis.UNKNOWN,
+  Percentage: AmountBasis.PERCENTAGE,
+};
+const basisFromDb = Object.fromEntries(
+  Object.entries(basisToDb).map(([name, value]) => [value, name]),
+) as Record<AmountBasis, AmountBasisName>;
+
 const currencies = new Set(Intl.supportedValuesOf('currency'));
 
 // Minor-unit digits for an ISO 4217 currency, or undefined when unknown.
@@ -68,6 +82,9 @@ export function calendarDate(value: string) {
     ? undefined
     : date;
 }
+
+const fixed = (value: Prisma.Decimal, currency: string) =>
+  value.toFixed(currencyDigits(currency) ?? 2);
 
 type SubscriptionRow = Prisma.WorkspaceSubscriptionGetPayload<object>;
 
@@ -92,6 +109,14 @@ export function subscriptionBody(row: SubscriptionRow) {
     plan: row.plan,
     seats: row.seats,
     anchorDay: row.anchorDay,
+    basis: basisFromDb[row.basis],
+    ...(row.upperAmount ? { upper: fixed(row.upperAmount, row.currency) } : {}),
+    ...(row.rate ? { rate: row.rate.toFixed(2) } : {}),
+    ...(row.baseAmount
+      ? { baseAmount: fixed(row.baseAmount, row.currency) }
+      : {}),
+    departments: row.departments,
+    createdAt: row.createdAt.toISOString(),
   };
 }
 
@@ -113,6 +138,48 @@ export class SubscriptionsService {
       errors.push({ pointer: '/cost/amount', code: 'precision' });
     const renewal = calendarDate(input.renewal);
     if (!renewal) errors.push({ pointer: '/renewal', code: 'invalidDate' });
+    const basis = input.basis ?? 'Exact';
+    const precise = (value: string | undefined, pointer: string) => {
+      if (
+        value !== undefined &&
+        digits !== undefined &&
+        (value.split('.')[1] ?? '').length > digits
+      )
+        errors.push({ pointer, code: 'precision' });
+    };
+    precise(input.upper, '/upper');
+    precise(input.baseAmount, '/baseAmount');
+    let cost = new Prisma.Decimal(input.cost.amount);
+    let upper: Prisma.Decimal | null = null;
+    let rate: Prisma.Decimal | null = null;
+    let baseAmount: Prisma.Decimal | null = null;
+    if (basis === 'Range') {
+      if (input.upper === undefined)
+        errors.push({ pointer: '/upper', code: 'required' });
+      else if (new Prisma.Decimal(input.upper).lt(cost))
+        errors.push({ pointer: '/upper', code: 'belowMinimum' });
+      else upper = new Prisma.Decimal(input.upper);
+    }
+    if (basis === 'Percentage') {
+      if (input.rate === undefined || new Prisma.Decimal(input.rate).lte(0))
+        errors.push({ pointer: '/rate', code: 'required' });
+      if (input.baseAmount === undefined)
+        errors.push({ pointer: '/baseAmount', code: 'required' });
+      if (input.rate !== undefined && input.baseAmount !== undefined) {
+        rate = new Prisma.Decimal(input.rate);
+        baseAmount = new Prisma.Decimal(input.baseAmount);
+        cost = baseAmount
+          .mul(rate)
+          .div(100)
+          .toDecimalPlaces(digits ?? 2, Prisma.Decimal.ROUND_HALF_UP);
+      }
+    }
+    if (basis === 'Unknown') cost = new Prisma.Decimal(0);
+    const departments = [
+      ...new Set(
+        input.departments ?? (input.department ? [input.department] : []),
+      ),
+    ];
     const toolId = input.toolId ?? null;
     if (
       toolId &&
@@ -133,10 +200,15 @@ export class SubscriptionsService {
       name: input.name,
       description: input.description ?? '',
       category: input.category,
-      department: input.department ?? null,
+      department: departments[0] ?? null,
+      departments,
       toolId,
       status: statusToDb[input.status],
-      costAmount: new Prisma.Decimal(input.cost.amount),
+      costAmount: cost,
+      basis: basisToDb[basis],
+      upperAmount: upper,
+      rate,
+      baseAmount,
       currency: input.cost.currency,
       cycle: cycleToDb[input.cycle],
       renewal,
