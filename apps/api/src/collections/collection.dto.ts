@@ -37,11 +37,17 @@ export class CollectionDto {
   visibility?: CollectionVisibility;
 
   // Owner settings. They take effect while the collection is public.
-  @IsOptional({ always: true })
+  // null is rejected: these switches are never cleared, only turned off.
+  @ValidateIf((_object: unknown, value: unknown) => value !== undefined, {
+    always: true,
+  })
   @IsBoolean({ always: true })
   allowContributions?: boolean;
 
-  @IsOptional({ always: true })
+  // null is rejected: these switches are never cleared, only turned off.
+  @ValidateIf((_object: unknown, value: unknown) => value !== undefined, {
+    always: true,
+  })
   @IsBoolean({ always: true })
   commentsEnabled?: boolean;
 }
