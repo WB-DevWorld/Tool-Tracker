@@ -1129,6 +1129,161 @@ describe('compiled API against disposable PostgreSQL', () => {
     }
   }, 60_000);
 
+  it('keeps v2 workspace tools private, idempotent and revision checked', async () => {
+    const users: string[] = [];
+    for (const [name, ip] of [
+      ['Keeper', '192.0.2.52'],
+      ['Outsider', '192.0.2.53'],
+    ]) {
+      cookie = '';
+      const response = await post(
+        'sign-up/email',
+        {
+          email: `${name.toLowerCase()}-${crypto.randomUUID()}@example.com`,
+          password,
+          name,
+        },
+        ip,
+      );
+      expect(response.ok).toBe(true);
+      users.push(cookie);
+    }
+    const [keeper, outsider] = users;
+    const v2 = (
+      path: string,
+      actor: string,
+      init: {
+        method?: string;
+        body?: object;
+        headers?: Record<string, string>;
+      } = {},
+    ) =>
+      fetch(`${base}/api/v2/workspaces${path}`, {
+        method: init.method ?? 'GET',
+        headers: {
+          origin: base,
+          ...(actor ? { cookie: actor } : {}),
+          ...(init.body ? { 'content-type': 'application/json' } : {}),
+          ...init.headers,
+        },
+        body: init.body ? JSON.stringify(init.body) : undefined,
+      });
+
+    const anonymous = await v2('', '');
+    expect(anonymous.status).toBe(401);
+
+    const listed = await v2('', keeper);
+    expect(listed.status).toBe(200);
+    expect(listed.headers.get('cache-control')).toBe('private, no-store');
+    const { entries } = (await listed.json()) as {
+      entries: { id: string; kind: string }[];
+    };
+    expect(entries).toHaveLength(1);
+    expect(entries[0].kind).toBe('personal');
+    const again: unknown = await (await v2('', keeper)).json();
+    expect(again).toEqual({ entries });
+    const workspace = entries[0].id;
+
+    const tool = {
+      name: 'Studio calendar',
+      category: 'Scheduling',
+      department: 'Operations',
+      access: 'Subscription',
+      status: 'Active',
+    };
+    const noKey = await v2(`/${workspace}/tools`, keeper, {
+      method: 'POST',
+      body: tool,
+    });
+    expect(noKey.status).toBe(400);
+    expect(noKey.headers.get('content-type')).toContain(
+      'application/problem+json',
+    );
+    expect(((await noKey.json()) as { code: string }).code).toBe(
+      'IDEMPOTENCY_KEY_REQUIRED',
+    );
+
+    const invalid = await v2(`/${workspace}/tools`, keeper, {
+      method: 'POST',
+      body: { ...tool, access: 'Paid', extra: 1 },
+      headers: { 'idempotency-key': crypto.randomUUID() },
+    });
+    expect(invalid.status).toBe(422);
+
+    const key = crypto.randomUUID();
+    const created = await v2(`/${workspace}/tools`, keeper, {
+      method: 'POST',
+      body: tool,
+      headers: { 'idempotency-key': key },
+    });
+    expect(created.status).toBe(201);
+    expect(created.headers.get('etag')).toBe('"1"');
+    const first = (await created.json()) as { id: string; revision: number };
+    expect(first).toMatchObject({ ...tool, revision: 1, archivedAt: null });
+
+    const replay = await v2(`/${workspace}/tools`, keeper, {
+      method: 'POST',
+      body: tool,
+      headers: { 'idempotency-key': key },
+    });
+    expect(((await replay.json()) as { id: string }).id).toBe(first.id);
+    const reused = await v2(`/${workspace}/tools`, keeper, {
+      method: 'POST',
+      body: { ...tool, name: 'Different' },
+      headers: { 'idempotency-key': key },
+    });
+    expect(reused.status).toBe(409);
+
+    const path = `/${workspace}/tools/${first.id}`;
+    const changed = {
+      ...tool,
+      name: 'Studio calendar Pro',
+      department: undefined,
+    };
+    expect(
+      (await v2(path, keeper, { method: 'PUT', body: changed })).status,
+    ).toBe(428);
+    expect(
+      (
+        await v2(path, keeper, {
+          method: 'PUT',
+          body: changed,
+          headers: { 'if-match': '"7"' },
+        })
+      ).status,
+    ).toBe(412);
+    const updated = await v2(path, keeper, {
+      method: 'PUT',
+      body: changed,
+      headers: { 'if-match': '"1"' },
+    });
+    expect(updated.status).toBe(200);
+    expect(updated.headers.get('etag')).toBe('"2"');
+    const body = (await updated.json()) as Record<string, unknown>;
+    expect(body).toMatchObject({ name: 'Studio calendar Pro', revision: 2 });
+    expect(body).not.toHaveProperty('department');
+
+    const page = (await (
+      await v2(`/${workspace}/tools?q=pro&access=Subscription`, keeper)
+    ).json()) as { entries: { id: string }[] };
+    expect(page.entries.map(({ id }) => id)).toEqual([first.id]);
+    expect((await v2(`/${workspace}/tools?favorite=true`, keeper)).status).toBe(
+      400,
+    );
+
+    for (const response of [
+      await v2(`/${workspace}/tools`, outsider),
+      await v2(path, outsider),
+      await v2(`/${crypto.randomUUID()}/tools`, outsider),
+      await v2('/not-a-uuid/tools', outsider),
+    ])
+      expect(response.status).toBe(404);
+    const theirs = (await (await v2('', outsider)).json()) as {
+      entries: { id: string }[];
+    };
+    expect(theirs.entries.map(({ id }) => id)).not.toContain(workspace);
+  });
+
   it('seeds all CETECH departments and default categories idempotently', async () => {
     const prisma = new PrismaClient({
       adapter: new PrismaPg({

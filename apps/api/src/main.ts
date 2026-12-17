@@ -1,4 +1,3 @@
-
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -29,24 +28,21 @@ async function bootstrap(): Promise<void> {
     bodyParser: false,
   });
 
-  app.use(
-    '/api/v1',
-    express.json({
-      limit: '64kb',
-    }),
-  );
+  for (const prefix of ['/api/v1', '/api/v2'])
+    app.use(
+      prefix,
+      express.json({
+        limit: '64kb',
+      }),
+    );
 
   app.enableShutdownHooks();
 
-  const port = process.env.PORT
-    ? Number(process.env.PORT)
-    : 3001;
+  const port = process.env.PORT ? Number(process.env.PORT) : 3001;
 
   await app.listen(port);
 
-  console.log(
-    `ToolTrack API running at http://localhost:${port}`,
-  );
+  console.log(`ToolTrack API running at http://localhost:${port}`);
 }
 
 void bootstrap();
