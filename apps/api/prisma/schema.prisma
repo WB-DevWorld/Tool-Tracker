@@ -308,6 +308,13 @@ model WorkspaceSubscription {
   status         SubscriptionStatus
   costAmount     Decimal            @db.Decimal(20, 6)
   currency       String             @db.Char(3)
+  // How certain the cost is. For PERCENTAGE, cost is rate × baseAmount;
+  // for RANGE, cost is the minimum and upperAmount the maximum.
+  basis          AmountBasis        @default(EXACT)
+  upperAmount    Decimal?           @db.Decimal(20, 6)
+  rate           Decimal?           @db.Decimal(7, 2)
+  baseAmount     Decimal?           @db.Decimal(20, 6)
+  departments    String[]           @default([]) @db.VarChar(160)
   cycle          BillingCycle
   renewal        DateTime           @db.Date
   // Day of month the schedule keeps after a short month.
@@ -346,6 +353,21 @@ model SubscriptionPayment {
   reverses       SubscriptionPayment?  @relation("Reversal", fields: [reversesId], references: [id], onDelete: Cascade)
   reversedBy     SubscriptionPayment?  @relation("Reversal")
   reason         String?               @db.VarChar(160)
+  // Order within the subscription's ledger, assigned under the revision lock.
+  sequence       Int                   @default(0)
+  action         LedgerAction          @default(PAYMENT)
+  // Settlement details: the period paid, the bill for that period, any
+  // waived remainder and where the schedule moved once it was settled.
+  dueOn          DateTime?             @db.Date
+  actualAmount   Decimal?              @db.Decimal(20, 6)
+  waivedAmount   Decimal?              @db.Decimal(20, 6)
+  movedTo        DateTime?             @db.Date
+  billBase       Decimal?              @db.Decimal(20, 6)
+  billRate       Decimal?              @db.Decimal(7, 2)
+  cycleAtEntry   BillingCycle?
+  originalAnchor Int?
+  planName       String?               @db.VarChar(160)
+  planLabel      String?               @db.VarChar(160)
   renewal        SubscriptionRenewal?
   // Null for a payment recorded as part of a renewal request.
   idempotencyKey String?               @db.Uuid
@@ -445,4 +467,19 @@ model WorkspaceInvitation {
 
   @@index([workspaceId, createdAt])
   @@map("workspace_invitations")
+}
+
+enum AmountBasis {
+  EXACT
+  ESTIMATE
+  VARIABLE
+  RANGE
+  UNKNOWN
+  PERCENTAGE
+}
+
+enum LedgerAction {
+  PAYMENT
+  WAIVER
+  REVERSAL
 }

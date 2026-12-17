@@ -14,7 +14,13 @@ import {
 import { Session } from '@thallesp/nestjs-better-auth';
 import type { UserSession } from '@thallesp/nestjs-better-auth';
 
-import { PageQuery, PaymentInput, RenewalInput, ReversalInput } from './dto.js';
+import {
+  PageQuery,
+  PaymentInput,
+  RenewalInput,
+  ReversalInput,
+  SettlementInput,
+} from './dto.js';
 import {
   PaymentsService,
   paymentBody,
@@ -59,6 +65,31 @@ export class PaymentsController {
   ) {
     return paymentBody(
       await this.payments.recordPayment(
+        workspaceId,
+        session.user.id,
+        subscriptionId,
+        idempotencyKey(key),
+        revision(ifMatch),
+        input,
+      ),
+    );
+  }
+
+  // Pays toward or waives the current period, moving the schedule on once
+  // the period is settled.
+  @Post('settlements')
+  @HttpCode(201)
+  @Header('Cache-Control', 'private, no-store')
+  async settle(
+    @Session() session: UserSession,
+    @Param('workspaceId', uuid) workspaceId: string,
+    @Param('subscriptionId', uuid) subscriptionId: string,
+    @Headers('idempotency-key') key: string | undefined,
+    @Headers('if-match') ifMatch: string | undefined,
+    @Body(body) input: SettlementInput,
+  ) {
+    return paymentBody(
+      await this.payments.settle(
         workspaceId,
         session.user.id,
         subscriptionId,

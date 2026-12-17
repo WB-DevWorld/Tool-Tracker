@@ -1829,6 +1829,180 @@ describe('compiled API against disposable PostgreSQL', () => {
     ).toBe(2);
   });
 
+  it('settles periods with partial payments, waivers and reversals like the tracker', async () => {
+    cookie = '';
+    expect(
+      (
+        await post(
+          'sign-up/email',
+          {
+            email: `settler-${crypto.randomUUID()}@example.com`,
+            password,
+            name: 'Settler',
+          },
+          '192.0.2.64',
+        )
+      ).ok,
+    ).toBe(true);
+    const actor = cookie;
+    const call = async (
+      path: string,
+      init: { method?: string; body?: object; revision?: number } = {},
+    ) => {
+      const response = await fetch(`${base}/api/v2/workspaces${path}`, {
+        method: init.method ?? 'GET',
+        headers: {
+          origin: base,
+          cookie: actor,
+          ...(init.body
+            ? {
+                'content-type': 'application/json',
+                'idempotency-key': crypto.randomUUID(),
+              }
+            : {}),
+          ...(init.revision ? { 'if-match': `"${init.revision}"` } : {}),
+        },
+        body: init.body ? JSON.stringify(init.body) : undefined,
+      });
+      return {
+        status: response.status,
+        body: (await response.json()) as Record<string, unknown>,
+      };
+    };
+    const {
+      body: { entries },
+    } = await call('');
+    const workspace = (entries as { id: string }[])[0].id;
+    const plan = {
+      name: 'Card processing',
+      category: 'Finance',
+      status: 'Active',
+      cost: { amount: '0.00', currency: 'GHS' },
+      cycle: 'Monthly',
+      renewal: '2026-10-31',
+      plan: 'Merchant',
+      seats: 1,
+      basis: 'Percentage',
+      rate: '2.5',
+      baseAmount: '1000.00',
+      departments: ['Finance', 'Sales', 'Finance'],
+    };
+    expect(
+      (
+        await call(`/${workspace}/subscriptions`, {
+          method: 'POST',
+          body: { ...plan, basis: 'Range', upper: '-1' },
+        })
+      ).status,
+    ).toBe(422);
+    expect(
+      (
+        await call(`/${workspace}/subscriptions`, {
+          method: 'POST',
+          body: {
+            ...plan,
+            basis: 'Range',
+            cost: { amount: '50', currency: 'GHS' },
+            upper: '20',
+          },
+        })
+      ).status,
+    ).toBe(422);
+    const created = await call(`/${workspace}/subscriptions`, {
+      method: 'POST',
+      body: plan,
+    });
+    expect(created.status).toBe(201);
+    expect(created.body).toMatchObject({
+      basis: 'Percentage',
+      rate: '2.50',
+      baseAmount: '1000.00',
+      cost: { amount: '25.00', currency: 'GHS' },
+      departments: ['Finance', 'Sales'],
+      department: 'Finance',
+    });
+    const path = `/${workspace}/subscriptions/${String(created.body.id)}`;
+    const settle = (body: object, revision: number) =>
+      call(`${path}/settlements`, { method: 'POST', body, revision });
+
+    // A percentage bill must match its base; the payment cannot exceed it.
+    expect(
+      (
+        await settle(
+          { date: '2026-11-01', amount: '10', actual: '30', billBase: '1000' },
+          1,
+        )
+      ).status,
+    ).toBe(422);
+    const partial = await settle(
+      { date: '2026-11-01', amount: '10', actual: '30', billBase: '1200' },
+      1,
+    );
+    expect(partial.status).toBe(201);
+    expect(partial.body).toMatchObject({
+      action: 'Payment',
+      dueOn: '2026-10-31',
+      actual: { amount: '30.00', currency: 'GHS' },
+      billBase: { amount: '1200.00', currency: 'GHS' },
+      billRate: '2.50',
+      planName: 'Card processing',
+      planLabel: 'Merchant',
+      sequence: 1,
+    });
+    expect(partial.body.movedTo).toBeUndefined();
+    expect((await settle({ date: '2026-11-02', amount: '25' }, 2)).status).toBe(
+      409,
+    );
+    expect(
+      (await settle({ date: '2026-11-02', amount: '0', waive: true }, 2))
+        .status,
+    ).toBe(422);
+    const waived = await settle(
+      { date: '2026-11-02', amount: '0', waive: true, note: 'Fee rebate' },
+      2,
+    );
+    expect(waived.body).toMatchObject({
+      action: 'Waiver',
+      waived: { amount: '20.00', currency: 'GHS' },
+      movedTo: '2026-11-30',
+    });
+    expect((await call(path)).body).toMatchObject({
+      renewal: '2026-11-30',
+      revision: 3,
+    });
+
+    // Only the latest entry can be reversed, and that restores its period.
+    const reverse = (id: unknown, revision: number) =>
+      call(`${path}/payments/${String(id)}/reversals`, {
+        method: 'POST',
+        body: { date: '2026-11-03', reason: 'Entered twice' },
+        revision,
+      });
+    expect((await reverse(partial.body.id, 3)).status).toBe(409);
+    const undone = await reverse(waived.body.id, 3);
+    expect(undone.status).toBe(201);
+    expect(undone.body).toMatchObject({
+      action: 'Reversal',
+      reversesId: waived.body.id,
+      sequence: 3,
+    });
+    expect((await call(path)).body).toMatchObject({
+      renewal: '2026-10-31',
+      anchorDay: 31,
+    });
+    const full = await settle({ date: '2026-11-04', amount: '20' }, 4);
+    expect(full.body).toMatchObject({ movedTo: '2026-11-30', sequence: 4 });
+    const history = (await call(`${path}/payments`)).body.entries as {
+      action: string;
+    }[];
+    expect(history.map(({ action }) => action)).toEqual([
+      'Payment',
+      'Reversal',
+      'Waiver',
+      'Payment',
+    ]);
+  });
+
   it('summarizes a workspace by currency without converting money', async () => {
     cookie = '';
     expect(
