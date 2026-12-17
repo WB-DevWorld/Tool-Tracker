@@ -1499,7 +1499,7 @@ export default function Tracker({
             ) : inTrash ? (
               <>
                 {menuButton('Restore', <RotateCcw />, () => adjust('Restore', [popupRow.id]))}
-                {!enabled.purge ? null : planProtected(popupRow) ? (
+                {planProtected(popupRow) ? (
                   <small>Retained for payment history</small>
                 ) : (
                   menuButton(

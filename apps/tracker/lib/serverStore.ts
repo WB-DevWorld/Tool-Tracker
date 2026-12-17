@@ -188,12 +188,21 @@ export function serverStore(call: Call = client()) {
       throw new NotYetAvailable('This part of Tool Tracker is not available in your account yet.')
     const before = tools(last)
     const after = tools(next)
-    for (const id of before.keys())
-      if (!after.has(id))
-        throw new NotYetAvailable('Deleting forever is not available yet. The item stays in Trash.')
     // Record progress after every call, so a retry after a failure resumes
     // instead of repeating work.
     let saved = last
+    for (const [id, tool] of before) {
+      if (after.has(id)) continue
+      const ref = refs.get(id)
+      if (!tool.deleted) throw new NotYetAvailable('Move the tool to Trash before deleting it.')
+      if (ref) await call(at('tools/' + ref.id), { method: 'DELETE', revision: ref.revision })
+      refs.delete(id)
+      saved = {
+        ...saved,
+        catalog: { ...saved.catalog!, entries: (saved.catalog?.entries ?? []).filter((x) => x.id !== id) },
+      }
+      last = saved
+    }
     for (const [id, tool] of after) {
       const old = tools(saved).get(id)
       if (old && same(old, tool)) continue
