@@ -9,7 +9,7 @@ test('architecture checker scans real module folders and rejects private imports
   const temporaryRoot = resolve(tmpdir());
   const root = mkdtempSync(join(temporaryRoot, 'tooltrack-architecture-'));
   try {
-    for (const module of ['tools', 'collections', 'links', 'auth']) mkdirSync(join(root, 'apps/api/src', module), { recursive: true });
+    for (const module of ['tools', 'collections', 'links', 'auth', 'workspaces']) mkdirSync(join(root, 'apps/api/src', module), { recursive: true });
     mkdirSync(join(root, 'apps/api/prisma'), { recursive: true });
     copyFileSync('deploy/scripts/architecture-check.mjs', join(root, 'check.mjs'));
     const schema = readFileSync('apps/api/prisma/schema.prisma', 'utf8');
