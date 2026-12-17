@@ -1021,6 +1021,114 @@ describe('compiled API against disposable PostgreSQL', () => {
     }
   });
 
+  it("pages through every owned tool with search filters and never shows another user's tools", async () => {
+    const prisma = new PrismaClient({
+      adapter: new PrismaPg({
+        connectionString: process.env.TEST_DATABASE_URL!,
+      }),
+    });
+    const category = await prisma.category.create({
+      data: {
+        name: `Search ${crypto.randomUUID()}`,
+        slug: crypto.randomUUID(),
+      },
+    });
+    const search = (query: string, actor = cookie) =>
+      fetch(`${base}/api/v1/tools/search${query}`, {
+        headers: { cookie: actor, origin: base },
+      });
+    let owner = '';
+    try {
+      for (const name of ['Searcher', 'Stranger']) {
+        cookie = '';
+        expect(
+          (
+            await post(
+              'sign-up/email',
+              {
+                email: `${name.toLowerCase()}-${crypto.randomUUID()}@example.com`,
+                password,
+                name,
+              },
+              name === 'Searcher' ? '192.0.2.50' : '192.0.2.51',
+            )
+          ).ok,
+        ).toBe(true);
+        if (name === 'Searcher') owner = cookie;
+      }
+      const stranger = cookie;
+      const names = Array.from({ length: 105 }, (_, i) => `Tool ${i}`);
+      const all = [...names, 'Hidden Spreadsheet'];
+      for (let i = 0; i < all.length; i += 10)
+        await Promise.all(
+          all.slice(i, i + 10).map(async (name) => {
+            const response = await fetch(`${base}/api/v1/tools`, {
+              method: 'POST',
+              headers: {
+                cookie: owner,
+                origin: base,
+                'content-type': 'application/json',
+              },
+              body: JSON.stringify({
+                name,
+                description:
+                  name === 'Tool 0' ? 'The oldest spreadsheet' : null,
+                accessType: name === 'Tool 0' ? 'LICENSED' : 'FREE',
+                categoryId: category.id,
+              }),
+            });
+            expect(response.status).toBe(201);
+          }),
+        );
+      expect((await search('', '')).status).toBe(401);
+      for (const bad of [
+        '?limit=0',
+        '?limit=201',
+        '?cursor=x',
+        '?tagIds=nope',
+        '?accessType=PAID',
+        '?other=1',
+      ])
+        expect((await search(bad, owner)).status).toBe(400);
+
+      // Walk every page: all 106 tools appear once, including those beyond the newest 100.
+      const seen: string[] = [];
+      let next: string | null = '';
+      do {
+        const response = await search(
+          `?limit=40${next ? `&cursor=${next}` : ''}`,
+          owner,
+        );
+        expect(response.status).toBe(200);
+        expect(response.headers.get('cache-control')).toContain('no-store');
+        const page = (await response.json()) as {
+          items: { name: string }[];
+          total: number;
+          nextCursor: string | null;
+        };
+        expect(page.total).toBe(106);
+        seen.push(...page.items.map((item) => item.name));
+        next = page.nextCursor;
+      } while (next);
+      expect(seen).toHaveLength(106);
+      expect(new Set(seen).size).toBe(106);
+      expect(seen).toContain('Tool 0');
+
+      const oldest = (await (
+        await search('?q=SPREADSHEET&accessType=LICENSED', owner)
+      ).json()) as { items: { name: string }[]; total: number };
+      expect(oldest).toMatchObject({ total: 1, nextCursor: null });
+      expect(oldest.items.map((item) => item.name)).toEqual(['Tool 0']);
+      expect(
+        await (await search('?q=spreadsheet', stranger)).json(),
+      ).toMatchObject({ items: [], total: 0, nextCursor: null });
+    } finally {
+      await prisma.tool.deleteMany({ where: { categoryId: category.id } });
+      await prisma.category.delete({ where: { id: category.id } });
+      await prisma.$disconnect();
+    }
+  }, 60_000);
+
   it('seeds all CETECH departments and default categories idempotently', async () => {
     const prisma = new PrismaClient({
       adapter: new PrismaPg({

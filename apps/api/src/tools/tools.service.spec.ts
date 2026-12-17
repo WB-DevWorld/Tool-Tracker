@@ -18,6 +18,7 @@ describe('ToolsService', () => {
       create: vi.fn(),
       findMany: vi.fn(),
       findFirst: vi.fn(),
+      count: vi.fn(),
       update: vi.fn(),
       deleteMany: vi.fn(),
     },
@@ -110,6 +111,79 @@ describe('ToolsService', () => {
         },
       }),
     );
+  });
+
+  it("searches only the user's tools, combines filters and pages with a cursor", async () => {
+    const tool = (n: number) => ({
+      id: `00000000-0000-4000-8000-00000000000${n}`,
+      createdAt: new Date(`2026-12-0${n}T00:00:00Z`),
+      name: `Tool ${n}`,
+      toolTags: [],
+    });
+    prisma.tool.findMany.mockResolvedValue([tool(3), tool(2), tool(1)]);
+    prisma.tool.count.mockResolvedValue(5);
+    const tagId = '2d06a387-127e-4213-88ed-fdd7c8cbeec6';
+
+    const first = await service.search('user-002', {
+      q: 'code',
+      accessType: 'FREE',
+      tagIds: [tagId],
+      limit: 2,
+    });
+
+    expect(first.items.map((item) => item.name)).toEqual(['Tool 3', 'Tool 2']);
+    expect(first.total).toBe(5);
+    expect(first.nextCursor).toEqual(expect.any(String));
+    const where = {
+      AND: [
+        { userId: 'user-002' },
+        {
+          OR: [
+            { name: { contains: 'code', mode: 'insensitive' } },
+            { description: { contains: 'code', mode: 'insensitive' } },
+          ],
+        },
+        { accessType: 'FREE' },
+        { toolTags: { some: { tagId: { in: [tagId] } } } },
+      ],
+    };
+    expect(prisma.tool.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where,
+        take: 3,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      }),
+    );
+    expect(prisma.tool.count).toHaveBeenCalledWith({ where });
+
+    prisma.tool.findMany.mockResolvedValue([tool(1)]);
+    const second = await service.search('user-002', {
+      limit: 2,
+      cursor: first.nextCursor!,
+    });
+    expect(second.nextCursor).toBeNull();
+    expect(prisma.tool.findMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        where: {
+          AND: [
+            { AND: [{ userId: 'user-002' }] },
+            {
+              OR: [
+                { createdAt: { lt: tool(2).createdAt } },
+                { createdAt: tool(2).createdAt, id: { lt: tool(2).id } },
+              ],
+            },
+          ],
+        },
+      }),
+    );
+  });
+
+  it('rejects a malformed search cursor', async () => {
+    await expect(
+      service.search('user-002', { cursor: 'not-a-cursor' }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.tool.findMany).not.toHaveBeenCalled();
   });
 
   it('reads, updates and deletes using both the tool ID and session owner', async () => {
