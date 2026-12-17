@@ -2,7 +2,8 @@
 import { useState, useRef, useEffect } from 'react'
 import { seed, spaces } from '../lib/seed'
 import { type State, type Workspace, type Item, LIMIT, ROOT } from '../lib/types'
-import { loadState, saveState, total } from '../lib/model'
+import { total } from '../lib/model'
+import { selectStore } from '../lib/store'
 import { Entry, Recipient } from '../components/Entry'
 import Tracker, { CollectionPreview } from '../components/Tracker'
 import { demoCatalog, resetStudio } from '../lib/demo'
@@ -14,6 +15,7 @@ import WorkspaceApp from '../components/WorkspaceApp'
 import { X, WifiOff, RefreshCw } from 'lucide-react'
 
 const SCOPE = 'tt03-workspace'
+const store = selectStore(process.env.NEXT_PUBLIC_TRACKER_STORE)
 function route() {
   return location.hash.slice(2).split('/')
 }
@@ -60,7 +62,7 @@ export default function Home() {
       window.scrollTo(0, 0)
     }
     function load() {
-      loadState(initialData)
+      store.load(initialData)
         .then((next) => setData((old) => (!old || next.revision > old.revision ? next : old)))
         .catch((e) => fail(e.message))
     }
@@ -115,7 +117,7 @@ export default function Home() {
           : data.events,
         revision: data.revision + 1,
       }
-      await saveState(next)
+      await store.save(next)
       if (!navigator.onLine) countSaves((n) => n + 1)
       setData(next)
       keepReset(undefined)
@@ -131,7 +133,7 @@ export default function Home() {
       throw Error('Switch to the supervisor profile first.')
     busy.current = true
     try {
-      await saveState(next)
+      await store.save(next)
       keepReset(reset ? data : undefined)
       setData(next)
       refresh((n) => n + 1)
