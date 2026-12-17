@@ -1,25 +1,32 @@
 # Work queue
 
-Take the first unfinished item after confirming it still applies. One PR at a time. Record evidence here or in the PR. Items marked **owner** need the owner's approval before merge (see the 2026-12-17 decision log).
+Take the first unfinished item after confirming it still applies. One PR at a time. Record evidence here or in the PR. Items marked **owner** need the owner's approval before merge (see the 2026-12-17 decision log). On 2026-12-17 the owner approved building and merging the v0.3 backend slices, including their new tables.
 
 ## Now
 
-- [ ] Restrict public-collection edits and deletion to the owner. Signed-in users keep read access and can add or remove their own tools. **owner** (permissions)
-- [ ] Add the v0.3 frontend as `apps/tracker` with its typecheck, tests, static build and offline check in CI. Demo mode, no server calls yet.
 - [ ] Package `apps/tracker` for staging alongside the existing stack. **owner** (deployment configuration, needs a staging server)
+- [ ] `/api/v2` activity feed, archive and restore, and personal favorites. **owner** (schema)
+- [ ] Organization workspaces: creation, invitations and role changes. **owner** (permissions)
 
 ## Next
 
-- [ ] Server-side paging and search for tools so no tool is hidden beyond the newest 100.
-- [ ] Data adapter in `apps/tracker` with a browser-local mode and a server mode, switchable per feature.
-- [ ] Sign-in in `apps/tracker` through the existing Better Auth endpoints.
-- [ ] Workspaces, members and roles (Better Auth organization plugin), with a personal workspace per user. **owner** (schema, permissions)
-- [ ] Catalog on server data: tools, tags and collections.
-- [ ] Subscriptions, payments and reversals with exact decimal amounts. **owner** (schema)
+- [ ] Server store in `apps/tracker` (`lib/store.ts`) backed by `/api/v2`, switchable per feature.
+- [ ] Sign-in in `apps/tracker` through the existing Better Auth endpoints. Needs a server build or reverse proxy instead of the static export.
+- [ ] Collections, shares and attachments under `/api/v2`. **owner** (schema)
 - [ ] Expense register and import. **owner** (schema)
 - [ ] Templates, records, revisions and approvals. **owner** (schema)
 - [ ] Calendar, reminders and reporting.
 - [ ] Retire `apps/web` once every capability is covered.
+
+## Completed 2026-12-17
+
+- [x] Public collections: only the owner edits, deletes or removes tools (PR #18). The owner can open them to contributions and comments (PR #23).
+- [x] `apps/tracker`: the v0.3 frontend with typecheck, tests, static build and offline check in CI (PR #19), plus a storage seam (PR #21).
+- [x] Paged tool search, `GET /api/v1/tools/search` (PR #20).
+- [x] `/api/v2` workspaces, members, roles and workspace tools (PR #22).
+- [x] `/api/v2` subscriptions with exact decimal amounts (PR #24), and payments, reversals and renewals (PR #25).
+- [x] `/api/v2` overview and options (this PR).
+- [x] Promotion of staging to main at 13ce366 (PR #26).
 
 ## Completed before 2026-12-17
 

@@ -17,7 +17,8 @@ import type { Response } from 'express';
 import { Session } from '@thallesp/nestjs-better-auth';
 import type { UserSession } from '@thallesp/nestjs-better-auth';
 
-import { PageQuery, ToolInput, ToolListQuery } from './dto.js';
+import { OverviewQuery, PageQuery, ToolInput, ToolListQuery } from './dto.js';
+import { OverviewService } from './overview.service.js';
 import { ProblemFilter } from './problem.js';
 import { body, etag, idempotencyKey, query, revision, uuid } from './pipes.js';
 import { WorkspacesService, toolBody } from './workspaces.service.js';
@@ -27,12 +28,36 @@ import { WorkspacesService, toolBody } from './workspaces.service.js';
 @Controller('api/v2/workspaces')
 @UseFilters(ProblemFilter)
 export class WorkspacesController {
-  constructor(private readonly workspaces: WorkspacesService) {}
+  constructor(
+    private readonly workspaces: WorkspacesService,
+    private readonly overviews: OverviewService,
+  ) {}
 
   @Get()
   @Header('Cache-Control', 'private, no-store')
   list(@Session() session: UserSession, @Query(query) page: PageQuery) {
     return this.workspaces.listWorkspaces(session.user.id, page);
+  }
+
+  // Counts and totals for the workspace dashboard. Amounts stay in their own
+  // currencies; nothing is converted.
+  @Get(':workspaceId/overview')
+  @Header('Cache-Control', 'private, no-store')
+  overview(
+    @Session() session: UserSession,
+    @Param('workspaceId', uuid) workspaceId: string,
+    @Query(query) window: OverviewQuery,
+  ) {
+    return this.overviews.overview(workspaceId, session.user.id, window);
+  }
+
+  @Get(':workspaceId/options')
+  @Header('Cache-Control', 'private, no-store')
+  options(
+    @Session() session: UserSession,
+    @Param('workspaceId', uuid) workspaceId: string,
+  ) {
+    return this.overviews.options(workspaceId, session.user.id);
   }
 
   @Get(':workspaceId/tools')
