@@ -1,5 +1,11 @@
 # Implementation status
 
+## Direction change, 2026-12-17
+
+- The Tool Tracker v0.3 frontend is the product frontend. It runs entirely in the browser (IndexedDB) with sample data and simulated roles, sign-in and files. It is being brought into this repository as `apps/tracker`. See the decision log and queue.
+- Known issues carried forward: public collections can be edited or deleted by any signed-in user; the tools API returns at most the 100 newest tools; sign-up has no email verification or password reset.
+- No WB hosted environment exists yet. Staging needs a server and owner-provided credentials before deployment flags are enabled.
+
 ## WB transition, 2026-12-15
 
 Imported main 7c0db72 and staging 3387126 shared the v0.1.4 source tree. Use the current WB heads and their Actions results to determine what passed subsequently. A source promotion is independent of a hosted release.
