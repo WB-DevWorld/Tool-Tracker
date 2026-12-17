@@ -1471,7 +1471,7 @@ describe('compiled API against disposable PostgreSQL', () => {
       await v2(`/${workspace}/tools?q=pro&access=Subscription`, keeper)
     ).json()) as { entries: { id: string }[] };
     expect(page.entries.map(({ id }) => id)).toEqual([first.id]);
-    expect((await v2(`/${workspace}/tools?favorite=true`, keeper)).status).toBe(
+    expect((await v2(`/${workspace}/tools?unknown=true`, keeper)).status).toBe(
       400,
     );
 
