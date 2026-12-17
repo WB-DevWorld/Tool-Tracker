@@ -1,11 +1,25 @@
 import { accountsEnabled } from './account.ts'
 
-// Parts of v0.3 that are still browser-only demonstrations. Builds for real
-// users (NEXT_PUBLIC_TRACKER_STORE=server) leave them out until each has a
-// server behind it: file storage needs a file host, and the ecosystem
-// connections need those services to exist.
+// Real-user builds (NEXT_PUBLIC_TRACKER_STORE=server) show a part of v0.3
+// only once it saves to the server, so nothing real users enter is kept
+// only in their browser. Demo builds show everything, as before.
+// Add a view or entry kind here when its server side lands.
+const LIVE_VIEWS = ['overview', 'tools', 'calendar', 'insights', 'favorites', 'bin', 'search']
+const LIVE_KINDS = ['tool']
+
 export function features(name = process.env.NEXT_PUBLIC_TRACKER_STORE) {
   const demo = !accountsEnabled(name)
-  return { files: demo, connections: demo, demo }
+  return {
+    demo,
+    files: demo,
+    connections: demo,
+    collections: demo,
+    teamWorkspace: demo,
+    backup: demo,
+    // Archived items stay in Trash until the API can delete them for good.
+    purge: demo,
+    view: (key: string) => demo || LIVE_VIEWS.includes(key),
+    kind: (kind: string) => demo || LIVE_KINDS.includes(kind),
+  }
 }
 export const enabled = features()

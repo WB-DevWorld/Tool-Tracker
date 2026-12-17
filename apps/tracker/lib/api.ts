@@ -1,0 +1,64 @@
+// Minimal client for the same-origin /api/v2 contract (docs/openapi.json).
+export class ApiError extends Error {
+  readonly status: number
+  readonly code?: string
+  constructor(message: string, status: number, code?: string) {
+    super(message)
+    this.status = status
+    this.code = code
+  }
+}
+
+export type Fetcher = typeof fetch
+export type Call = <T = unknown>(
+  path: string,
+  init?: { method?: string; body?: unknown; key?: string; revision?: number },
+) => Promise<{ body: T; revision?: number }>
+
+const plain: Record<number, string> = {
+  401: 'Your session ended. Sign in again to keep working.',
+  403: 'Your access does not allow this change.',
+  404: 'This item is no longer available. Reload to see the latest version.',
+  409: 'This change conflicts with the saved version. Reload and try again.',
+  412: 'Someone changed this item since you opened it. Reload to see the latest version.',
+  422: 'Some details need attention. Check the entry and try again.',
+  429: 'Too many changes at once. Wait a moment and try again.',
+}
+
+export function client(fetcher: Fetcher = (...args) => fetch(...args)): Call {
+  return async (path, init = {}) => {
+    const headers: Record<string, string> = {}
+    if (init.body !== undefined) headers['content-type'] = 'application/json'
+    if (init.key) headers['idempotency-key'] = init.key
+    if (init.revision !== undefined) headers['if-match'] = '"' + init.revision + '"'
+    let response: Response
+    try {
+      response = await fetcher('/api/v2/' + path, {
+        method: init.method ?? 'GET',
+        credentials: 'same-origin',
+        cache: 'no-store',
+        headers,
+        body: init.body === undefined ? undefined : JSON.stringify(init.body),
+      })
+    } catch {
+      throw new ApiError('Tool Tracker is unreachable. Check your connection and try again.', 0)
+    }
+    const text = await response.text()
+    let body: unknown = undefined
+    try {
+      body = text ? JSON.parse(text) : undefined
+    } catch {
+      body = undefined
+    }
+    if (!response.ok) {
+      const code = (body as { code?: string } | undefined)?.code
+      throw new ApiError(
+        plain[response.status] ?? 'Something went wrong. Please try again.',
+        response.status,
+        code,
+      )
+    }
+    const etag = /^"(\d+)"$/.exec(response.headers.get('etag') ?? '')
+    return { body: body as never, revision: etag ? Number(etag[1]) : undefined }
+  }
+}
