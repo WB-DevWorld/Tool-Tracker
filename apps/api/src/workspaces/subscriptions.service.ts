@@ -4,6 +4,7 @@ import { PrismaService } from '../prisma/index.js';
 import {
   BillingCycle,
   Prisma,
+  TargetKind,
   SubscriptionStatus,
 } from '../generated/prisma/client.js';
 
@@ -21,6 +22,7 @@ import {
   encodeCursor,
   unavailable,
 } from './paging.js';
+import { recordActivity } from './activity.js';
 import { Problem, type ProblemField } from './problem.js';
 import { WorkspacesService } from './workspaces.service.js';
 
@@ -163,6 +165,14 @@ export class SubscriptionsService {
           { plan: { contains: query.q, mode: 'insensitive' } },
         ],
       });
+    if (query.favorite !== undefined) {
+      const marked = await this.prisma.workspaceFavorite.findMany({
+        where: { workspaceId, userId, targetKind: TargetKind.SUBSCRIPTION },
+        select: { targetId: true },
+      });
+      const ids = marked.map(({ targetId }) => targetId);
+      filters.push({ id: query.favorite ? { in: ids } : { notIn: ids } });
+    }
     if (query.category) filters.push({ category: query.category });
     if (query.department) filters.push({ department: query.department });
     if (query.toolId) filters.push({ toolId: query.toolId });
@@ -181,6 +191,7 @@ export class SubscriptionsService {
       category,
       department,
       archived,
+      favorite,
       toolId,
       status,
       dueBy,
@@ -195,6 +206,7 @@ export class SubscriptionsService {
         category,
         department,
         archived,
+        favorite,
         toolId,
         status,
         dueBy,
@@ -281,15 +293,22 @@ export class SubscriptionsService {
     const earlier = await replay();
     if (earlier) return earlier;
     try {
-      return await this.prisma.workspaceSubscription.create({
-        data: {
-          ...data,
-          anchorDay: data.renewal.getUTCDate(),
-          workspaceId,
-          createdById: userId,
-          idempotencyKey,
-          requestHash,
-        },
+      return await this.prisma.$transaction(async (tx) => {
+        const row = await tx.workspaceSubscription.create({
+          data: {
+            ...data,
+            anchorDay: data.renewal.getUTCDate(),
+            workspaceId,
+            createdById: userId,
+            idempotencyKey,
+            requestHash,
+          },
+        });
+        await recordActivity(tx, workspaceId, userId, 'subscription.created', {
+          kind: 'subscription',
+          id: row.id,
+        });
+        return row;
       });
     } catch (error) {
       if (
@@ -322,9 +341,17 @@ export class SubscriptionsService {
       data.renewal.getTime() === current.renewal.getTime()
         ? current.anchorDay
         : data.renewal.getUTCDate();
-    const { count } = await this.prisma.workspaceSubscription.updateMany({
-      where: { id, workspaceId, revision: expectedRevision },
-      data: { ...data, anchorDay, revision: { increment: 1 } },
+    const count = await this.prisma.$transaction(async (tx) => {
+      const result = await tx.workspaceSubscription.updateMany({
+        where: { id, workspaceId, revision: expectedRevision },
+        data: { ...data, anchorDay, revision: { increment: 1 } },
+      });
+      if (result.count)
+        await recordActivity(tx, workspaceId, userId, 'subscription.updated', {
+          kind: 'subscription',
+          id,
+        });
+      return result.count;
     });
     if (!count) throw new Problem(412);
     return this.get(workspaceId, userId, id);
