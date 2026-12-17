@@ -1,5 +1,6 @@
 'use client'
 
+import { enabled } from '../lib/features.ts'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowDown, ArrowUp, Check, ListPlus, PencilLine, Plus, Trash2 } from 'lucide-react'
 import { id, type Workspace, type Item } from '../lib/types.ts'
@@ -1004,6 +1005,7 @@ function Designer({
               >
                 {Object.entries(kinds)
                   .filter(([kind]) => !nested || (kind !== 'group' && kind !== 'calculation'))
+                  .filter(([kind]) => enabled.files || kind !== 'file' || field.kind === 'file')
                   .map(([kind, label]) => (
                     <option key={kind} value={kind}>
                       {label}

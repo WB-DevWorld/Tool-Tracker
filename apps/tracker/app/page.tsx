@@ -1,4 +1,5 @@
 'use client'
+import { enabled } from '../lib/features'
 import { useState, useRef, useEffect } from 'react'
 import { seed, spaces } from '../lib/seed'
 import { type State, type Workspace, type Item, LIMIT, ROOT } from '../lib/types'
@@ -219,7 +220,7 @@ export default function Home() {
         <Recipient data={data} token={parts[1]} />
       ) : parts[0] === 'collection-preview' ? (
         <CollectionPreview catalog={data.catalog!} token={parts[1]} />
-      ) : !['files', 'recent', 'starred', 'shared', 'trash'].includes(parts[0]) ? (
+      ) : !enabled.files || !['files', 'recent', 'starred', 'shared', 'trash'].includes(parts[0]) ? (
         <Tracker
           key={instance + epoch}
           restore={restore}
