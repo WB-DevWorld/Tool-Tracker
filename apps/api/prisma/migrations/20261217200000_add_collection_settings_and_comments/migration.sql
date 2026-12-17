@@ -21,5 +21,5 @@ CREATE INDEX "collection_comments_collectionId_createdAt_idx" ON "collection_com
 ALTER TABLE "collection_comments" ADD CONSTRAINT "collection_comments_collectionId_fkey" FOREIGN KEY ("collectionId") REFERENCES "collections"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 
--- Public collections were already open to contributions; keep that behaviour.
+-- Public collections were already open to contributions, so keep them open.
 UPDATE "collections" SET "allowContributions" = true WHERE "visibility" = 'PUBLIC';

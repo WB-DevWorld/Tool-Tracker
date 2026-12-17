@@ -97,11 +97,12 @@ export class LinksController {
         id,
         tx,
       );
+      // Only the actor's own saved tools can be added (404 otherwise).
+      await this.tools.findOne(session.user.id, dto.toolId, tx);
       if (!canContribute(collection, session.user.id))
         throw new ForbiddenException(
           "The owner has not opened this collection to other people's tools.",
         );
-      await this.tools.findOne(session.user.id, dto.toolId, tx);
       return this.links.add(dto.toolId, id, session.user.id, tx);
     });
   }
