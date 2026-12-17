@@ -10,6 +10,7 @@ const ownership = {
   Tag: 'tools',
   ToolTag: 'tools',
   Collection: 'collections',
+  CollectionComment: 'collections',
   // The link module owns scalar-ID associations across tools and collections.
   // No cross-module Prisma relations are introduced.
   ToolCollectionLink: 'links',

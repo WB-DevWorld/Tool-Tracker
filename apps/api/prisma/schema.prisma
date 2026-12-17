@@ -95,11 +95,30 @@ model Collection {
   name        String
   description String?
   visibility  CollectionVisibility @default(PRIVATE)
+  // Owner settings for a public collection: others may add tools, and
+  // signed-in readers may comment. Only the owner removes tools.
+  allowContributions Boolean @default(false)
+  commentsEnabled    Boolean @default(false)
   createdAt   DateTime             @default(now())
   updatedAt   DateTime             @updatedAt
+  comments    CollectionComment[]
 
   @@index([userId])
   @@map("collections")
+}
+
+model CollectionComment {
+  id           String     @id @default(uuid()) @db.Uuid
+  collectionId String     @db.Uuid
+  collection   Collection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  // Scalar user ID; the auth module owns users. The name is kept as posted.
+  userId       String
+  authorName   String     @db.VarChar(120)
+  body         String     @db.VarChar(2000)
+  createdAt    DateTime   @default(now())
+
+  @@index([collectionId, createdAt])
+  @@map("collection_comments")
 }
 
 model ToolCollectionLink {
