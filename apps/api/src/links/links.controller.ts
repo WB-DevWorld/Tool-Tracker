@@ -6,13 +6,14 @@ import {
   Header,
   HttpCode,
   Param,
+  ForbiddenException,
   ParseUUIDPipe,
   Post,
   ValidationPipe,
 } from '@nestjs/common';
 import { Session, type UserSession } from '@thallesp/nestjs-better-auth';
 import { IsUUID } from 'class-validator';
-import { CollectionsService } from '../collections/index.js';
+import { CollectionsService, canContribute } from '../collections/index.js';
 import { ToolsService } from '../tools/index.js';
 import { PrismaService } from '../prisma/index.js';
 import { LinksService } from './links.service.js';
@@ -91,8 +92,17 @@ export class LinksController {
     @Body(body) dto: AddToolDto,
   ) {
     return this.prisma.$transaction(async (tx) => {
-      await this.collections.findOne(session.user.id, id, tx);
+      const collection = await this.collections.findOne(
+        session.user.id,
+        id,
+        tx,
+      );
+      // Only the actor's own saved tools can be added (404 otherwise).
       await this.tools.findOne(session.user.id, dto.toolId, tx);
+      if (!canContribute(collection, session.user.id))
+        throw new ForbiddenException(
+          "The owner has not opened this collection to other people's tools.",
+        );
       return this.links.add(dto.toolId, id, session.user.id, tx);
     });
   }
@@ -110,12 +120,11 @@ export class LinksController {
         id,
         tx,
       );
-      await this.links.remove(
-        toolId,
-        id,
-        tx,
-        collection.userId === session.user.id ? undefined : session.user.id,
-      );
+      if (collection.userId !== session.user.id)
+        throw new ForbiddenException(
+          'Only the collection owner can remove tools from it.',
+        );
+      await this.links.remove(toolId, id, tx);
     });
   }
 }

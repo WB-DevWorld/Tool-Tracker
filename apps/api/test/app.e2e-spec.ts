@@ -812,6 +812,27 @@ describe('compiled API against disposable PostgreSQL', () => {
         (await request(collaborator, 'POST', linkPath, { toolId: saved[0].id }))
           .status,
       ).toBe(404);
+      // Others add tools only after the owner opens the collection to them.
+      expect(
+        (await request(collaborator, 'POST', linkPath, { toolId: saved[1].id }))
+          .status,
+      ).toBe(403);
+      expect(
+        (
+          await request(collaborator, 'PATCH', path, {
+            allowContributions: true,
+          })
+        ).status,
+      ).toBe(403);
+      for (const allowContributions of [null, 'yes', 1])
+        expect(
+          (await request(owner, 'PATCH', path, { allowContributions })).status,
+        ).toBe(400);
+      expect(
+        await (
+          await request(owner, 'PATCH', path, { allowContributions: true })
+        ).json(),
+      ).toMatchObject({ allowContributions: true, commentsEnabled: false });
       for (const [index, actor] of users.entries()) {
         expect(
           (await request(actor, 'POST', linkPath, { toolId: saved[index].id }))
@@ -857,14 +878,13 @@ describe('compiled API against disposable PostgreSQL', () => {
           ).status,
         ).toBe(404);
       }
-      // A non-owner cannot remove someone else's contribution, only their own.
+      // Only the owner removes tools, including ones other people added.
+      for (const actor of [contributor, collaborator])
+        expect(
+          (await request(actor, 'DELETE', `${linkPath}/${saved[1].id}`)).status,
+        ).toBe(403);
       expect(
-        (await request(contributor, 'DELETE', `${linkPath}/${saved[1].id}`))
-          .status,
-      ).toBe(403);
-      expect(
-        (await request(collaborator, 'DELETE', `${linkPath}/${saved[1].id}`))
-          .status,
+        (await request(owner, 'DELETE', `${linkPath}/${saved[1].id}`)).status,
       ).toBe(204);
       expect(
         (await request(collaborator, 'GET', `/tools/${saved[1].id}`)).status,
@@ -974,6 +994,175 @@ describe('compiled API against disposable PostgreSQL', () => {
       await prisma.$disconnect();
     }
   }, 30_000);
+  it('lets the owner switch comments on a public collection and moderate them', async () => {
+    const users: string[] = [];
+    for (const [name, ip] of [
+      ['Curator', '192.0.2.54'],
+      ['Reader', '192.0.2.55'],
+    ]) {
+      cookie = '';
+      const response = await post(
+        'sign-up/email',
+        {
+          email: `${name.toLowerCase()}-${crypto.randomUUID()}@example.com`,
+          password,
+          name,
+        },
+        ip,
+      );
+      expect(response.status).toBe(200);
+      users.push(cookie);
+    }
+    const [owner, reader] = users;
+    const call = (actor: string, method: string, path: string, body?: object) =>
+      fetch(`${base}/api/v1${path}`, {
+        method,
+        headers: {
+          cookie: actor,
+          origin: base,
+          'content-type': 'application/json',
+        },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+    const created = await call(owner, 'POST', '/collections', {
+      name: 'Discussed',
+      visibility: 'PUBLIC',
+    });
+    expect(created.status).toBe(201);
+    const { id } = (await created.json()) as { id: string };
+    const comments = `/collections/${id}/comments`;
+    try {
+      expect(await (await call(reader, 'GET', comments)).json()).toEqual({
+        enabled: false,
+        comments: [],
+      });
+      expect(
+        (await call(reader, 'POST', comments, { body: 'Hello' })).status,
+      ).toBe(403);
+      const own = await call(owner, 'POST', comments, { body: ' Owner note ' });
+      expect(own.status).toBe(201);
+      expect(
+        (
+          await call(owner, 'PATCH', `/collections/${id}`, {
+            commentsEnabled: true,
+          })
+        ).status,
+      ).toBe(200);
+      for (const body of [
+        { body: '' },
+        { body: 'x'.repeat(2001) },
+        { text: 'Hi' },
+      ])
+        expect((await call(reader, 'POST', comments, body)).status).toBe(400);
+      const posted = await call(reader, 'POST', comments, {
+        body: 'Useful list',
+      });
+      expect(posted.status).toBe(201);
+      const readerComment = (await posted.json()) as Record<string, unknown>;
+      expect(readerComment).toMatchObject({
+        authorName: 'Reader',
+        body: 'Useful list',
+        isAuthor: true,
+        canDelete: true,
+      });
+      expect(readerComment).not.toHaveProperty('userId');
+      const listed = (await (await call(reader, 'GET', comments)).json()) as {
+        enabled: boolean;
+        comments: { id: string; body: string; canDelete: boolean }[];
+      };
+      expect(listed.enabled).toBe(true);
+      expect(
+        listed.comments.map(({ body, canDelete }) => [body, canDelete]),
+      ).toEqual([
+        ['Owner note', false],
+        ['Useful list', true],
+      ]);
+      const ownerComment = listed.comments[0].id;
+      expect(
+        (await call(reader, 'DELETE', `${comments}/${ownerComment}`)).status,
+      ).toBe(403);
+      expect(
+        (await call(owner, 'DELETE', `${comments}/${String(readerComment.id)}`))
+          .status,
+      ).toBe(204);
+      expect(
+        (
+          await call(owner, 'PATCH', `/collections/${id}`, {
+            visibility: 'PRIVATE',
+          })
+        ).status,
+      ).toBe(200);
+      expect((await call(reader, 'GET', comments)).status).toBe(404);
+      expect(
+        (await call(reader, 'POST', comments, { body: 'Late' })).status,
+      ).toBe(404);
+    } finally {
+      expect((await call(owner, 'DELETE', `/collections/${id}`)).status).toBe(
+        204,
+      );
+    }
+  });
+
+  it('keeps existing public collections open to contributions after the settings migration', async () => {
+    const prisma = new PrismaClient({
+      adapter: new PrismaPg({
+        connectionString: process.env.TEST_DATABASE_URL!,
+      }),
+    });
+    const rollback = new Error('Roll back isolated migration fixture');
+    const migrations = await Promise.all(
+      [
+        '20261116133000_add_collections_and_tool_links',
+        '20261123120000_add_collection_visibility',
+        '20261217200000_add_collection_settings_and_comments',
+      ].map((name) =>
+        readFile(
+          new URL(
+            `../prisma/migrations/${name}/migration.sql`,
+            import.meta.url,
+          ),
+          'utf8',
+        ),
+      ),
+    );
+    try {
+      await expect(
+        prisma.$transaction(async (tx) => {
+          const schema = `migration_${crypto.randomUUID().replaceAll('-', '')}`;
+          await tx.$executeRawUnsafe(`CREATE SCHEMA "${schema}"`);
+          await tx.$executeRawUnsafe(`SET LOCAL search_path TO "${schema}"`);
+          const apply = async (sql: string) => {
+            for (const statement of sql.split(';').map((part) => part.trim()))
+              if (statement) await tx.$executeRawUnsafe(statement);
+          };
+          await apply(migrations[0]);
+          await apply(migrations[1]);
+          await tx.$executeRawUnsafe(`
+            INSERT INTO collections (id, "userId", name, visibility, "updatedAt") VALUES
+              ('${crypto.randomUUID()}', 'legacy', 'Open', 'PUBLIC', now()),
+              ('${crypto.randomUUID()}', 'legacy', 'Closed', 'PRIVATE', now())
+          `);
+          await apply(migrations[2]);
+          expect(
+            await tx.$queryRawUnsafe(
+              'SELECT name, "allowContributions", "commentsEnabled" FROM collections ORDER BY name',
+            ),
+          ).toEqual([
+            {
+              name: 'Closed',
+              allowContributions: false,
+              commentsEnabled: false,
+            },
+            { name: 'Open', allowContributions: true, commentsEnabled: false },
+          ]);
+          throw rollback;
+        }),
+      ).rejects.toBe(rollback);
+    } finally {
+      await prisma.$disconnect();
+    }
+  });
+
   it('migrates an existing tool and category without adding associations', async () => {
     const prisma = new PrismaClient({
       adapter: new PrismaPg({
