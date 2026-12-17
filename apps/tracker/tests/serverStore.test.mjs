@@ -65,6 +65,13 @@ function fakeApi() {
       }
       return { body: undefined }
     }
+    if (parts[2] === 'tools' && method === 'DELETE') {
+      const row = tools.get(parts[3])
+      if (!row.archivedAt) throw new ApiError('live', 409)
+      if (row.revision !== init.revision) throw new ApiError('stale', 412)
+      tools.delete(row.id)
+      return { body: undefined }
+    }
     if (parts[2] === 'favorites') {
       if (init.body.favorite) favorites.add(init.body.target.id)
       else favorites.delete(init.body.target.id)
@@ -188,7 +195,23 @@ test('refuses parts that are not on the server yet and stale tabs', async () => 
   )
   const kept = withEntries(state, [tool()])
   await store.save(kept)
-  await assert.rejects(store.save(withEntries(kept, [])), /Deleting forever/)
+  await assert.rejects(store.save(withEntries(kept, [])), /Move the tool to Trash/)
+})
+
+test('deletes a trashed tool for good at its current revision', async () => {
+  const api = fakeApi()
+  const store = serverStore(api.call)
+  let state = await store.load(seed)
+  const figma = tool()
+  state = withEntries(state, [figma])
+  await store.save(state)
+  state = withEntries(state, [{ ...figma, deleted: 9 }])
+  await store.save(state)
+  state = withEntries(state, [])
+  await store.save(state)
+  const removed = api.calls.find((c) => c.method === 'DELETE')
+  assert.equal(removed.revision, 2)
+  assert.equal(api.tools.size, 0)
 })
 
 test('a load after saving keeps the ids the page already uses', async () => {
