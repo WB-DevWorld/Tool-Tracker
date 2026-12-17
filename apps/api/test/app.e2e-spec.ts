@@ -2081,6 +2081,209 @@ describe('compiled API against disposable PostgreSQL', () => {
     ]);
   });
 
+  it('shares an organization workspace through invitations and roles', async () => {
+    const users: string[] = [];
+    for (const [name, ip] of [
+      ['Lead', '192.0.2.61'],
+      ['Joiner', '192.0.2.62'],
+      ['Stranger', '192.0.2.63'],
+    ]) {
+      cookie = '';
+      const response = await post(
+        'sign-up/email',
+        {
+          email: `${name.toLowerCase()}-${crypto.randomUUID()}@example.com`,
+          password,
+          name,
+        },
+        ip,
+      );
+      expect(response.ok).toBe(true);
+      users.push(cookie);
+    }
+    const [lead, joiner, stranger] = users;
+    const call = async (
+      path: string,
+      actor: string,
+      init: { method?: string; body?: object } = {},
+    ) => {
+      const response = await fetch(`${base}/api/v2${path}`, {
+        method: init.method ?? 'GET',
+        headers: {
+          origin: base,
+          cookie: actor,
+          ...(init.body ? { 'content-type': 'application/json' } : {}),
+          ...(init.method === 'POST'
+            ? { 'idempotency-key': crypto.randomUUID() }
+            : {}),
+        },
+        body: init.body ? JSON.stringify(init.body) : undefined,
+      });
+      const text = await response.text();
+      return {
+        status: response.status,
+        body: (text ? JSON.parse(text) : {}) as Record<string, unknown>,
+      };
+    };
+
+    expect(
+      (
+        await call('/workspaces', lead, {
+          method: 'POST',
+          body: { name: 'Studio', timeZone: 'Mars/Base' },
+        })
+      ).status,
+    ).toBe(422);
+    const created = await call('/workspaces', lead, {
+      method: 'POST',
+      body: {
+        name: ' Studio ',
+        timeZone: 'Africa/Accra',
+        defaultCurrency: 'GHS',
+      },
+    });
+    expect(created.status).toBe(201);
+    expect(created.body).toMatchObject({
+      name: 'Studio',
+      kind: 'organization',
+      timeZone: 'Africa/Accra',
+      defaultCurrency: 'GHS',
+    });
+    const at = `/workspaces/${String(created.body.id)}`;
+
+    // Only supervisors invite; the token is never listed again.
+    expect(
+      (
+        await call(`${at}/invitations`, stranger, {
+          method: 'POST',
+          body: { role: 'Staff' },
+        })
+      ).status,
+    ).toBe(404);
+    const invitation = await call(`${at}/invitations`, lead, {
+      method: 'POST',
+      body: { role: 'Staff' },
+    });
+    expect(invitation.status).toBe(201);
+    const token = String(invitation.body.token);
+    const pending = await call(`${at}/invitations`, lead);
+    expect(JSON.stringify(pending.body)).not.toContain(token);
+    expect((pending.body.entries as unknown[]).length).toBe(1);
+
+    expect(
+      (
+        await call('/invitations/accept', joiner, {
+          method: 'POST',
+          body: { token: 'x'.repeat(43) },
+        })
+      ).status,
+    ).toBe(404);
+    const joined = await call('/invitations/accept', joiner, {
+      method: 'POST',
+      body: { token },
+    });
+    expect(joined.status).toBe(200);
+    expect(joined.body.id).toBe(created.body.id);
+    expect(
+      (
+        await call('/invitations/accept', stranger, {
+          method: 'POST',
+          body: { token },
+        })
+      ).status,
+    ).toBe(404);
+
+    // Staff can add tools but cannot manage members, and see no emails.
+    expect(
+      (
+        await call(`${at}/tools`, joiner, {
+          method: 'POST',
+          body: {
+            name: 'Shared',
+            category: 'General',
+            access: 'Free',
+            status: 'Active',
+          },
+        })
+      ).status,
+    ).toBe(201);
+    const seen = (await call(`${at}/members`, joiner)).body.entries as {
+      userId: string;
+      role: string;
+      email?: string;
+      isYou: boolean;
+    }[];
+    expect(seen.map(({ role }) => role)).toEqual(['Supervisor', 'Staff']);
+    expect(seen.some(({ email }) => email)).toBe(false);
+    const leadId = seen.find(({ isYou }) => !isYou)!.userId;
+    const joinerId = seen.find(({ isYou }) => isYou)!.userId;
+    expect(
+      (
+        await call(`${at}/members/${leadId}`, joiner, {
+          method: 'PATCH',
+          body: { role: 'Viewer' },
+        })
+      ).status,
+    ).toBe(403);
+
+    // The last supervisor cannot step down or leave.
+    expect(
+      (
+        await call(`${at}/members/${leadId}`, lead, {
+          method: 'PATCH',
+          body: { role: 'Staff' },
+        })
+      ).body.code,
+    ).toBe('LAST_SUPERVISOR');
+    expect(
+      (await call(`${at}/members/${leadId}`, lead, { method: 'DELETE' })).body
+        .code,
+    ).toBe('LAST_SUPERVISOR');
+
+    expect(
+      (
+        await call(`${at}/members/${joinerId}`, lead, {
+          method: 'PATCH',
+          body: { role: 'Viewer' },
+        })
+      ).body,
+    ).toEqual({ userId: joinerId, role: 'Viewer' });
+    expect(
+      (
+        await call(`${at}/tools`, joiner, {
+          method: 'POST',
+          body: {
+            name: 'Blocked',
+            category: 'General',
+            access: 'Free',
+            status: 'Active',
+          },
+        })
+      ).status,
+    ).toBe(403);
+    expect(
+      (await call(`${at}/members/${joinerId}`, joiner, { method: 'DELETE' }))
+        .status,
+    ).toBe(204);
+    expect((await call(`${at}/tools`, joiner)).status).toBe(404);
+
+    // Personal workspaces stay single-member.
+    const personal = (
+      (await call('/workspaces', lead)).body.entries as {
+        id: string;
+        kind: string;
+      }[]
+    ).find(({ kind }) => kind === 'personal')!;
+    expect(
+      (
+        await call(`/workspaces/${personal.id}/invitations`, lead, {
+          method: 'POST',
+          body: { role: 'Staff' },
+        })
+      ).body.code,
+    ).toBe('PERSONAL_WORKSPACE');
+  });
+
   it('seeds all CETECH departments and default categories idempotently', async () => {
     const prisma = new PrismaClient({
       adapter: new PrismaPg({
