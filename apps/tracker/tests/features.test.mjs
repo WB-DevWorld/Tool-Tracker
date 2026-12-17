@@ -2,8 +2,33 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { features } from '../lib/features.ts'
 
-test('demo builds keep every preview and real-user builds hide the unbacked ones', () => {
-  assert.deepEqual(features(undefined), { files: true, connections: true, demo: true })
-  assert.deepEqual(features('browser'), { files: true, connections: true, demo: true })
-  assert.deepEqual(features('server'), { files: false, connections: false, demo: false })
+test('demo builds keep every part of v0.3', () => {
+  for (const name of [undefined, '', 'browser']) {
+    const f = features(name)
+    assert.equal(f.demo, true)
+    assert.equal(f.files && f.connections && f.collections && f.teamWorkspace && f.backup, true)
+    for (const view of ['subscriptions', 'records', 'team', 'files']) assert.equal(f.view(view), true)
+    assert.equal(f.kind('record'), true)
+  }
+})
+
+test('real-user builds show only parts that save to the server', () => {
+  const f = features('server')
+  assert.equal(f.demo, false)
+  assert.equal(f.files || f.connections || f.collections || f.teamWorkspace || f.backup || f.purge, false)
+  for (const view of ['overview', 'tools', 'calendar', 'insights', 'favorites', 'bin'])
+    assert.equal(f.view(view), true)
+  for (const view of [
+    'subscriptions',
+    'renewals',
+    'expenses',
+    'records',
+    'templates',
+    'team',
+    'explore',
+    'files',
+  ])
+    assert.equal(f.view(view), false, view)
+  assert.equal(f.kind('tool'), true)
+  assert.equal(f.kind('subscription'), false)
 })

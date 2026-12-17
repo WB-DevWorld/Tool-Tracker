@@ -4,8 +4,14 @@ import { browserStore, selectStore } from '../lib/store.ts'
 import { loadState, saveState } from '../lib/model.ts'
 
 test('browser storage is the default store', () => {
-  for (const name of [undefined, '', '  ', 'browser', 'BROWSER', 'server', 'constructor', '__proto__'])
+  for (const name of [undefined, '', '  ', 'browser', 'BROWSER', 'constructor', '__proto__'])
     assert.equal(selectStore(name), browserStore, String(name))
+})
+
+test('real-user builds use one shared server store', () => {
+  const server = selectStore('server')
+  assert.equal(server.mode, 'server')
+  assert.equal(selectStore(' SERVER '), server)
 })
 
 test('the browser store uses the revision-checked IndexedDB functions', () => {
