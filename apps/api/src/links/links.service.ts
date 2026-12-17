@@ -49,6 +49,7 @@ export class LinksService {
     }
   }
 
+  /** Removes a tool from a collection. Callers check that the actor owns it. */
   async remove(
     toolId: string,
     collectionId: string,

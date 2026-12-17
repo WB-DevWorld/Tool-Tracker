@@ -3,11 +3,13 @@ import {
   Controller,
   Delete,
   Get,
+  Header,
   HttpCode,
   Param,
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
   ValidationPipe,
 } from '@nestjs/common';
 
@@ -16,6 +18,7 @@ import type { UserSession } from '@thallesp/nestjs-better-auth';
 
 import { CreateToolDto } from './dto/create-tool.dto.js';
 import { UpdateToolDto } from './dto/update-tool.dto.js';
+import { ToolSearchDto } from './dto/tool-search.dto.js';
 import { ToolsService } from './tools.service.js';
 
 @Controller('api/v1/tools')
@@ -25,6 +28,23 @@ export class ToolsController {
   @Get()
   async findAll(@Session() session: UserSession) {
     return this.toolsService.list(session.user.id);
+  }
+
+  // Declared before ':id' so the literal path wins.
+  @Get('search')
+  @Header('Cache-Control', 'private, no-store')
+  search(
+    @Session() session: UserSession,
+    @Query(
+      new ValidationPipe({
+        whitelist: true,
+        forbidNonWhitelisted: true,
+        transform: true,
+      }),
+    )
+    query: ToolSearchDto,
+  ) {
+    return this.toolsService.search(session.user.id, query);
   }
 
   @Post()

@@ -1,0 +1,118 @@
+.viewer {
+  height: 100%;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  background: #f0f2f6;
+  color: var(--ink);
+}
+.viewer :is(img, video, object) {
+  height: 100%;
+  width: 100%;
+  object-fit: contain;
+  display: block;
+  border: 0;
+}
+.viewer video {
+  background: #10131d;
+}
+.viewer .viewer-notice,
+.viewer .viewer-audio {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  color: #565f74;
+  text-align: center;
+  line-height: 1.5;
+  max-width: min(100%, 360px);
+  padding: 20px;
+  margin: auto;
+}
+.viewer .viewer-audio {
+  width: 100%;
+  color: var(--primary);
+  gap: 24px;
+}
+.viewer audio {
+  width: 100%;
+}
+.viewer .viewer-notice strong {
+  font-size: 16px;
+  color: var(--ink);
+}
+.viewer .viewer-notice svg {
+  color: var(--muted);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .viewer .lucide-loader-circle {
+    animation: viewer-busy 1s linear infinite;
+  }
+}
+@keyframes viewer-busy {
+  to {
+    transform: rotate(1turn);
+  }
+}
+.viewer .viewer-document {
+  overflow: auto;
+  width: 100%;
+  height: 100%;
+  background: white;
+  overscroll-behavior: contain;
+}
+.viewer .viewer-document:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+.viewer .viewer-limited {
+  font-size: 13px;
+  color: #74440b;
+  background: #fff6df;
+  padding: 10px 16px;
+}
+.viewer pre {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font:
+    14px/1.7 ui-monospace,
+    monospace;
+  padding: clamp(16px, 4vw, 44px);
+  max-width: 90ch;
+  margin-inline: auto;
+}
+.viewer table {
+  width: 100%;
+  font-size: 13px;
+  text-align: left;
+  border-spacing: 0;
+  border-collapse: separate;
+  font-variant-numeric: tabular-nums;
+}
+.viewer table :is(td, th) {
+  border: solid var(--line);
+  border-width: 0 1px 1px 0;
+  padding: 11px 16px;
+  white-space: pre-wrap;
+  min-width: 105px;
+  max-width: 360px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  vertical-align: top;
+}
+.viewer th {
+  position: sticky;
+  top: 0;
+  background: #edf1fc;
+  font-weight: 600;
+  color: #26385f;
+}
+.viewer tr:nth-child(even) td {
+  background: #f9fafc;
+}

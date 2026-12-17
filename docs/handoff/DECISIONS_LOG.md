@@ -1,5 +1,13 @@
 # Decision log
 
+## 2026-12-17
+
+- **Frontend.** The owner chose the Tool Tracker v0.3 review build (frontend evaluation 0.3.0, source revision `c33a853`) as the product frontend. It replaces `apps/web` progressively. It enters this repository as `apps/tracker` in its current browser-local demo mode, then moves to server data one feature at a time. `apps/web` stays until each capability it provides has a server-backed equivalent in `apps/tracker`.
+- **Delivery.** Work continuously in small PRs into staging. Every merged state must build, pass tests and remain usable if development pauses. Unfinished server features stay behind a switch until complete.
+- **Autonomy.** Routine work (UI, tests, documentation, fixes inside existing behavior, dependency patch and minor updates) may be merged by the operator after all required checks pass. The owner approves database migrations, authentication and permission changes, workflow and deployment configuration, major dependency upgrades, anything touching a live environment, and product-direction changes.
+- **Approved records.** Staff assigned to an approved record may log follow-ups. Approved fields stay locked. A supervisor can reopen with a reason. This is the behavior v0.3 demonstrates.
+- **Operator.** The earlier scheduled routine is paused (see `PAUSED`). Development continues under the owner's direction.
+
 ## 2026-12-15
 
 - Continue from the shared stable source in WB. Keep the imported history and tags intact. Reuse the module boundary check without adopting the unfinished data model.

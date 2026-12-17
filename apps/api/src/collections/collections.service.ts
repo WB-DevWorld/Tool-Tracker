@@ -8,6 +8,38 @@ import { PrismaService } from '../prisma/index.js';
 import { LinksService } from '../links/index.js';
 import type { CollectionDto } from './collection.dto.js';
 
+const OWNER_ONLY = 'Only the collection owner can change or delete it.';
+const COMMENTS_OFF = 'The owner has turned off comments for this collection.';
+const NOT_YOUR_COMMENT =
+  'Only the comment author or the collection owner can delete it.';
+
+// Comments are open while the owner allows them on a public collection. The
+// owner can always comment on their own collection.
+export function canComment(
+  collection: { userId: string; visibility: string; commentsEnabled: boolean },
+  userId: string,
+) {
+  return (
+    collection.userId === userId ||
+    (collection.visibility === 'PUBLIC' && collection.commentsEnabled)
+  );
+}
+
+// Others may add tools only while the owner opens a public collection to them.
+export function canContribute(
+  collection: {
+    userId: string;
+    visibility: string;
+    allowContributions: boolean;
+  },
+  userId: string,
+) {
+  return (
+    collection.userId === userId ||
+    (collection.visibility === 'PUBLIC' && collection.allowContributions)
+  );
+}
+
 @Injectable()
 export class CollectionsService {
   constructor(
@@ -50,6 +82,8 @@ export class CollectionsService {
         name: dto.name.trim(),
         description: dto.description?.trim() || null,
         visibility: dto.visibility,
+        allowContributions: dto.allowContributions,
+        commentsEnabled: dto.commentsEnabled,
       },
     });
   }
@@ -78,13 +112,9 @@ export class CollectionsService {
   }
 
   async update(userId: string, id: string, dto: Partial<CollectionDto>) {
+    // Only the owner changes a collection. Public means readable, not editable.
     const [collection] = await this.prisma.collection.updateManyAndReturn({
-      where: {
-        id,
-        ...(dto.visibility === undefined
-          ? this.accessibleBy(userId)
-          : { userId }),
-      },
+      where: { id, userId },
       data: {
         name: dto.name?.trim(),
         description:
@@ -92,16 +122,13 @@ export class CollectionsService {
             ? undefined
             : dto.description?.trim() || null,
         visibility: dto.visibility,
+        allowContributions: dto.allowContributions,
+        commentsEnabled: dto.commentsEnabled,
       },
     });
     if (!collection) {
-      if (dto.visibility !== undefined) {
-        await this.findOne(userId, id);
-        throw new ForbiddenException(
-          'Only the collection owner can change visibility.',
-        );
-      }
-      throw new NotFoundException('Collection not found.');
+      await this.findOne(userId, id);
+      throw new ForbiddenException(OWNER_ONLY);
     }
     return collection;
   }
@@ -109,9 +136,12 @@ export class CollectionsService {
   remove(userId: string, id: string) {
     return this.prisma.$transaction(async (tx) => {
       const result = await tx.collection.deleteMany({
-        where: { id, ...this.accessibleBy(userId) },
+        where: { id, userId },
       });
-      if (!result.count) throw new NotFoundException('Collection not found.');
+      if (!result.count) {
+        await this.findOne(userId, id, tx);
+        throw new ForbiddenException(OWNER_ONLY);
+      }
       await this.links.removeForCollection(id, tx);
     });
   }
@@ -119,4 +149,70 @@ export class CollectionsService {
   private accessibleBy(userId: string): Prisma.CollectionWhereInput {
     return { OR: [{ userId }, { visibility: 'PUBLIC' }] };
   }
+
+  async comments(userId: string, id: string) {
+    const collection = await this.findOne(userId, id);
+    const rows = await this.prisma.collectionComment.findMany({
+      where: { collectionId: id },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      take: 500,
+    });
+    return {
+      enabled: canComment(collection, userId),
+      comments: rows.map((row) =>
+        presentComment(row, userId, collection.userId),
+      ),
+    };
+  }
+
+  addComment(userId: string, authorName: string, id: string, body: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const collection = await this.findOne(userId, id, tx);
+      if (!canComment(collection, userId))
+        throw new ForbiddenException(COMMENTS_OFF);
+      const row = await tx.collectionComment.create({
+        data: {
+          collectionId: id,
+          userId,
+          authorName: authorName.trim().slice(0, 120) || 'ToolTrack user',
+          body,
+        },
+      });
+      return presentComment(row, userId, collection.userId);
+    });
+  }
+
+  removeComment(userId: string, id: string, commentId: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const collection = await this.findOne(userId, id, tx);
+      const comment = await tx.collectionComment.findFirst({
+        where: { id: commentId, collectionId: id },
+      });
+      if (!comment) throw new NotFoundException('Comment not found.');
+      if (comment.userId !== userId && collection.userId !== userId)
+        throw new ForbiddenException(NOT_YOUR_COMMENT);
+      await tx.collectionComment.delete({ where: { id: commentId } });
+    });
+  }
+}
+
+function presentComment(
+  row: {
+    id: string;
+    userId: string;
+    authorName: string;
+    body: string;
+    createdAt: Date;
+  },
+  actorId: string,
+  ownerId: string,
+) {
+  return {
+    id: row.id,
+    authorName: row.authorName,
+    body: row.body,
+    createdAt: row.createdAt,
+    isAuthor: row.userId === actorId,
+    canDelete: row.userId === actorId || ownerId === actorId,
+  };
 }

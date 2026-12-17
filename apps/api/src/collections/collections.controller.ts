@@ -13,7 +13,7 @@ import {
 } from '@nestjs/common';
 import { Session, type UserSession } from '@thallesp/nestjs-better-auth';
 import type { Collection } from '../generated/prisma/client.js';
-import { CollectionDto } from './collection.dto.js';
+import { CollectionDto, CommentDto } from './collection.dto.js';
 import { CollectionsService } from './collections.service.js';
 
 const createBody = new ValidationPipe({
@@ -29,6 +29,11 @@ const updateBody = new ValidationPipe({
   groups: ['update'],
 });
 const uuid = new ParseUUIDPipe({ version: '4' });
+const commentBody = new ValidationPipe({
+  whitelist: true,
+  forbidNonWhitelisted: true,
+  transform: true,
+});
 
 function presentCollection(
   { userId, ...collection }: Collection & { toolCount?: number },
@@ -90,6 +95,38 @@ export class CollectionsController {
   @HttpCode(204)
   async remove(@Session() session: UserSession, @Param('id', uuid) id: string) {
     await this.collections.remove(session.user.id, id);
+  }
+
+  // Readers of a collection see its comments. Posting needs the owner's
+  // permission on a public collection; the owner can always post.
+  @Get(':id/comments')
+  @Header('Cache-Control', 'private, no-store')
+  comments(@Session() session: UserSession, @Param('id', uuid) id: string) {
+    return this.collections.comments(session.user.id, id);
+  }
+
+  @Post(':id/comments')
+  addComment(
+    @Session() session: UserSession,
+    @Param('id', uuid) id: string,
+    @Body(commentBody) dto: CommentDto,
+  ) {
+    return this.collections.addComment(
+      session.user.id,
+      session.user.name,
+      id,
+      dto.body,
+    );
+  }
+
+  @Delete(':id/comments/:commentId')
+  @HttpCode(204)
+  async removeComment(
+    @Session() session: UserSession,
+    @Param('id', uuid) id: string,
+    @Param('commentId', uuid) commentId: string,
+  ) {
+    await this.collections.removeComment(session.user.id, id, commentId);
   }
 }
 

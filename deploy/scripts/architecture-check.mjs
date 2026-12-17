@@ -10,9 +10,15 @@ const ownership = {
   Tag: 'tools',
   ToolTag: 'tools',
   Collection: 'collections',
+  CollectionComment: 'collections',
   // The link module owns scalar-ID associations across tools and collections.
   // No cross-module Prisma relations are introduced.
   ToolCollectionLink: 'links',
+  // Tracker v2 workspace data. User IDs are scalar references to auth.
+  Workspace: 'workspaces',
+  WorkspaceMember: 'workspaces',
+  WorkspaceTool: 'workspaces',
+  WorkspaceSubscription: 'workspaces',
   User: 'auth',
   Session: 'auth',
   Account: 'auth',

@@ -789,9 +789,17 @@ describe('compiled API against disposable PostgreSQL', () => {
         name: 'Development Tools',
         visibility: 'PUBLIC',
       });
+      // Public means readable and open to contributions, not editable by others.
+      expect(
+        (
+          await request(collaborator, 'PATCH', path, {
+            name: 'Developer Tools',
+          })
+        ).status,
+      ).toBe(403);
       expect(
         await (
-          await request(collaborator, 'PATCH', path, {
+          await request(owner, 'PATCH', path, {
             name: 'Developer Tools',
             description: 'Shared development tools',
           })
@@ -804,6 +812,27 @@ describe('compiled API against disposable PostgreSQL', () => {
         (await request(collaborator, 'POST', linkPath, { toolId: saved[0].id }))
           .status,
       ).toBe(404);
+      // Others add tools only after the owner opens the collection to them.
+      expect(
+        (await request(collaborator, 'POST', linkPath, { toolId: saved[1].id }))
+          .status,
+      ).toBe(403);
+      expect(
+        (
+          await request(collaborator, 'PATCH', path, {
+            allowContributions: true,
+          })
+        ).status,
+      ).toBe(403);
+      for (const allowContributions of [null, 'yes', 1])
+        expect(
+          (await request(owner, 'PATCH', path, { allowContributions })).status,
+        ).toBe(400);
+      expect(
+        await (
+          await request(owner, 'PATCH', path, { allowContributions: true })
+        ).json(),
+      ).toMatchObject({ allowContributions: true, commentsEnabled: false });
       for (const [index, actor] of users.entries()) {
         expect(
           (await request(actor, 'POST', linkPath, { toolId: saved[index].id }))
@@ -849,9 +878,13 @@ describe('compiled API against disposable PostgreSQL', () => {
           ).status,
         ).toBe(404);
       }
+      // Only the owner removes tools, including ones other people added.
+      for (const actor of [contributor, collaborator])
+        expect(
+          (await request(actor, 'DELETE', `${linkPath}/${saved[1].id}`)).status,
+        ).toBe(403);
       expect(
-        (await request(contributor, 'DELETE', `${linkPath}/${saved[1].id}`))
-          .status,
+        (await request(owner, 'DELETE', `${linkPath}/${saved[1].id}`)).status,
       ).toBe(204);
       expect(
         (await request(collaborator, 'GET', `/tools/${saved[1].id}`)).status,
@@ -921,7 +954,9 @@ describe('compiled API against disposable PostgreSQL', () => {
       expect(
         (await request(owner, 'PATCH', path, { visibility: 'PUBLIC' })).status,
       ).toBe(200);
-      expect((await request(collaborator, 'DELETE', path)).status).toBe(204);
+      expect((await request(collaborator, 'DELETE', path)).status).toBe(403);
+      expect((await request(owner, 'GET', path)).status).toBe(200);
+      expect((await request(owner, 'DELETE', path)).status).toBe(204);
       expect(
         await prisma.toolCollectionLink.count({
           where: { collectionId: collection.id },
@@ -959,6 +994,175 @@ describe('compiled API against disposable PostgreSQL', () => {
       await prisma.$disconnect();
     }
   }, 30_000);
+  it('lets the owner switch comments on a public collection and moderate them', async () => {
+    const users: string[] = [];
+    for (const [name, ip] of [
+      ['Curator', '192.0.2.54'],
+      ['Reader', '192.0.2.55'],
+    ]) {
+      cookie = '';
+      const response = await post(
+        'sign-up/email',
+        {
+          email: `${name.toLowerCase()}-${crypto.randomUUID()}@example.com`,
+          password,
+          name,
+        },
+        ip,
+      );
+      expect(response.status).toBe(200);
+      users.push(cookie);
+    }
+    const [owner, reader] = users;
+    const call = (actor: string, method: string, path: string, body?: object) =>
+      fetch(`${base}/api/v1${path}`, {
+        method,
+        headers: {
+          cookie: actor,
+          origin: base,
+          'content-type': 'application/json',
+        },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+    const created = await call(owner, 'POST', '/collections', {
+      name: 'Discussed',
+      visibility: 'PUBLIC',
+    });
+    expect(created.status).toBe(201);
+    const { id } = (await created.json()) as { id: string };
+    const comments = `/collections/${id}/comments`;
+    try {
+      expect(await (await call(reader, 'GET', comments)).json()).toEqual({
+        enabled: false,
+        comments: [],
+      });
+      expect(
+        (await call(reader, 'POST', comments, { body: 'Hello' })).status,
+      ).toBe(403);
+      const own = await call(owner, 'POST', comments, { body: ' Owner note ' });
+      expect(own.status).toBe(201);
+      expect(
+        (
+          await call(owner, 'PATCH', `/collections/${id}`, {
+            commentsEnabled: true,
+          })
+        ).status,
+      ).toBe(200);
+      for (const body of [
+        { body: '' },
+        { body: 'x'.repeat(2001) },
+        { text: 'Hi' },
+      ])
+        expect((await call(reader, 'POST', comments, body)).status).toBe(400);
+      const posted = await call(reader, 'POST', comments, {
+        body: 'Useful list',
+      });
+      expect(posted.status).toBe(201);
+      const readerComment = (await posted.json()) as Record<string, unknown>;
+      expect(readerComment).toMatchObject({
+        authorName: 'Reader',
+        body: 'Useful list',
+        isAuthor: true,
+        canDelete: true,
+      });
+      expect(readerComment).not.toHaveProperty('userId');
+      const listed = (await (await call(reader, 'GET', comments)).json()) as {
+        enabled: boolean;
+        comments: { id: string; body: string; canDelete: boolean }[];
+      };
+      expect(listed.enabled).toBe(true);
+      expect(
+        listed.comments.map(({ body, canDelete }) => [body, canDelete]),
+      ).toEqual([
+        ['Owner note', false],
+        ['Useful list', true],
+      ]);
+      const ownerComment = listed.comments[0].id;
+      expect(
+        (await call(reader, 'DELETE', `${comments}/${ownerComment}`)).status,
+      ).toBe(403);
+      expect(
+        (await call(owner, 'DELETE', `${comments}/${String(readerComment.id)}`))
+          .status,
+      ).toBe(204);
+      expect(
+        (
+          await call(owner, 'PATCH', `/collections/${id}`, {
+            visibility: 'PRIVATE',
+          })
+        ).status,
+      ).toBe(200);
+      expect((await call(reader, 'GET', comments)).status).toBe(404);
+      expect(
+        (await call(reader, 'POST', comments, { body: 'Late' })).status,
+      ).toBe(404);
+    } finally {
+      expect((await call(owner, 'DELETE', `/collections/${id}`)).status).toBe(
+        204,
+      );
+    }
+  });
+
+  it('keeps existing public collections open to contributions after the settings migration', async () => {
+    const prisma = new PrismaClient({
+      adapter: new PrismaPg({
+        connectionString: process.env.TEST_DATABASE_URL!,
+      }),
+    });
+    const rollback = new Error('Roll back isolated migration fixture');
+    const migrations = await Promise.all(
+      [
+        '20261116133000_add_collections_and_tool_links',
+        '20261123120000_add_collection_visibility',
+        '20261217200000_add_collection_settings_and_comments',
+      ].map((name) =>
+        readFile(
+          new URL(
+            `../prisma/migrations/${name}/migration.sql`,
+            import.meta.url,
+          ),
+          'utf8',
+        ),
+      ),
+    );
+    try {
+      await expect(
+        prisma.$transaction(async (tx) => {
+          const schema = `migration_${crypto.randomUUID().replaceAll('-', '')}`;
+          await tx.$executeRawUnsafe(`CREATE SCHEMA "${schema}"`);
+          await tx.$executeRawUnsafe(`SET LOCAL search_path TO "${schema}"`);
+          const apply = async (sql: string) => {
+            for (const statement of sql.split(';').map((part) => part.trim()))
+              if (statement) await tx.$executeRawUnsafe(statement);
+          };
+          await apply(migrations[0]);
+          await apply(migrations[1]);
+          await tx.$executeRawUnsafe(`
+            INSERT INTO collections (id, "userId", name, visibility, "updatedAt") VALUES
+              ('${crypto.randomUUID()}', 'legacy', 'Open', 'PUBLIC', now()),
+              ('${crypto.randomUUID()}', 'legacy', 'Closed', 'PRIVATE', now())
+          `);
+          await apply(migrations[2]);
+          expect(
+            await tx.$queryRawUnsafe(
+              'SELECT name, "allowContributions", "commentsEnabled" FROM collections ORDER BY name',
+            ),
+          ).toEqual([
+            {
+              name: 'Closed',
+              allowContributions: false,
+              commentsEnabled: false,
+            },
+            { name: 'Open', allowContributions: true, commentsEnabled: false },
+          ]);
+          throw rollback;
+        }),
+      ).rejects.toBe(rollback);
+    } finally {
+      await prisma.$disconnect();
+    }
+  });
+
   it('migrates an existing tool and category without adding associations', async () => {
     const prisma = new PrismaClient({
       adapter: new PrismaPg({
@@ -1019,6 +1223,424 @@ describe('compiled API against disposable PostgreSQL', () => {
     } finally {
       await prisma.$disconnect();
     }
+  });
+
+  it("pages through every owned tool with search filters and never shows another user's tools", async () => {
+    const prisma = new PrismaClient({
+      adapter: new PrismaPg({
+        connectionString: process.env.TEST_DATABASE_URL!,
+      }),
+    });
+    const category = await prisma.category.create({
+      data: {
+        name: `Search ${crypto.randomUUID()}`,
+        slug: crypto.randomUUID(),
+      },
+    });
+    const search = (query: string, actor = cookie) =>
+      fetch(`${base}/api/v1/tools/search${query}`, {
+        headers: { cookie: actor, origin: base },
+      });
+    let owner = '';
+    try {
+      for (const name of ['Searcher', 'Stranger']) {
+        cookie = '';
+        expect(
+          (
+            await post(
+              'sign-up/email',
+              {
+                email: `${name.toLowerCase()}-${crypto.randomUUID()}@example.com`,
+                password,
+                name,
+              },
+              name === 'Searcher' ? '192.0.2.50' : '192.0.2.51',
+            )
+          ).ok,
+        ).toBe(true);
+        if (name === 'Searcher') owner = cookie;
+      }
+      const stranger = cookie;
+      const names = Array.from({ length: 105 }, (_, i) => `Tool ${i}`);
+      const all = [...names, 'Hidden Spreadsheet'];
+      for (let i = 0; i < all.length; i += 10)
+        await Promise.all(
+          all.slice(i, i + 10).map(async (name) => {
+            const response = await fetch(`${base}/api/v1/tools`, {
+              method: 'POST',
+              headers: {
+                cookie: owner,
+                origin: base,
+                'content-type': 'application/json',
+              },
+              body: JSON.stringify({
+                name,
+                description:
+                  name === 'Tool 0' ? 'The oldest spreadsheet' : null,
+                accessType: name === 'Tool 0' ? 'LICENSED' : 'FREE',
+                categoryId: category.id,
+              }),
+            });
+            expect(response.status).toBe(201);
+          }),
+        );
+      expect((await search('', '')).status).toBe(401);
+      for (const bad of [
+        '?limit=0',
+        '?limit=201',
+        '?cursor=x',
+        '?tagIds=nope',
+        '?accessType=PAID',
+        '?other=1',
+      ])
+        expect((await search(bad, owner)).status).toBe(400);
+
+      // Walk every page: all 106 tools appear once, including those beyond the newest 100.
+      const seen: string[] = [];
+      let next: string | null = '';
+      do {
+        const response = await search(
+          `?limit=40${next ? `&cursor=${next}` : ''}`,
+          owner,
+        );
+        expect(response.status).toBe(200);
+        expect(response.headers.get('cache-control')).toContain('no-store');
+        const page = (await response.json()) as {
+          items: { name: string }[];
+          total: number;
+          nextCursor: string | null;
+        };
+        expect(page.total).toBe(106);
+        seen.push(...page.items.map((item) => item.name));
+        next = page.nextCursor;
+      } while (next);
+      expect(seen).toHaveLength(106);
+      expect(new Set(seen).size).toBe(106);
+      expect(seen).toContain('Tool 0');
+
+      const oldest = (await (
+        await search('?q=SPREADSHEET&accessType=LICENSED', owner)
+      ).json()) as { items: { name: string }[]; total: number };
+      expect(oldest).toMatchObject({ total: 1, nextCursor: null });
+      expect(oldest.items.map((item) => item.name)).toEqual(['Tool 0']);
+      expect(
+        await (await search('?q=spreadsheet', stranger)).json(),
+      ).toMatchObject({ items: [], total: 0, nextCursor: null });
+    } finally {
+      await prisma.tool.deleteMany({ where: { categoryId: category.id } });
+      await prisma.category.delete({ where: { id: category.id } });
+      await prisma.$disconnect();
+    }
+  }, 60_000);
+
+  it('keeps v2 workspace tools private, idempotent and revision checked', async () => {
+    const users: string[] = [];
+    for (const [name, ip] of [
+      ['Keeper', '192.0.2.52'],
+      ['Outsider', '192.0.2.53'],
+    ]) {
+      cookie = '';
+      const response = await post(
+        'sign-up/email',
+        {
+          email: `${name.toLowerCase()}-${crypto.randomUUID()}@example.com`,
+          password,
+          name,
+        },
+        ip,
+      );
+      expect(response.ok).toBe(true);
+      users.push(cookie);
+    }
+    const [keeper, outsider] = users;
+    const v2 = (
+      path: string,
+      actor: string,
+      init: {
+        method?: string;
+        body?: object;
+        headers?: Record<string, string>;
+      } = {},
+    ) =>
+      fetch(`${base}/api/v2/workspaces${path}`, {
+        method: init.method ?? 'GET',
+        headers: {
+          origin: base,
+          ...(actor ? { cookie: actor } : {}),
+          ...(init.body ? { 'content-type': 'application/json' } : {}),
+          ...init.headers,
+        },
+        body: init.body ? JSON.stringify(init.body) : undefined,
+      });
+
+    const anonymous = await v2('', '');
+    expect(anonymous.status).toBe(401);
+
+    const listed = await v2('', keeper);
+    expect(listed.status).toBe(200);
+    expect(listed.headers.get('cache-control')).toBe('private, no-store');
+    const { entries } = (await listed.json()) as {
+      entries: { id: string; kind: string }[];
+    };
+    expect(entries).toHaveLength(1);
+    expect(entries[0].kind).toBe('personal');
+    const again: unknown = await (await v2('', keeper)).json();
+    expect(again).toEqual({ entries });
+    const workspace = entries[0].id;
+
+    const tool = {
+      name: 'Studio calendar',
+      category: 'Scheduling',
+      department: 'Operations',
+      access: 'Subscription',
+      status: 'Active',
+    };
+    const noKey = await v2(`/${workspace}/tools`, keeper, {
+      method: 'POST',
+      body: tool,
+    });
+    expect(noKey.status).toBe(400);
+    expect(noKey.headers.get('content-type')).toContain(
+      'application/problem+json',
+    );
+    expect(((await noKey.json()) as { code: string }).code).toBe(
+      'IDEMPOTENCY_KEY_REQUIRED',
+    );
+
+    const invalid = await v2(`/${workspace}/tools`, keeper, {
+      method: 'POST',
+      body: { ...tool, access: 'Paid', extra: 1 },
+      headers: { 'idempotency-key': crypto.randomUUID() },
+    });
+    expect(invalid.status).toBe(422);
+
+    const key = crypto.randomUUID();
+    const created = await v2(`/${workspace}/tools`, keeper, {
+      method: 'POST',
+      body: tool,
+      headers: { 'idempotency-key': key },
+    });
+    expect(created.status).toBe(201);
+    expect(created.headers.get('etag')).toBe('"1"');
+    const first = (await created.json()) as { id: string; revision: number };
+    expect(first).toMatchObject({ ...tool, revision: 1, archivedAt: null });
+
+    const replay = await v2(`/${workspace}/tools`, keeper, {
+      method: 'POST',
+      body: tool,
+      headers: { 'idempotency-key': key },
+    });
+    expect(((await replay.json()) as { id: string }).id).toBe(first.id);
+    const reused = await v2(`/${workspace}/tools`, keeper, {
+      method: 'POST',
+      body: { ...tool, name: 'Different' },
+      headers: { 'idempotency-key': key },
+    });
+    expect(reused.status).toBe(409);
+
+    const path = `/${workspace}/tools/${first.id}`;
+    const changed = {
+      ...tool,
+      name: 'Studio calendar Pro',
+      department: undefined,
+    };
+    expect(
+      (await v2(path, keeper, { method: 'PUT', body: changed })).status,
+    ).toBe(428);
+    expect(
+      (
+        await v2(path, keeper, {
+          method: 'PUT',
+          body: changed,
+          headers: { 'if-match': '"7"' },
+        })
+      ).status,
+    ).toBe(412);
+    const updated = await v2(path, keeper, {
+      method: 'PUT',
+      body: changed,
+      headers: { 'if-match': '"1"' },
+    });
+    expect(updated.status).toBe(200);
+    expect(updated.headers.get('etag')).toBe('"2"');
+    const body = (await updated.json()) as Record<string, unknown>;
+    expect(body).toMatchObject({ name: 'Studio calendar Pro', revision: 2 });
+    expect(body).not.toHaveProperty('department');
+
+    const page = (await (
+      await v2(`/${workspace}/tools?q=pro&access=Subscription`, keeper)
+    ).json()) as { entries: { id: string }[] };
+    expect(page.entries.map(({ id }) => id)).toEqual([first.id]);
+    expect((await v2(`/${workspace}/tools?favorite=true`, keeper)).status).toBe(
+      400,
+    );
+
+    for (const response of [
+      await v2(`/${workspace}/tools`, outsider),
+      await v2(path, outsider),
+      await v2(`/${crypto.randomUUID()}/tools`, outsider),
+      await v2('/not-a-uuid/tools', outsider),
+    ])
+      expect(response.status).toBe(404);
+    const theirs = (await (await v2('', outsider)).json()) as {
+      entries: { id: string }[];
+    };
+    expect(theirs.entries.map(({ id }) => id)).not.toContain(workspace);
+  });
+
+  it('records v2 subscriptions with exact money, real dates and workspace-only tools', async () => {
+    cookie = '';
+    expect(
+      (
+        await post(
+          'sign-up/email',
+          {
+            email: `payer-${crypto.randomUUID()}@example.com`,
+            password,
+            name: 'Payer',
+          },
+          '192.0.2.56',
+        )
+      ).ok,
+    ).toBe(true);
+    const payer = cookie;
+    const v2 = (
+      path: string,
+      init: {
+        method?: string;
+        body?: object;
+        headers?: Record<string, string>;
+      } = {},
+    ) =>
+      fetch(`${base}/api/v2/workspaces${path}`, {
+        method: init.method ?? 'GET',
+        headers: {
+          origin: base,
+          cookie: payer,
+          ...(init.body ? { 'content-type': 'application/json' } : {}),
+          ...init.headers,
+        },
+        body: init.body ? JSON.stringify(init.body) : undefined,
+      });
+    const create = (path: string, body: object) =>
+      v2(path, {
+        method: 'POST',
+        body,
+        headers: { 'idempotency-key': crypto.randomUUID() },
+      });
+    const {
+      entries: [workspace],
+    } = (await (await v2('')).json()) as { entries: { id: string }[] };
+    const base2 = `/${workspace.id}`;
+    const tool = (await (
+      await create(`${base2}/tools`, {
+        name: 'Dispatch app',
+        category: 'Utilities',
+        access: 'Subscription',
+        status: 'Active',
+      })
+    ).json()) as { id: string };
+    const phone = {
+      name: 'Dispatch phone service',
+      category: 'Utilities',
+      department: 'Operations',
+      toolId: null,
+      status: 'Active',
+      cost: { amount: '250.00', currency: 'GHS' },
+      cycle: 'Monthly',
+      renewal: '2027-01-31',
+      plan: 'Business',
+      seats: 3,
+    };
+    const created = await create(`${base2}/subscriptions`, phone);
+    expect(created.status).toBe(201);
+    expect(created.headers.get('etag')).toBe('"1"');
+    const subscription = (await created.json()) as { id: string };
+    expect(subscription).toMatchObject({
+      ...phone,
+      anchorDay: 31,
+      revision: 1,
+    });
+
+    for (const invalid of [
+      { ...phone, cost: { amount: '250.001', currency: 'GHS' } },
+      { ...phone, cost: { amount: '-1', currency: 'GHS' } },
+      { ...phone, cost: { amount: '1', currency: 'ZZZ' } },
+      { ...phone, renewal: '2027-02-30' },
+      { ...phone, seats: 0 },
+      { ...phone, toolId: crypto.randomUUID() },
+      { ...phone, cycle: 'Daily' },
+    ])
+      expect((await create(`${base2}/subscriptions`, invalid)).status).toBe(
+        422,
+      );
+
+    const yen = (await (
+      await create(`${base2}/subscriptions`, {
+        ...phone,
+        name: 'Design suite',
+        toolId: tool.id,
+        cost: { amount: '1200', currency: 'JPY' },
+        cycle: 'Yearly',
+        renewal: '2027-06-15',
+      })
+    ).json()) as { id: string; cost: { amount: string }; toolId: string };
+    expect(yen.cost.amount).toBe('1200');
+    expect(yen.toolId).toBe(tool.id);
+
+    const ids = async (query: string) =>
+      (
+        (await (await v2(`${base2}/subscriptions${query}`)).json()) as {
+          entries: { id: string }[];
+        }
+      ).entries.map(({ id }) => id);
+    expect(await ids('?dueBy=2027-02-01')).toEqual([subscription.id]);
+    expect(await ids('?currency=JPY')).toEqual([yen.id]);
+    expect(await ids(`?toolId=${tool.id}`)).toEqual([yen.id]);
+    expect(await ids('?q=business&sort=name')).toEqual([
+      yen.id,
+      subscription.id,
+    ]);
+    expect((await v2(`${base2}/subscriptions?dueBy=2027-02-30`)).status).toBe(
+      400,
+    );
+
+    const path = `${base2}/subscriptions/${subscription.id}`;
+    const moved = await v2(path, {
+      method: 'PUT',
+      body: { ...phone, renewal: '2027-03-15', status: 'Paused' },
+      headers: { 'if-match': '"1"' },
+    });
+    expect(moved.status).toBe(200);
+    expect(await moved.json()).toMatchObject({
+      revision: 2,
+      anchorDay: 15,
+      status: 'Paused',
+    });
+    expect(
+      (
+        await v2(path, {
+          method: 'PUT',
+          body: phone,
+          headers: { 'if-match': '"1"' },
+        })
+      ).status,
+    ).toBe(412);
+
+    cookie = '';
+    await post(
+      'sign-up/email',
+      {
+        email: `onlooker-${crypto.randomUUID()}@example.com`,
+        password,
+        name: 'Onlooker',
+      },
+      '192.0.2.57',
+    );
+    const onlooker = await fetch(`${base}/api/v2/workspaces${path}`, {
+      headers: { origin: base, cookie },
+    });
+    expect(onlooker.status).toBe(404);
   });
 
   it('seeds all CETECH departments and default categories idempotently', async () => {

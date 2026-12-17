@@ -1,5 +1,6 @@
 import { Transform, type TransformFnParams } from 'class-transformer';
 import {
+  IsBoolean,
   IsEnum,
   IsNotEmpty,
   IsOptional,
@@ -34,4 +35,27 @@ export class CollectionDto {
   })
   @IsEnum(CollectionVisibility, { always: true })
   visibility?: CollectionVisibility;
+
+  // Owner settings. They take effect while the collection is public.
+  // null is rejected: these switches are never cleared, only turned off.
+  @ValidateIf((_object: unknown, value: unknown) => value !== undefined, {
+    always: true,
+  })
+  @IsBoolean({ always: true })
+  allowContributions?: boolean;
+
+  // null is rejected: these switches are never cleared, only turned off.
+  @ValidateIf((_object: unknown, value: unknown) => value !== undefined, {
+    always: true,
+  })
+  @IsBoolean({ always: true })
+  commentsEnabled?: boolean;
+}
+
+export class CommentDto {
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(2000)
+  body!: string;
 }

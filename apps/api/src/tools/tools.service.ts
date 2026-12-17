@@ -8,6 +8,10 @@ import { PrismaService } from '../prisma/index.js';
 
 import type { CreateToolDto } from './dto/create-tool.dto.js';
 import type { UpdateToolDto } from './dto/update-tool.dto.js';
+import {
+  TOOL_SEARCH_DEFAULT_LIMIT,
+  type ToolSearchDto,
+} from './dto/tool-search.dto.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { LinksService } from '../links/index.js';
 
@@ -55,6 +59,33 @@ function collectionWebsite(value: string | null) {
   url.search = '';
   url.hash = '';
   return url.href;
+}
+
+type Cursor = { createdAt: Date; id: string };
+
+function encodeCursor({ createdAt, id }: Cursor) {
+  return Buffer.from(
+    JSON.stringify([createdAt.toISOString(), id]),
+    'utf8',
+  ).toString('base64url');
+}
+
+function decodeCursor(value: string): Cursor {
+  try {
+    const [createdAt, id] = JSON.parse(
+      Buffer.from(value, 'base64url').toString('utf8'),
+    ) as unknown[];
+    const date = new Date(String(createdAt));
+    if (
+      typeof id === 'string' &&
+      /^[0-9a-f-]{36}$/i.test(id) &&
+      !Number.isNaN(date.getTime())
+    )
+      return { createdAt: date, id };
+  } catch {
+    /* fall through */
+  }
+  throw new BadRequestException('The search cursor is invalid.');
 }
 
 @Injectable()
@@ -114,6 +145,59 @@ export class ToolsService {
       take: 100,
     });
     return tools.map(withTags);
+  }
+
+  /**
+   * Pages through every tool the user owns, newest first, with optional
+   * filters. Unlike list(), no tool is hidden behind a fixed limit.
+   */
+  async search(userId: string, query: ToolSearchDto) {
+    const limit = query.limit ?? TOOL_SEARCH_DEFAULT_LIMIT;
+    const filters: Prisma.ToolWhereInput[] = [{ userId }];
+    if (query.q)
+      filters.push({
+        OR: [
+          { name: { contains: query.q, mode: 'insensitive' } },
+          { description: { contains: query.q, mode: 'insensitive' } },
+        ],
+      });
+    if (query.accessType) filters.push({ accessType: query.accessType });
+    if (query.categoryId) filters.push({ categoryId: query.categoryId });
+    if (query.tagIds?.length)
+      filters.push({ toolTags: { some: { tagId: { in: query.tagIds } } } });
+    const where: Prisma.ToolWhereInput = { AND: filters };
+    const after = query.cursor ? decodeCursor(query.cursor) : undefined;
+    const page: Prisma.ToolWhereInput = after
+      ? {
+          AND: [
+            where,
+            {
+              OR: [
+                { createdAt: { lt: after.createdAt } },
+                { createdAt: after.createdAt, id: { lt: after.id } },
+              ],
+            },
+          ],
+        }
+      : where;
+    return this.prisma.$transaction(async (tx) => {
+      const [rows, total] = await Promise.all([
+        tx.tool.findMany({
+          where: page,
+          include: ownerInclude,
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+          take: limit + 1,
+        }),
+        tx.tool.count({ where }),
+      ]);
+      const items = rows.slice(0, limit);
+      const last = items.at(-1);
+      return {
+        items: items.map(withTags),
+        total,
+        nextCursor: rows.length > limit && last ? encodeCursor(last) : null,
+      };
+    });
   }
 
   findManyByIds(userId: string, ids: string[], tx: Prisma.TransactionClient) {

@@ -1,4 +1,3 @@
-
 import { Module } from '@nestjs/common';
 
 import { AuthModule } from '@thallesp/nestjs-better-auth';
@@ -17,6 +16,7 @@ import { PrismaModule } from './prisma/index.js';
 import { CollectionsModule } from './collections/collections.module.js';
 import { LinksModule } from './links/links.module.js';
 import { LinksController } from './links/links.controller.js';
+import { WorkspacesModule } from './workspaces/index.js';
 
 @Module({
   imports: [
@@ -27,6 +27,7 @@ import { LinksController } from './links/links.controller.js';
     ToolsModule,
     CollectionsModule,
     LinksModule,
+    WorkspacesModule,
   ],
   controllers: [
     AppController,
@@ -35,8 +36,6 @@ import { LinksController } from './links/links.controller.js';
     // Compose the public module services here without circular module imports.
     LinksController,
   ],
-  providers: [
-    AppService,
-  ],
+  providers: [AppService],
 })
 export class AppModule {}

@@ -1,0 +1,183 @@
+Tool Tracker 0.3.0 · npm run verify · 17 December 2026
+The npm environment proxy notices are omitted.
+
+> tool-tracker-review@0.3.0 verify
+> npm run typecheck && npm test && npm run build && npm run test:offline
+
+
+> tool-tracker-review@0.3.0 typecheck
+> tsc --noEmit
+
+
+> tool-tracker-review@0.3.0 test
+> node --test tests/*.test.mjs
+
+✔ portable backup round-trips the review workspace, including bytes, templates and the payment history (42.34505ms)
+✔ a personal backup cannot replace the team, leak team data or restore old sharing tokens (9.147385ms)
+✔ staff and viewers cannot export or restore the team backup (10.170951ms)
+✔ tampering, truncation and unexpected payload bytes are rejected before restore (30.737173ms)
+✔ cyclic parents, malicious websites, unregistered file URLs, duplicate IDs and cross-workspace references fail closed (9.397038ms)
+✔ a record snapshot and expense ledger retain their own payment and receipt data (11.184827ms)
+✔ even a correctly checksummed manifest cannot bypass structural validation (15.127783ms)
+✔ restore is gated by workspace access and no destructive action is shown before preview (32.174507ms)
+✔ an empty workspace can be restored without its previous local links or affecting the other workspace (2.889146ms)
+✔ v0.3 initial state restores both submissions, payment terms and the outstanding bill (10.060865ms)
+✔ reset returns to studio examples while keeping personal data and older state intact (2.113871ms)
+✔ workspace fixtures have unique IDs and local subscription, template and collection links (8.41182ms)
+✔ fresh samples isolate nested values, payments and collection permissions (6.341156ms)
+✔ each sample tool has a local mark and unrelated names get no guessed brand (3.25104ms)
+✔ active subscriptions are ordered by renewal without including paused, cancelled, trashed or other entries (9.330585ms)
+✔ monthly equivalents keep currencies separate, use the full plan price once and round only for display (7.741415ms)
+✔ calendar arithmetic uses local dates and crosses month and year boundaries (0.862895ms)
+✔ a 31st-day payment schedule recovers its anchor after every short month, including leap February (0.192788ms)
+✔ recorded payments survive status changes and never become monthly projections (5.258711ms)
+✔ payment currency takes precedence and a missing legacy currency falls back to its subscription (0.709795ms)
+✔ search covers tool metadata, plan details, field labels and nested repeater values (0.709601ms)
+✔ collection output is an allowlist across mixed item types, owners and deletion states (0.440479ms)
+✔ revoked, rotated, empty, unknown and removed collection links disclose nothing (0.155461ms)
+✔ expense mapping accepts blank lines and columns, Ghana currency, approximate values, unknowns and event ranges (10.972874ms)
+✔ percentage and missing dates stay drafts until clarified, month-end stays anchored, held rows remain drafts (4.017068ms)
+✔ month day 31 survives leap February, and explicit dates remain unchanged (0.696387ms)
+✔ remapping rejects duplicate column assignments and foreign currencies, overruns and malformed amounts never silently coerce (1.417689ms)
+✔ duplicate checks respect workspace, exclusion and archived templates (0.885192ms)
+✔ variable and non-applicable expiries retain their source meaning without inventing reminders (0.861877ms)
+✔ weekly expense counts leap-day projections with only the next unpaid date overdue (13.919484ms)
+✔ range, percentage, estimate and unknown obligations keep meaningful bounds and unknown counts (0.743732ms)
+✔ partials reduce only the current bill and net cash follows the posting date even after archive or reversal (2.581129ms)
+✔ exclude other workspaces, private branches, other currencies, software and duplicate ledger aliases (0.399053ms)
+✔ approved expense progresses independently, per-event and unpublished entries remain unscheduled (0.525723ms)
+✔ waived expense cash remains zero and CSV protects text cells and includes the receipt version (1.780993ms)
+✔ expense report shows filtered rows and hides write actions for a viewer (854.54572ms)
+✔ all five new kinds can be chosen in the designer and captured both directly and in repeated rows (61.54674ms)
+✔ invalid contact formats and times point to the exact row and field (1.301013ms)
+✔ details encode contacts, restrict web links and preserve multiline text as plain text (18.595809ms)
+✔ both expense starters distinguish variable outlay from exact, estimated, unknown and ranged amounts (3.594042ms)
+✔ each starter template is valid and reminder fields are unique (5.392895ms)
+✔ a percentage expense recalculates and switching basis discards hidden inputs (71.128186ms)
+✔ quantity and unit price use every row and signal missing prices separately from zero (0.51964ms)
+✔ only user-selected visible values appear on summaries and protected IDs never render (3.901426ms)
+✔ conditional controls, archived templates and workspace choices respect record visibility (54.048078ms)
+✔ partial settlements keep the active period, preserve the forecast and recover month-end anchors (28.491067ms)
+✔ zero, duplicate excess, invalid dates and ambiguous waivers fail without modifying a plan (1.541629ms)
+✔ waiving a remainder retains actual spending and reversing it reopens only that remainder (0.374866ms)
+✔ reversals are append-only, belong to the original reporting month and cannot be replayed (0.572381ms)
+✔ planning estimates and uncertain costs use confirmed actuals without changing the following forecast (2.760693ms)
+✔ cent arithmetic closes exact obligations and archive export preserves reversal lines and escapes formulas (1.107635ms)
+✔ percentage bills use cent rounding and reject inconsistent period evidence (0.478607ms)
+✔ initial review has six team records, 10 active out of 11 plans and a blank personal workspace (28.933918ms)
+✔ personal edits retain the team and prohibit accidental cross-workspace merges (1.95161ms)
+✔ staff sees only listed collections and relevant branch records (0.787954ms)
+✔ linked AC visits calculate GHS 220, retain the original receipt and support deliberate replacement (0.617413ms)
+✔ recurrence has one owner, monthly default and leap-year month end (1.34409ms)
+✔ stale record edits can become separate drafts without a copied approval or occurrence (2.2253ms)
+✔ partial settlement leaves GHS 500 open, closing advances once and trash preserves the ledger (16.923008ms)
+✔ a payment keeps its exact receipt even after another file revision or a ledger correction (1.535265ms)
+✔ all retained versions consume quota, even when their parent is in trash (3.422707ms)
+✔ name reservations ignore deleted, excluded and out-of-scope siblings (1.606455ms)
+✔ overlapping selections preserve subtrees and resolve move collisions (1.319072ms)
+✔ cross-workspace, circular, missing, invalid and trashed targets are rejected atomically (0.925172ms)
+✔ deep copies have new IDs and independent metadata, skip trash, and inherit no shares or comments (2.017043ms)
+✔ trash revokes subtree access and restore keeps previously deleted children hidden (0.80243ms)
+✔ orphaned items in trash recover at root (0.264354ms)
+✔ an orphaned folder in trash masks previously deleted children until restored (0.26007ms)
+✔ read-only folders protect their nested contents (1.141458ms)
+✔ shared objects allow personal copies without changing the source (0.727558ms)
+✔ folder upload preserves nested paths and empty files without merging an existing folder (0.999619ms)
+✔ unsafe paths, oversized files and quota overflow leave the original batch unchanged (1.246098ms)
+✔ a single file uses its current bytes and a historical download uses the chosen version (2.922934ms)
+✔ fixture downloads stay on this origin and reject redirects (17.540027ms)
+✔ ZIP export preserves empty folders, nested paths and bytes and excludes deleted items (16.608623ms)
+✔ multi-select ZIP disambiguates same-name sources and never exposes a partial archive (1.737882ms)
+✔ unavailable site storage is reported rather than silently resetting the workspace (0.308809ms)
+✔ persistence seeds once, checks revisions, and leaves successful writes intact on stale save (9.177986ms)
+✔ weekly fuel stays on its due date until settled and becomes one ledger without duplicating reminders (10.8489ms)
+✔ last day of a month uses the calendar through leap February and after reversal (1.461467ms)
+✔ a variable bill locks the actual during partial payments then resets to its forecast (1.349997ms)
+✔ unknown bills stay pending and a percentage captures the actual period base independently of its forecast (2.253642ms)
+✔ two per-event purchases on one date have independent partial balances and corrections (1.586653ms)
+✔ one-time payment closes the reminder, blocks duplicate charges and reopens only on correction (1.032992ms)
+✔ approved follow-ups retain original form values and schedule while progress, reminders and history move forward (1.441983ms)
+✔ approved payments and corrections update operational progress without changing approved due fields (0.807119ms)
+✔ only the assigned visible staff member or supervisor can log progress on an approved record (2.134529ms)
+✔ partial payments protect currency and schedule, and appending the same action twice fails (1.756089ms)
+✔ a payment prepared before a schedule or amount change cannot replace newer expense terms (1.207295ms)
+✔ trashing a paid expense retains past spending, prevents purging and excludes copied drafts from the ledger (25.824314ms)
+✔ all seeded records match their own workspace and satisfy their saved template (5.088491ms)
+✔ drafts may be incomplete, but required values and invalid dates are checked (0.487073ms)
+✔ optional groups allow no rows and enforce required values within each added row (0.512305ms)
+✔ expense uncertainty is distinct from a known zero and both range endpoints are checked (19.378823ms)
+✔ invalid field definitions cannot be saved, even as drafts (0.25035ms)
+✔ required groups and checkbox acknowledgements are enforced only for complete records (0.168841ms)
+✔ the editor isolates workspace choices and emits no nested form or submit button (4.784062ms)
+✔ details are rendered from the saved snapshot and escape user input (16.291767ms)
+✔ a workspace search includes the earliest item beyond the catalog snapshot limit (4.376201ms)
+✔ bounded and suffix ranges cover offline video seeking, without accepting bad requests (0.537959ms)
+✔ tool and plan fixtures do not share mutable membership lists or tool-only fields (3.320027ms)
+✔ sample attachment sizes match distributable files (8.101573ms)
+✔ submission captures the final assignment and independent form, grouped values, recurring dates and pins (5.218326ms)
+✔ revision comparison identifies grouped cells, new lines, removed fields and pinned evidence changes (42.346903ms)
+✔ historical evidence cannot fall forward to the current version or use private workspace files or links (4.36374ms)
+✔ an out-of-branch version, review notes, and a mismatched snapshot stay hidden, legacy events remain readable (0.807295ms)
+✔ review comparisons retain the submitted schedule without copying a later operational balance or ledger (0.919495ms)
+✔ inline comparison shows both submissions, review notes and the older receipt number (742.311877ms)
+✔ next service, pending bills and expiry fields surface alongside active renewals (12.46486ms)
+✔ monthly schedule advances from the due date, preserving anchors and historical completion notes (1.116411ms)
+✔ one-off completion closes follow-up, retaining history through a record edit (0.390312ms)
+✔ month-end, manual and event tracking preserve different scheduling intent (0.465702ms)
+✔ projection never changes the obligation or duplicates the current occurrence (0.962443ms)
+✔ automatic follow-ups respect hidden dates, custom date choices and expense intervals (0.335813ms)
+✔ staff submit, supervisor returns, staff resubmit, supervisor approves and viewer can only read (5.39103ms)
+✔ branch context and record assignment restrict editing. Incomplete and deleted records stay out of review (0.455745ms)
+✔ invitation and branch actions are simulated, require a supervisor and revoke profile access (1.564921ms)
+✔ workspace collections allow contributions and withdrawal without exposing records or removing the source (0.793735ms)
+✔ changing access updates branch and role without silently moving existing records (0.388669ms)
+✔ rendered team, contribution and review controls match the current sample role (808.731648ms)
+✔ approved follow-ups preserve the review form, but revised fields and decisions invalidate it (0.423077ms)
+✔ multi-department matches either tag and combines with access, category, status and branch (2.686919ms)
+✔ active currency detail matches the contributing plans (1.031091ms)
+✔ the oldest tool in a 250-tool catalog is available to a saved query (0.609444ms)
+✔ custom field filters support time-relative saved views and compare dates inclusively (20.231902ms)
+✔ repeaters match any row and numeric sorting keeps missing values last (1.556444ms)
+✔ CSV mapping preserves escaped text, quoted line breaks and department tags (2.535849ms)
+✔ CSV preview skips duplicates, non-tools and malformed rows, and preserves existing data (0.929144ms)
+✔ CSV parser rejects truncated quotations, stray text, missing data, excessive counts and size (7.474501ms)
+✔ saved table columns display nested values and recompute amounts from source rows (15.176249ms)
+✔ linked item cells respect scope and conditionally hidden fields stay out of results (0.658587ms)
+ℹ tests 131
+ℹ suites 0
+ℹ pass 131
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2609.054528
+
+> tool-tracker-review@0.3.0 build
+> next build --webpack && node scripts/precache.mjs
+
+▲ Next.js 16.5.2 (webpack)
+✓ Running next.config.mjs took 22ms
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 5.9s
+  Running TypeScript ...
+  Finished TypeScript in 8.9s ...
+  Collecting page data using 4 workers ...
+  Generating static pages using 4 workers (0/3) ...
+✓ Generating static pages using 4 workers (3/3) in 237ms
+  Finalizing page optimization ...
+  Collecting build traces ...
+
+Route (app)
+┌ ○ /
+└ ○ /_not-found
+
+
+○  (Static)  prerendered as static content
+
+Verified 63 offline assets · 5438069379e2e5f429438520
+
+> tool-tracker-review@0.3.0 test:offline
+> node scripts/check-offline.mjs
+
+Offline model passed with 63 static resources, exact shell, media range and request exclusions.

@@ -37,7 +37,7 @@ const visibilityLabels = { PRIVATE: "Private", PUBLIC: "Public" } as const;
 const visibilityDescriptions = {
   PRIVATE: "Only you can access this collection.",
   PUBLIC:
-    "Every signed-in ToolTrack user can view, edit, add or remove tools, and delete this collection.",
+    "Every signed-in ToolTrack user can view it. Only you can edit it, delete it or remove tools from it.",
 } as const;
 type Visibility = keyof typeof visibilityLabels;
 type LinkedTool = Pick<Tool, "id" | "name" | "websiteUrl" | "accessType"> & {
@@ -50,7 +50,197 @@ interface Collection {
   description: string | null;
   visibility: Visibility;
   isOwner: boolean;
+  allowContributions: boolean;
+  commentsEnabled: boolean;
   toolCount?: number;
+}
+
+interface CollectionComment {
+  id: string;
+  authorName: string;
+  body: string;
+  createdAt: string;
+  isAuthor: boolean;
+  canDelete: boolean;
+}
+
+function Setting({
+  id,
+  label,
+  hint,
+  checked,
+  disabled,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  hint: string;
+  checked: boolean;
+  disabled: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <div className="flex items-start gap-3">
+      <input
+        id={id}
+        type="checkbox"
+        className="mt-1 size-4 accent-indigo-600"
+        checked={checked}
+        disabled={disabled}
+        aria-describedby={`${id}-hint`}
+        onChange={(event) => onChange(event.target.checked)}
+      />
+      <div className="grid gap-1">
+        <Label htmlFor={id}>{label}</Label>
+        <p id={`${id}-hint`} className="text-sm text-slate-600">
+          {hint}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function CollectionComments({
+  collection,
+  reload,
+}: {
+  collection: Collection;
+  reload: number;
+}) {
+  const path = `/api/v1/collections/${collection.id}/comments`;
+  const [state, setState] = useState<{
+    enabled: boolean;
+    comments: CollectionComment[];
+  } | null>(null);
+  const [draft, setDraft] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [version, setVersion] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    apiRequest<{ enabled: boolean; comments: CollectionComment[] }>(path, {
+      signal: controller.signal,
+    })
+      .then((next) => {
+        if (!controller.signal.aborted) setState(next);
+      })
+      .catch((caught: unknown) => {
+        if (!controller.signal.aborted)
+          setError(
+            caught instanceof Error
+              ? caught.message
+              : "Unable to load comments.",
+          );
+      });
+    return () => controller.abort();
+  }, [path, reload, version, collection.commentsEnabled]);
+
+  async function run(action: () => Promise<unknown>) {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await action();
+      setVersion((current) => current + 1);
+    } catch (caught) {
+      setError(
+        caught instanceof Error
+          ? caught.message
+          : "Unable to save the comment.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!state && !error) return <p role="status">Loading comments...</p>;
+  return (
+    <section aria-labelledby="collection-comments" className="grid gap-3">
+      <h2 id="collection-comments" className="font-semibold text-slate-900">
+        Comments
+      </h2>
+      {error && (
+        <p role="alert" className="text-destructive">
+          {error}
+        </p>
+      )}
+      {state && state.comments.length === 0 && (
+        <p className="text-sm text-slate-500">No comments yet.</p>
+      )}
+      {state && state.comments.length > 0 && (
+        <ul className="grid gap-2">
+          {state.comments.map((comment) => (
+            <li key={comment.id} className="rounded-lg border p-3">
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-sm font-medium">
+                  {comment.authorName}
+                  <span className="ml-2 font-normal text-slate-500">
+                    {new Date(comment.createdAt).toLocaleDateString()}
+                  </span>
+                </p>
+                {comment.canDelete && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={busy}
+                    aria-label={`Delete comment by ${comment.authorName}`}
+                    onClick={() =>
+                      void run(() =>
+                        apiRequest(`${path}/${comment.id}`, {
+                          method: "DELETE",
+                        }),
+                      )
+                    }
+                  >
+                    Delete
+                  </Button>
+                )}
+              </div>
+              <p className="mt-1 whitespace-pre-wrap break-words text-sm">
+                {comment.body}
+              </p>
+            </li>
+          ))}
+        </ul>
+      )}
+      {state?.enabled ? (
+        <form
+          className="grid gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void run(async () => {
+              await apiRequest(path, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ body: draft }),
+              });
+              setDraft("");
+            });
+          }}
+        >
+          <Label htmlFor="collection-comment">Add a comment</Label>
+          <Textarea
+            id="collection-comment"
+            required
+            maxLength={2000}
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            disabled={busy}
+          />
+          <Button type="submit" disabled={busy || !draft.trim()}>
+            {busy ? "Posting..." : "Post comment"}
+          </Button>
+        </form>
+      ) : (
+        state && (
+          <p className="text-sm text-slate-500">
+            The owner has turned off comments for this collection.
+          </p>
+        )
+      )}
+    </section>
+  );
 }
 
 function VisibilityIndicator({ visibility }: { visibility: Visibility }) {
@@ -108,6 +298,8 @@ function CollectionWorkspace({ explore }: { explore: boolean }) {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [visibility, setVisibility] = useState<Visibility>("PRIVATE");
+  const [allowContributions, setAllowContributions] = useState(false);
+  const [commentsEnabled, setCommentsEnabled] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
@@ -199,6 +391,10 @@ function CollectionWorkspace({ explore }: { explore: boolean }) {
     setName(edit ? (selected?.name ?? "") : "");
     setDescription(edit ? (selected?.description ?? "") : "");
     setVisibility(edit ? (selected?.visibility ?? "PRIVATE") : "PRIVATE");
+    setAllowContributions(
+      edit ? (selected?.allowContributions ?? false) : false,
+    );
+    setCommentsEnabled(edit ? (selected?.commentsEnabled ?? false) : false);
     setError(null);
     setDialog(edit ? "edit" : "create");
   }
@@ -235,6 +431,9 @@ function CollectionWorkspace({ explore }: { explore: boolean }) {
             name,
             description: description.trim() || null,
             ...(sendVisibility ? { visibility } : {}),
+            ...(canSetVisibility
+              ? { allowContributions, commentsEnabled }
+              : {}),
           }),
         },
       );
@@ -414,79 +613,88 @@ function CollectionWorkspace({ explore }: { explore: boolean }) {
                   <CardDescription className="whitespace-pre-wrap break-words">
                     {selected.description || "No description provided."}
                   </CardDescription>
-                  <div className="flex flex-wrap gap-2">
-                    <Button
-                      variant="outline"
-                      disabled={busy || linked === null}
-                      onClick={() => openForm(true)}
-                    >
-                      Edit collection
-                    </Button>
-                    <Button
-                      variant="destructive"
-                      disabled={busy || linked === null}
-                      onClick={() => {
-                        setError(null);
-                        setDialog("delete");
-                      }}
-                    >
-                      Delete collection
-                    </Button>
-                  </div>
+                  {selected.isOwner && (
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        variant="outline"
+                        disabled={busy || linked === null}
+                        onClick={() => openForm(true)}
+                      >
+                        Edit collection
+                      </Button>
+                      <Button
+                        variant="destructive"
+                        disabled={busy || linked === null}
+                        onClick={() => {
+                          setError(null);
+                          setDialog("delete");
+                        }}
+                      >
+                        Delete collection
+                      </Button>
+                    </div>
+                  )}
                 </CardHeader>
                 <CardContent className="grid gap-4">
                   {linked === null ? (
                     <p role="status">Loading collection tools...</p>
                   ) : (
                     <>
-                      <div className="grid gap-2">
-                        <Label htmlFor="collection-tool">
-                          Add an existing tool
-                        </Label>
-                        <div className="flex gap-2">
-                          <Select
-                            items={available.map((tool) => ({
-                              value: tool.id,
-                              label: tool.name,
-                            }))}
-                            value={toolId}
-                            onValueChange={setToolId}
-                            disabled={busy || available.length === 0}
-                          >
-                            <SelectTrigger
-                              id="collection-tool"
-                              className="min-w-0 flex-1"
+                      {!selected.isOwner && !selected.allowContributions && (
+                        <p className="text-sm text-slate-500">
+                          Only the owner adds tools to this collection.
+                        </p>
+                      )}
+                      {(selected.isOwner || selected.allowContributions) && (
+                        <div className="grid gap-2">
+                          <Label htmlFor="collection-tool">
+                            Add an existing tool
+                          </Label>
+                          <div className="flex gap-2">
+                            <Select
+                              items={available.map((tool) => ({
+                                value: tool.id,
+                                label: tool.name,
+                              }))}
+                              value={toolId}
+                              onValueChange={setToolId}
+                              disabled={busy || available.length === 0}
                             >
-                              <SelectValue placeholder="Choose a saved tool" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {available.map((tool) => (
-                                <SelectItem key={tool.id} value={tool.id}>
-                                  {tool.name}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                          <Button
-                            disabled={busy || !toolId}
-                            onClick={() => {
-                              if (toolId) changeLink(toolId, false);
-                            }}
-                          >
-                            Add tool
-                          </Button>
+                              <SelectTrigger
+                                id="collection-tool"
+                                className="min-w-0 flex-1"
+                              >
+                                <SelectValue placeholder="Choose a saved tool" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {available.map((tool) => (
+                                  <SelectItem key={tool.id} value={tool.id}>
+                                    {tool.name}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                            <Button
+                              disabled={busy || !toolId}
+                              onClick={() => {
+                                if (toolId) changeLink(toolId, false);
+                              }}
+                            >
+                              Add tool
+                            </Button>
+                          </div>
+                          {available.length === 0 && (
+                            <p className="text-sm text-slate-500">
+                              All loaded tools are already included, or you have
+                              no saved tools.{" "}
+                              <Link href="/tools" className="underline">
+                                Manage your tools
+                              </Link>
+                              .
+                            </p>
+                          )}
                         </div>
-                        {available.length === 0 && (
-                          <p className="text-sm text-slate-500">
-                            All loaded tools are already included, or you have
-                            no saved tools.{" "}
-                            <Link href="/tools" className="underline">
-                              Manage your tools
-                            </Link>
-                            .
-                          </p>
-                        )}
-                      </div>
+                      )}
                       {linked.length === 0 ? (
                         <p className="text-sm text-slate-500">
                           No tools in this collection yet.
@@ -523,18 +731,24 @@ function CollectionWorkspace({ explore }: { explore: boolean }) {
                                       : "Subscription"}
                                 </p>
                               </div>
-                              <Button
-                                variant="outline"
-                                disabled={busy}
-                                aria-label={`Remove ${tool.name} from collection`}
-                                onClick={() => changeLink(tool.id, true)}
-                              >
-                                Remove
-                              </Button>
+                              {selected.isOwner && (
+                                <Button
+                                  variant="outline"
+                                  disabled={busy}
+                                  aria-label={`Remove ${tool.name} from collection`}
+                                  onClick={() => changeLink(tool.id, true)}
+                                >
+                                  Remove
+                                </Button>
+                              )}
                             </li>
                           ))}
                         </ul>
                       )}
+                      <CollectionComments
+                        collection={selected}
+                        reload={reload}
+                      />
                     </>
                   )}
                 </CardContent>
@@ -623,6 +837,26 @@ function CollectionWorkspace({ explore }: { explore: boolean }) {
                   >
                     {visibilityDescriptions[visibility]}
                   </p>
+                  {visibility === "PUBLIC" && (
+                    <div className="grid gap-3 pt-1">
+                      <Setting
+                        id="collection-contributions"
+                        label="Let others add their tools"
+                        hint="Signed-in users can add their own saved tools. Only you can remove tools."
+                        checked={allowContributions}
+                        disabled={busy}
+                        onChange={setAllowContributions}
+                      />
+                      <Setting
+                        id="collection-comments-setting"
+                        label="Allow comments"
+                        hint="Signed-in users can comment. You can delete any comment."
+                        checked={commentsEnabled}
+                        disabled={busy}
+                        onChange={setCommentsEnabled}
+                      />
+                    </div>
+                  )}
                 </div>
               ) : (
                 selected && (
