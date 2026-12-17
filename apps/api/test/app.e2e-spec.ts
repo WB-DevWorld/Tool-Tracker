@@ -1043,11 +1043,15 @@ describe('compiled API against disposable PostgreSQL', () => {
         cookie = '';
         expect(
           (
-            await post('sign-up/email', {
-              email: `${name.toLowerCase()}-${crypto.randomUUID()}@example.com`,
-              password,
-              name,
-            })
+            await post(
+              'sign-up/email',
+              {
+                email: `${name.toLowerCase()}-${crypto.randomUUID()}@example.com`,
+                password,
+                name,
+              },
+              name === 'Searcher' ? '192.0.2.50' : '192.0.2.51',
+            )
           ).ok,
         ).toBe(true);
         if (name === 'Searcher') owner = cookie;
