@@ -1,5 +1,6 @@
 import {
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -49,16 +50,32 @@ export class LinksService {
     }
   }
 
+  /**
+   * Removes a tool from a collection. When `addedByUserId` is given, only a
+   * link that person added can be removed (non-owners of a public collection).
+   */
   async remove(
     toolId: string,
     collectionId: string,
     tx: Prisma.TransactionClient,
+    addedByUserId?: string,
   ) {
     const result = await tx.toolCollectionLink.deleteMany({
-      where: { toolId, collectionId },
+      where: {
+        toolId,
+        collectionId,
+        ...(addedByUserId === undefined ? {} : { addedByUserId }),
+      },
     });
-    if (!result.count)
-      throw new NotFoundException('Tool is not in this collection.');
+    if (result.count) return;
+    if (
+      addedByUserId !== undefined &&
+      (await tx.toolCollectionLink.count({ where: { toolId, collectionId } }))
+    )
+      throw new ForbiddenException(
+        'Only the collection owner or the person who added this tool can remove it.',
+      );
+    throw new NotFoundException('Tool is not in this collection.');
   }
 
   removeForTool(toolId: string, tx: Prisma.TransactionClient) {
