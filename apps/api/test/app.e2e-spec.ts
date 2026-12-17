@@ -1990,7 +1990,7 @@ describe('compiled API against disposable PostgreSQL', () => {
       renewal: '2026-10-31',
       anchorDay: 31,
     });
-    const full = await settle({ date: '2026-11-04', amount: '20' }, 5);
+    const full = await settle({ date: '2026-11-04', amount: '20' }, 4);
     expect(full.body).toMatchObject({ movedTo: '2026-11-30', sequence: 4 });
     const history = (await call(`${path}/payments`)).body.entries as {
       action: string;
