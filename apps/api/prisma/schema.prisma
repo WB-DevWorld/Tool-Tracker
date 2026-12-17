@@ -229,6 +229,9 @@ model Workspace {
   members       WorkspaceMember[]
   tools         WorkspaceTool[]
   subscriptions WorkspaceSubscription[]
+  activity      WorkspaceActivity[]
+  favorites     WorkspaceFavorite[]
+  operations    WorkspaceOperation[]
 
   @@map("workspaces")
 }
@@ -371,4 +374,53 @@ model SubscriptionRenewal {
   @@unique([subscriptionId, actorId, idempotencyKey])
   @@index([subscriptionId, createdAt, id])
   @@map("subscription_renewals")
+}
+
+enum TargetKind {
+  TOOL
+  SUBSCRIPTION
+  RECORD
+}
+
+// Append-only audit of changes in a workspace, written in the same
+// transaction as the change it describes.
+model WorkspaceActivity {
+  id          String      @id @default(uuid()) @db.Uuid
+  workspaceId String      @db.Uuid
+  workspace   Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  actorId     String
+  action      String      @db.VarChar(160)
+  targetKind  TargetKind?
+  targetId    String?     @db.Uuid
+  createdAt   DateTime    @default(now())
+
+  @@index([workspaceId, createdAt, id])
+  @@map("workspace_activity")
+}
+
+// A personal mark: each member keeps their own favorites.
+model WorkspaceFavorite {
+  workspaceId String     @db.Uuid
+  workspace   Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  userId      String
+  targetKind  TargetKind
+  targetId    String     @db.Uuid
+  createdAt   DateTime   @default(now())
+
+  @@id([workspaceId, userId, targetKind, targetId])
+  @@index([workspaceId, targetKind, targetId])
+  @@map("workspace_favorites")
+}
+
+// Idempotency receipt for bulk operations that return no body.
+model WorkspaceOperation {
+  workspaceId    String    @db.Uuid
+  workspace      Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  actorId        String
+  idempotencyKey String    @db.Uuid
+  requestHash    String    @db.Char(64)
+  createdAt      DateTime  @default(now())
+
+  @@id([workspaceId, actorId, idempotencyKey])
+  @@map("workspace_operations")
 }

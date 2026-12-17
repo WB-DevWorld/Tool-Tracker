@@ -1,5 +1,9 @@
 import { Transform, Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
+  IsBoolean,
   IsDefined,
   IsIn,
   IsInt,
@@ -43,6 +47,11 @@ export class PageQuery {
 }
 
 export class ToolListQuery extends PageQuery {
+  @IsOptional()
+  @Transform(flag)
+  @IsIn([true, false])
+  favorite?: boolean;
+
   @IsOptional()
   @Transform(trim)
   @IsString()
@@ -199,6 +208,11 @@ export class SubscriptionInput {
 
 export class SubscriptionListQuery extends PageQuery {
   @IsOptional()
+  @Transform(flag)
+  @IsIn([true, false])
+  favorite?: boolean;
+
+  @IsOptional()
   @Transform(trim)
   @IsString()
   @MaxLength(200)
@@ -299,4 +313,42 @@ export class OverviewQuery {
   @IsString()
   @Matches(DATE)
   until?: string;
+}
+
+export const KINDS = ['tool', 'subscription', 'record'] as const;
+
+export class TargetInput {
+  @IsIn(KINDS)
+  kind!: (typeof KINDS)[number];
+
+  @IsUUID()
+  id!: string;
+}
+
+export class RevisionTargetInput extends TargetInput {
+  @IsInt()
+  @Min(1)
+  revision!: number;
+}
+
+export class FavoriteInput {
+  @IsDefined()
+  @ValidateNested()
+  @Type(() => TargetInput)
+  target!: TargetInput;
+
+  @IsBoolean()
+  favorite!: boolean;
+}
+
+export class ArchiveInput {
+  @IsIn(['archive', 'restore'])
+  action!: 'archive' | 'restore';
+
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(100)
+  @ValidateNested({ each: true })
+  @Type(() => RevisionTargetInput)
+  targets!: RevisionTargetInput[];
 }

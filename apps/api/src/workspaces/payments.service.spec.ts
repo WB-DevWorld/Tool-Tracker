@@ -44,6 +44,7 @@ async function problem(promise: Promise<unknown>) {
 
 describe('PaymentsService', () => {
   const tx = {
+    workspaceActivity: { create: vi.fn() },
     workspaceSubscription: { updateMany: vi.fn() },
     subscriptionPayment: { create: vi.fn(), findFirst: vi.fn() },
     subscriptionRenewal: { create: vi.fn() },

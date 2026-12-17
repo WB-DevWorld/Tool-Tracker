@@ -4,6 +4,7 @@ import { PrismaService } from '../prisma/index.js';
 import {
   AccessType,
   Prisma,
+  TargetKind,
   TrackerToolStatus,
   WorkspaceKind,
   WorkspaceRole,
@@ -17,6 +18,7 @@ import {
   type ToolInput,
   type ToolListQuery,
 } from './dto.js';
+import { recordActivity } from './activity.js';
 import { Problem } from './problem.js';
 import {
   dateKey,
@@ -185,12 +187,30 @@ export class WorkspacesService {
           { description: { contains: query.q, mode: 'insensitive' } },
         ],
       });
+    if (query.favorite !== undefined) {
+      const marked = await this.prisma.workspaceFavorite.findMany({
+        where: { workspaceId, userId, targetKind: TargetKind.TOOL },
+        select: { targetId: true },
+      });
+      const ids = marked.map(({ targetId }) => targetId);
+      filters.push({ id: query.favorite ? { in: ids } : { notIn: ids } });
+    }
     if (query.category) filters.push({ category: query.category });
     if (query.department) filters.push({ department: query.department });
     if (query.access) filters.push({ access: accessToDb[query.access] });
     if (query.status) filters.push({ status: statusToDb[query.status] });
-    const { q, category, department, archived, access, status } = query;
-    const search = { q, category, department, archived, access, status, sort };
+    const { q, category, department, archived, favorite, access, status } =
+      query;
+    const search = {
+      q,
+      category,
+      department,
+      archived,
+      favorite,
+      access,
+      status,
+      sort,
+    };
     const scope = digest(['tools', userId, workspaceId, search]).slice(0, 24);
     if (query.cursor) {
       const [key, id] = decodeCursor(query.cursor, scope);
@@ -270,14 +290,21 @@ export class WorkspacesService {
     const earlier = await replay();
     if (earlier) return earlier;
     try {
-      return await this.prisma.workspaceTool.create({
-        data: {
-          ...data,
-          workspaceId,
-          createdById: userId,
-          idempotencyKey,
-          requestHash,
-        },
+      return await this.prisma.$transaction(async (tx) => {
+        const tool = await tx.workspaceTool.create({
+          data: {
+            ...data,
+            workspaceId,
+            createdById: userId,
+            idempotencyKey,
+            requestHash,
+          },
+        });
+        await recordActivity(tx, workspaceId, userId, 'tool.created', {
+          kind: 'tool',
+          id: tool.id,
+        });
+        return tool;
       });
     } catch (error) {
       if (
@@ -299,9 +326,17 @@ export class WorkspacesService {
     input: ToolInput,
   ) {
     await this.editor(workspaceId, userId);
-    const { count } = await this.prisma.workspaceTool.updateMany({
-      where: { id: toolId, workspaceId, revision: expectedRevision },
-      data: { ...fields(input), revision: { increment: 1 } },
+    const count = await this.prisma.$transaction(async (tx) => {
+      const result = await tx.workspaceTool.updateMany({
+        where: { id: toolId, workspaceId, revision: expectedRevision },
+        data: { ...fields(input), revision: { increment: 1 } },
+      });
+      if (result.count)
+        await recordActivity(tx, workspaceId, userId, 'tool.updated', {
+          kind: 'tool',
+          id: toolId,
+        });
+      return result.count;
     });
     const tool = await this.prisma.workspaceTool.findFirst({
       where: { id: toolId, workspaceId },

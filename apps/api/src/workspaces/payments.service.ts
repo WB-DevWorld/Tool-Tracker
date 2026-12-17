@@ -22,6 +22,7 @@ import {
   encodeCursor,
   unavailable,
 } from './paging.js';
+import { recordActivity } from './activity.js';
 import { Problem, type ProblemField } from './problem.js';
 import { nextDue } from './schedule.js';
 import { calendarDate, currencyDigits } from './subscriptions.service.js';
@@ -262,6 +263,10 @@ export class PaymentsService {
     if (earlier) return earlier;
     return this.prisma.$transaction(async (tx) => {
       await this.claim(tx, workspaceId, subscriptionId, revision);
+      await recordActivity(tx, workspaceId, userId, 'payment.recorded', {
+        kind: 'subscription',
+        id: subscriptionId,
+      });
       return tx.subscriptionPayment.create({
         data: {
           ...data,
@@ -321,6 +326,10 @@ export class PaymentsService {
     try {
       return await this.prisma.$transaction(async (tx) => {
         await this.claim(tx, workspaceId, subscriptionId, revision);
+        await recordActivity(tx, workspaceId, userId, 'payment.reversed', {
+          kind: 'subscription',
+          id: subscriptionId,
+        });
         return tx.subscriptionPayment.create({
           data: {
             subscriptionId,
@@ -406,6 +415,10 @@ export class PaymentsService {
       return await this.prisma.$transaction(async (tx) => {
         await this.claim(tx, workspaceId, subscriptionId, revision, {
           renewal: next,
+        });
+        await recordActivity(tx, workspaceId, userId, 'renewal.confirmed', {
+          kind: 'subscription',
+          id: subscriptionId,
         });
         let paymentId: string | undefined;
         if (payment) {

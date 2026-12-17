@@ -46,6 +46,9 @@ async function status(promise: Promise<unknown>) {
 
 describe('WorkspacesService', () => {
   const prisma = {
+    $transaction: vi.fn(),
+    workspaceActivity: { create: vi.fn() },
+    workspaceFavorite: { findMany: vi.fn() },
     workspace: { findUnique: vi.fn(), create: vi.fn() },
     workspaceMember: { findUnique: vi.fn(), findMany: vi.fn() },
     workspaceTool: {
@@ -60,7 +63,12 @@ describe('WorkspacesService', () => {
   const member = (role: string) =>
     prisma.workspaceMember.findUnique.mockResolvedValue({ role });
 
-  beforeEach(() => vi.resetAllMocks());
+  beforeEach(() => {
+    vi.resetAllMocks();
+    prisma.$transaction.mockImplementation(
+      (run: (client: typeof prisma) => Promise<unknown>) => run(prisma),
+    );
+  });
 
   it('shapes a tool for the v2 contract', () => {
     expect(toolBody({ ...row })).toEqual({

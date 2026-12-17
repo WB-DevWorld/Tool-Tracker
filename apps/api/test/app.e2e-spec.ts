@@ -1471,7 +1471,7 @@ describe('compiled API against disposable PostgreSQL', () => {
       await v2(`/${workspace}/tools?q=pro&access=Subscription`, keeper)
     ).json()) as { entries: { id: string }[] };
     expect(page.entries.map(({ id }) => id)).toEqual([first.id]);
-    expect((await v2(`/${workspace}/tools?favorite=true`, keeper)).status).toBe(
+    expect((await v2(`/${workspace}/tools?unknown=true`, keeper)).status).toBe(
       400,
     );
 
@@ -1943,6 +1943,142 @@ describe('compiled API against disposable PostgreSQL', () => {
       categories: ['Network', 'Utilities'],
       departments: ['IT', 'Operations'],
     });
+  });
+
+  it('keeps favorites personal, archives atomically and logs activity', async () => {
+    cookie = '';
+    expect(
+      (
+        await post(
+          'sign-up/email',
+          {
+            email: `organizer-${crypto.randomUUID()}@example.com`,
+            password,
+            name: 'Organizer',
+          },
+          '192.0.2.60',
+        )
+      ).ok,
+    ).toBe(true);
+    const actor = cookie;
+    const call = async (
+      path: string,
+      init: { method?: string; body?: object; key?: string } = {},
+    ) => {
+      const response = await fetch(`${base}/api/v2/workspaces${path}`, {
+        method: init.method ?? 'GET',
+        headers: {
+          origin: base,
+          cookie: actor,
+          ...(init.body ? { 'content-type': 'application/json' } : {}),
+          ...(init.method === 'POST'
+            ? { 'idempotency-key': init.key ?? crypto.randomUUID() }
+            : {}),
+        },
+        body: init.body ? JSON.stringify(init.body) : undefined,
+      });
+      const text = await response.text();
+      return {
+        status: response.status,
+        body: (text ? JSON.parse(text) : {}) as Record<string, unknown>,
+      };
+    };
+    const workspace = ((await call('')).body.entries as { id: string }[])[0].id;
+    const at = `/${workspace}`;
+    const tools: string[] = [];
+    for (const name of ['Alpha', 'Beta']) {
+      const created = await call(`${at}/tools`, {
+        method: 'POST',
+        body: { name, category: 'General', access: 'Free', status: 'Active' },
+      });
+      tools.push(String(created.body.id));
+    }
+    const listed = async (query: string) =>
+      (
+        (await call(`${at}/tools${query}`)).body.entries as { id: string }[]
+      ).map(({ id }) => id);
+
+    expect(
+      (
+        await call(`${at}/favorites`, {
+          method: 'PUT',
+          body: { target: { kind: 'tool', id: tools[0] }, favorite: true },
+        })
+      ).status,
+    ).toBe(204);
+    expect(
+      (
+        await call(`${at}/favorites`, {
+          method: 'PUT',
+          body: {
+            target: { kind: 'tool', id: crypto.randomUUID() },
+            favorite: true,
+          },
+        })
+      ).status,
+    ).toBe(404);
+    expect(await listed('?favorite=true')).toEqual([tools[0]]);
+    expect(await listed('?favorite=false')).toEqual([tools[1]]);
+
+    // A stale revision in the selection rolls back the whole archive.
+    expect(
+      (
+        await call(`${at}/archive`, {
+          method: 'POST',
+          body: {
+            action: 'archive',
+            targets: [
+              { kind: 'tool', id: tools[0], revision: 1 },
+              { kind: 'tool', id: tools[1], revision: 9 },
+            ],
+          },
+        })
+      ).status,
+    ).toBe(412);
+    expect((await listed('')).sort()).toEqual([...tools].sort());
+    const key = crypto.randomUUID();
+    const selection = {
+      action: 'archive',
+      targets: tools.map((id) => ({ kind: 'tool', id, revision: 1 })),
+    };
+    expect(
+      (await call(`${at}/archive`, { method: 'POST', body: selection, key }))
+        .status,
+    ).toBe(204);
+    expect(
+      (await call(`${at}/archive`, { method: 'POST', body: selection, key }))
+        .status,
+    ).toBe(204);
+    expect(await listed('')).toEqual([]);
+    expect((await listed('?archived=true')).sort()).toEqual([...tools].sort());
+    expect(
+      (
+        await call(`${at}/archive`, {
+          method: 'POST',
+          body: {
+            action: 'restore',
+            targets: [{ kind: 'tool', id: tools[1], revision: 2 }],
+          },
+        })
+      ).status,
+    ).toBe(204);
+    expect(await listed('')).toEqual([tools[1]]);
+
+    const activity = (await call(`${at}/activity?limit=3`)).body as {
+      entries: { action: string; target?: { id: string } }[];
+      nextCursor?: string;
+    };
+    expect(activity.entries.map(({ action }) => action)).toEqual([
+      'tool.restored',
+      'tool.archived',
+      'tool.archived',
+    ]);
+    const older = (await call(`${at}/activity?cursor=${activity.nextCursor}`))
+      .body.entries as { action: string }[];
+    expect(older.map(({ action }) => action)).toEqual([
+      'tool.created',
+      'tool.created',
+    ]);
   });
 
   it('seeds all CETECH departments and default categories idempotently', async () => {
