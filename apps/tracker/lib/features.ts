@@ -4,8 +4,8 @@ import { accountsEnabled } from './account.ts'
 // only once it saves to the server, so nothing real users enter is kept
 // only in their browser. Demo builds show everything, as before.
 // Add a view or entry kind here when its server side lands.
-const LIVE_VIEWS = ['overview', 'tools', 'calendar', 'insights', 'favorites', 'bin', 'search']
-const LIVE_KINDS = ['tool']
+const LIVE_VIEWS = ['overview', 'tools', 'subscriptions', 'renewals', 'calendar', 'insights', 'favorites', 'bin', 'search']
+const LIVE_KINDS = ['tool', 'subscription']
 
 export function features(name = process.env.NEXT_PUBLIC_TRACKER_STORE) {
   const demo = !accountsEnabled(name)

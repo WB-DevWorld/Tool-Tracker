@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { NotYetAvailable, serverStore, toolEntry, toolInput } from '../lib/serverStore.ts'
+import { NotYetAvailable, serverStore, subscriptionInput, toolEntry, toolInput } from '../lib/serverStore.ts'
 import { client, ApiError } from '../lib/api.ts'
+import { advance } from '../lib/tracker.ts'
+import { reverseEntry, settle } from '../lib/finance.ts'
 
 const W = '11111111-1111-4111-8111-111111111111'
 const seed = () => ({
@@ -11,31 +13,88 @@ const seed = () => ({
   catalog: { entries: [], collections: [], templates: [] },
 })
 
-// A tiny in-memory stand-in for the v2 tools API.
+// A tiny in-memory stand-in for the v2 tools and subscriptions API.
 function fakeApi() {
   const tools = new Map()
+  const plans = new Map()
+  const ledgers = new Map()
   const favorites = new Set()
   const calls = []
   let n = 0
+  const nextId = () => '00000000-0000-4000-8000-' + String(++n).padStart(12, '0')
+  const table = (name) => (name === 'tools' ? tools : name === 'subscriptions' ? plans : undefined)
+  const find = (id) => tools.get(id) ?? plans.get(id)
   const call = async (path, init = {}) => {
     calls.push({ path, ...init })
     const method = init.method ?? 'GET'
     if (path === 'workspaces') return { body: { entries: [{ id: W, kind: 'personal' }] } }
     const url = new URL('http://x/' + path)
     const parts = url.pathname.split('/').filter(Boolean)
-    if (parts[2] === 'tools' && method === 'GET') {
+    const rows = table(parts[2])
+    if (parts[2] === 'subscriptions' && parts[4] === 'payments' && method === 'GET')
+      return { body: { entries: [...(ledgers.get(parts[3]) ?? [])].reverse() } }
+    if (parts[2] === 'subscriptions' && parts.length === 4 && method === 'GET')
+      return { body: plans.get(parts[3]), revision: plans.get(parts[3]).revision }
+    if (parts[2] === 'subscriptions' && parts.length > 4 && method === 'POST') {
+      const plan = plans.get(parts[3])
+      if (plan.revision !== init.revision) throw new ApiError('stale', 412)
+      const ledger = ledgers.get(plan.id) ?? []
+      ledgers.set(plan.id, ledger)
+      const money = (amount) => ({ amount: Number(amount).toFixed(2), currency: plan.cost.currency })
+      let line
+      if (parts[4] === 'settlements') {
+        const b = init.body
+        const due = plan.renewal
+        const paid = ledger
+          .filter((l) => l.dueOn === due && l.action === 'Payment' && !l.movedTo && !l.reversed)
+          .reduce((s, l) => s + Number(l.amount.amount), 0)
+        const bill = Number(b.actual ?? plan.cost.amount)
+        const closes = b.waive || Number(b.amount) + paid === bill
+        const movedTo = closes
+          ? advance({ renewal: due, cycle: plan.cycle, anchorDay: plan.anchorDay })
+          : undefined
+        line = {
+          action: b.waive ? 'Waiver' : 'Payment',
+          date: b.date,
+          amount: money(b.amount),
+          actual: money(bill),
+          dueOn: due,
+          ...(movedTo ? { movedTo } : {}),
+          ...(b.waive ? { waived: money(bill - paid) } : {}),
+          ...(b.note ? { note: b.note } : {}),
+        }
+        if (movedTo) plan.renewal = movedTo
+      } else {
+        const target = ledger.find((l) => l.id === parts[5])
+        target.reversed = true
+        plan.renewal = target.dueOn
+        line = {
+          action: 'Reversal',
+          date: init.body.date,
+          amount: target.amount,
+          reversesId: target.id,
+          dueOn: target.dueOn,
+          note: init.body.reason,
+        }
+      }
+      plan.revision += 1
+      const row = { id: nextId(), createdAt: new Date().toISOString(), sequence: ledger.length + 1, ...line }
+      ledger.push(row)
+      return { body: row }
+    }
+    if (rows && parts.length === 3 && method === 'GET') {
       const archived = url.searchParams.get('archived') === 'true'
       const fav = url.searchParams.get('favorite') === 'true'
       return {
         body: {
-          entries: [...tools.values()].filter(
+          entries: [...rows.values()].filter(
             (t) => !!t.archivedAt === archived && (!fav || favorites.has(t.id)),
           ),
         },
       }
     }
-    if (parts[2] === 'tools' && method === 'POST') {
-      const id = '00000000-0000-4000-8000-' + String(++n).padStart(12, '0')
+    if (rows && method === 'POST') {
+      const id = nextId()
       const now = new Date().toISOString()
       const row = {
         id,
@@ -46,30 +105,31 @@ function fakeApi() {
         departments: [],
         ...init.body,
       }
-      tools.set(id, row)
+      if (parts[2] === 'subscriptions') row.anchorDay = Number(row.renewal.slice(-2))
+      rows.set(id, row)
       return { body: row, revision: 1 }
     }
-    if (parts[2] === 'tools' && method === 'PUT') {
-      const row = tools.get(parts[3])
+    if (rows && method === 'PUT') {
+      const row = rows.get(parts[3])
       if (row.revision !== init.revision) throw new ApiError('stale', 412)
       const next = { ...row, departments: [], ...init.body, revision: row.revision + 1 }
-      tools.set(row.id, next)
+      rows.set(row.id, next)
       return { body: next, revision: next.revision }
     }
     if (parts[2] === 'archive') {
       for (const t of init.body.targets) {
-        const row = tools.get(t.id)
+        const row = find(t.id)
         if (row.revision !== t.revision) throw new ApiError('stale', 412)
         row.revision += 1
         row.archivedAt = init.body.action === 'archive' ? new Date().toISOString() : null
       }
       return { body: undefined }
     }
-    if (parts[2] === 'tools' && method === 'DELETE') {
-      const row = tools.get(parts[3])
+    if (rows && method === 'DELETE') {
+      const row = rows.get(parts[3])
       if (!row.archivedAt) throw new ApiError('live', 409)
       if (row.revision !== init.revision) throw new ApiError('stale', 412)
-      tools.delete(row.id)
+      rows.delete(row.id)
       return { body: undefined }
     }
     if (parts[2] === 'favorites') {
@@ -79,7 +139,7 @@ function fakeApi() {
     }
     throw new Error('unexpected ' + method + ' ' + path)
   }
-  return { call, calls, tools, favorites }
+  return { call, calls, tools, plans, ledgers, favorites }
 }
 
 const tool = (over = {}) => ({
@@ -190,12 +250,12 @@ test('refuses parts that are not on the server yet and stale tabs', async () => 
   const state = await store.load(seed)
   await assert.rejects(store.save({ ...state, revision: state.revision + 2 }), /another tab/)
   await assert.rejects(
-    store.save(withEntries(state, [{ ...tool(), kind: 'subscription' }])),
+    store.save(withEntries(state, [{ ...tool(), kind: 'record' }])),
     (e) => e instanceof NotYetAvailable,
   )
   const kept = withEntries(state, [tool()])
   await store.save(kept)
-  await assert.rejects(store.save(withEntries(kept, [])), /Move the tool to Trash/)
+  await assert.rejects(store.save(withEntries(kept, [])), /Move the item to Trash/)
 })
 
 test('deletes a trashed tool for good at its current revision', async () => {
@@ -212,6 +272,104 @@ test('deletes a trashed tool for good at its current revision', async () => {
   const removed = api.calls.find((c) => c.method === 'DELETE')
   assert.equal(removed.revision, 2)
   assert.equal(api.tools.size, 0)
+})
+
+const plan = (over = {}) => ({
+  kind: 'subscription',
+  id: crypto.randomUUID(),
+  workspace: 'personal',
+  name: 'Figma seats',
+  description: '',
+  category: 'Design',
+  department: 'Studio',
+  status: 'Active',
+  cost: 100,
+  currency: 'GHS',
+  cycle: 'Monthly',
+  renewal: '2026-10-31',
+  anchorDay: 31,
+  plan: '',
+  seats: 2,
+  payments: [],
+  collections: [],
+  attachments: [],
+  modified: 1,
+  ...over,
+})
+
+test('maps subscription terms for the API', () => {
+  const pct = subscriptionInput(plan({ basis: 'Percentage', rate: 2.5, baseAmount: 1000, cost: 25 }), null)
+  assert.deepEqual(pct.cost, { amount: '1000', currency: 'GHS' })
+  assert.equal(pct.rate, '2.5')
+  assert.equal(pct.baseAmount, '1000')
+  const range = subscriptionInput(
+    plan({ basis: 'Range', upper: 150.5, departments: ['Studio', 'Ops'] }),
+    't1',
+  )
+  assert.equal(range.upper, '150.5')
+  assert.equal(range.toolId, 't1')
+  assert.deepEqual(range.departments, ['Studio', 'Ops'])
+  assert.equal(subscriptionInput(plan(), null).basis, 'Exact')
+})
+
+test('saves subscriptions linked to tools, with partial payments, waivers and reversals', async () => {
+  const api = fakeApi()
+  const store = serverStore(api.call)
+  let state = await store.load(seed)
+  const figma = tool()
+  let seats = plan({ toolId: figma.id })
+  state = withEntries(state, [figma, seats])
+  await store.save(state)
+  const row = [...api.plans.values()][0]
+  assert.equal(row.toolId, [...api.tools.values()][0].id)
+
+  // Pay 40 of 100: the period stays open on both sides.
+  seats = settle(seats, { date: '2026-11-01', amount: 40 })
+  state = withEntries(state, [figma, seats])
+  await store.save(state)
+  assert.equal(api.plans.get(row.id).renewal, '2026-10-31')
+  // Pay the rest: the server moves the renewal and no extra edit is sent.
+  seats = settle(seats, { date: '2026-11-02', amount: 60 })
+  state = withEntries(state, [figma, seats])
+  const puts = api.calls.filter((c) => c.method === 'PUT').length
+  await store.save(state)
+  assert.equal(api.plans.get(row.id).renewal, '2026-11-30')
+  assert.equal(api.calls.filter((c) => c.method === 'PUT').length, puts)
+
+  // Undo the last payment: the server reverses the matching line.
+  const lastPaid = seats.payments.at(-1)
+  seats = reverseEntry(seats, lastPaid.id, 'Entered twice')
+  state = withEntries(state, [figma, seats])
+  await store.save(state)
+  const ledger = api.ledgers.get(row.id)
+  assert.equal(ledger.at(-1).action, 'Reversal')
+  assert.equal(ledger.at(-1).reversesId, ledger[1].id)
+  assert.equal(api.plans.get(row.id).renewal, '2026-10-31')
+
+  // Waive what is left with a reason.
+  seats = settle(seats, { date: '2026-11-03', amount: 0, waive: true, note: 'Credit' })
+  state = withEntries(state, [figma, seats])
+  await store.save(state)
+  assert.equal(api.ledgers.get(row.id).at(-1).action, 'Waiver')
+
+  // Another device sees the same plan, link and ledger.
+  const other = await serverStore(api.call).load(seed)
+  const copy = other.catalog.entries.find((x) => x.kind === 'subscription')
+  const linked = other.catalog.entries.find((x) => x.kind === 'tool')
+  assert.equal(copy.toolId, linked.id)
+  assert.equal(copy.renewal, '2026-11-30')
+  assert.deepEqual(
+    copy.payments.map((p) => [p.action, p.amount]),
+    [
+      ['Payment', 40],
+      ['Payment', 60],
+      ['Reversal', -60],
+      ['Waiver', 0],
+    ],
+  )
+  assert.equal(copy.payments[2].reversalOf, copy.payments[1].id)
+  // Reloading this device changes nothing.
+  assert.equal(await store.load(seed), state)
 })
 
 test('a load after saving keeps the ids the page already uses', async () => {

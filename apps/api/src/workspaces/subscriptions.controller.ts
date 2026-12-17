@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Header,
   Headers,
@@ -94,5 +95,23 @@ export class SubscriptionsController {
     );
     etag(response, row.revision);
     return subscriptionBody(row);
+  }
+
+  // Deletes an archived subscription for good. One with payment history
+  // stays in Trash so the money record is never lost.
+  @Delete(':subscriptionId')
+  @HttpCode(204)
+  async remove(
+    @Session() session: UserSession,
+    @Param('workspaceId', uuid) workspaceId: string,
+    @Param('subscriptionId', uuid) subscriptionId: string,
+    @Headers('if-match') ifMatch: string | undefined,
+  ) {
+    await this.subscriptions.remove(
+      workspaceId,
+      session.user.id,
+      subscriptionId,
+      revision(ifMatch),
+    );
   }
 }

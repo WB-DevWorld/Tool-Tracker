@@ -242,7 +242,7 @@ export function PaymentForm({ row, save, close, files = [] }: PaymentProps & { c
         </div>
         <strong>{chargeLabel(row)}</strong>
       </div>
-      <p>Save a local entry. No money moves.</p>
+      <p>{enabled.demo ? 'Save a local entry. No money moves.' : 'Records the payment in your account. No money moves.'}</p>
       <form
         className="pay-form finance-form"
         onChange={() => {
@@ -404,7 +404,8 @@ export function PaymentForm({ row, save, close, files = [] }: PaymentProps & { c
             placeholder={waive ? 'Why is the rest waived?' : 'Payment reference'}
           />
         </label>
-        <label className="label" hidden={!enabled.files}>
+        {enabled.files && (
+        <label className="label">
           Supporting file · DonLoft preview (optional)
           <select
             className="input"
@@ -430,6 +431,7 @@ export function PaymentForm({ row, save, close, files = [] }: PaymentProps & { c
                 : 'Add a file in DonLoft to use it here.'}
           </small>
         </label>
+        )}
         <div className="finance-preview" aria-live="polite">
           {preview}
         </div>

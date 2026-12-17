@@ -428,4 +428,49 @@ export class SubscriptionsService {
     if (!count) throw new Problem(412);
     return this.get(workspaceId, userId, id);
   }
+
+  async remove(
+    workspaceId: string,
+    userId: string,
+    id: string,
+    expectedRevision: number,
+  ) {
+    await this.workspaces.editor(workspaceId, userId);
+    await this.prisma.$transaction(async (tx) => {
+      const row = await tx.workspaceSubscription.findFirst({
+        where: { id, workspaceId },
+        select: {
+          revision: true,
+          archivedAt: true,
+          _count: { select: { payments: true } },
+        },
+      });
+      if (!row) throw unavailable();
+      if (row.revision !== expectedRevision) throw new Problem(412);
+      if (!row.archivedAt)
+        throw new Problem(
+          409,
+          'NOT_ARCHIVED',
+          'Move the subscription to Trash before deleting it.',
+        );
+      if (row._count.payments)
+        throw new Problem(
+          409,
+          'HAS_PAYMENTS',
+          'A subscription with payment history stays in Trash so its records are kept.',
+        );
+      const { count } = await tx.workspaceSubscription.deleteMany({
+        where: { id, workspaceId, revision: expectedRevision },
+      });
+      if (!count) throw new Problem(412);
+      await tx.workspaceFavorite.deleteMany({
+        where: {
+          workspaceId,
+          targetKind: TargetKind.SUBSCRIPTION,
+          targetId: id,
+        },
+      });
+      await recordActivity(tx, workspaceId, userId, 'subscription.deleted');
+    });
+  }
 }
