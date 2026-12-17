@@ -115,6 +115,21 @@ export class ToolInput {
   @MaxLength(160)
   department?: string;
 
+  // Every department that uses the tool. When given, the first is also
+  // stored as department.
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @Transform(({ value }: { value: unknown }) =>
+    Array.isArray(value)
+      ? value.map((item) => (typeof item === 'string' ? item.trim() : item))
+      : value,
+  )
+  @IsString({ each: true })
+  @MinLength(1, { each: true })
+  @MaxLength(160, { each: true })
+  departments?: string[];
+
   // null clears the website. IsOptional accepts both null and a missing value.
   @IsOptional()
   @IsString()

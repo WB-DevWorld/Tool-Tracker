@@ -1424,6 +1424,22 @@ describe('compiled API against disposable PostgreSQL', () => {
     expect(created.headers.get('etag')).toBe('"1"');
     const first = (await created.json()) as { id: string; revision: number };
     expect(first).toMatchObject({ ...tool, revision: 1, archivedAt: null });
+    expect(first).toMatchObject({ departments: ['Operations'] });
+    const several = (await (
+      await v2(`/${workspace}/tools`, keeper, {
+        method: 'POST',
+        body: {
+          ...tool,
+          department: undefined,
+          departments: [' IT ', 'Ops', 'IT'],
+        },
+        headers: { 'idempotency-key': crypto.randomUUID() },
+      })
+    ).json()) as Record<string, unknown>;
+    expect(several).toMatchObject({
+      department: 'IT',
+      departments: ['IT', 'Ops'],
+    });
 
     const replay = await v2(`/${workspace}/tools`, keeper, {
       method: 'POST',
@@ -1466,6 +1482,7 @@ describe('compiled API against disposable PostgreSQL', () => {
     const body = (await updated.json()) as Record<string, unknown>;
     expect(body).toMatchObject({ name: 'Studio calendar Pro', revision: 2 });
     expect(body).not.toHaveProperty('department');
+    expect(body.departments).toEqual([]);
 
     const page = (await (
       await v2(`/${workspace}/tools?q=pro&access=Subscription`, keeper)

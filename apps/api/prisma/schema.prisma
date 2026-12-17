@@ -259,6 +259,8 @@ model WorkspaceTool {
   description    String            @default("") @db.VarChar(4000)
   category       String            @db.VarChar(160)
   department     String?           @db.VarChar(160)
+  // Every department that uses the tool, the primary one first.
+  departments    String[]          @default([]) @db.VarChar(160)
   website        String?           @db.VarChar(2048)
   access         AccessType
   status         TrackerToolStatus
