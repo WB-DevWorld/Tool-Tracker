@@ -1894,7 +1894,7 @@ describe('compiled API against disposable PostgreSQL', () => {
           body: { ...plan, basis: 'Range', upper: '-1' },
         })
       ).status,
-    ).toBe(400);
+    ).toBe(422);
     expect(
       (
         await call(`/${workspace}/subscriptions`, {
