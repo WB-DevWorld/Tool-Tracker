@@ -245,3 +245,46 @@ export class SubscriptionListQuery extends PageQuery {
   @Matches(/^[A-Z]{3}$/)
   currency?: string;
 }
+
+export class PaymentInput {
+  @IsString()
+  @Matches(DATE)
+  date!: string;
+
+  @IsDefined()
+  @ValidateNested()
+  @Type(() => MoneyInput)
+  amount!: MoneyInput;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(4000)
+  note?: string;
+}
+
+export class ReversalInput {
+  @IsString()
+  @Matches(DATE)
+  date!: string;
+
+  @Transform(trim)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(160)
+  reason!: string;
+}
+
+export class RenewalInput {
+  @IsString()
+  @Matches(DATE)
+  expectedDue!: string;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => PaymentInput)
+  payment?: PaymentInput;
+
+  @IsOptional()
+  @IsUUID()
+  existingPaymentId?: string;
+}

@@ -1643,6 +1643,175 @@ describe('compiled API against disposable PostgreSQL', () => {
     expect(onlooker.status).toBe(404);
   });
 
+  it('records payments, reversals and renewals against the subscription revision', async () => {
+    cookie = '';
+    expect(
+      (
+        await post(
+          'sign-up/email',
+          {
+            email: `treasurer-${crypto.randomUUID()}@example.com`,
+            password,
+            name: 'Treasurer',
+          },
+          '192.0.2.58',
+        )
+      ).ok,
+    ).toBe(true);
+    const actor = cookie;
+    const call = async (
+      path: string,
+      init: { method?: string; body?: object; revision?: number } = {},
+    ) => {
+      const response = await fetch(`${base}/api/v2/workspaces${path}`, {
+        method: init.method ?? 'GET',
+        headers: {
+          origin: base,
+          cookie: actor,
+          ...(init.body
+            ? {
+                'content-type': 'application/json',
+                'idempotency-key': crypto.randomUUID(),
+              }
+            : {}),
+          ...(init.revision ? { 'if-match': `"${init.revision}"` } : {}),
+        },
+        body: init.body ? JSON.stringify(init.body) : undefined,
+      });
+      return {
+        status: response.status,
+        body: (await response.json()) as Record<string, unknown>,
+      };
+    };
+    const {
+      body: { entries },
+    } = await call('');
+    const workspace = (entries as { id: string }[])[0].id;
+    const created = await call(`/${workspace}/subscriptions`, {
+      method: 'POST',
+      body: {
+        name: 'Dispatch phone service',
+        category: 'Utilities',
+        status: 'Active',
+        cost: { amount: '250.00', currency: 'GHS' },
+        cycle: 'Monthly',
+        renewal: '2027-01-31',
+        plan: 'Business',
+        seats: 3,
+      },
+    });
+    expect(created.status).toBe(201);
+    const path = `/${workspace}/subscriptions/${String(created.body.id)}`;
+    const payment = {
+      date: '2027-01-30',
+      amount: { amount: '250.00', currency: 'GHS' },
+      note: 'Receipt entered by branch manager',
+    };
+
+    expect(
+      (await call(`${path}/payments`, { method: 'POST', body: payment }))
+        .status,
+    ).toBe(428);
+    const renewal = await call(`${path}/renewals`, {
+      method: 'POST',
+      body: { expectedDue: '2027-01-31', payment },
+      revision: 1,
+    });
+    expect(renewal.status).toBe(201);
+    expect(renewal.body).toMatchObject({
+      due: '2027-01-31',
+      nextDue: '2027-02-28',
+      expected: { amount: '250.00', currency: 'GHS' },
+    });
+    expect(
+      (
+        await call(`${path}/renewals`, {
+          method: 'POST',
+          body: { expectedDue: '2027-01-31' },
+          revision: 2,
+        })
+      ).status,
+    ).toBe(409);
+    const second = await call(`${path}/renewals`, {
+      method: 'POST',
+      body: { expectedDue: '2027-02-28' },
+      revision: 2,
+    });
+    expect(second.body).toMatchObject({
+      due: '2027-02-28',
+      nextDue: '2027-03-31',
+    });
+    expect(second.body).not.toHaveProperty('paymentId');
+    expect((await call(path)).body).toMatchObject({
+      renewal: '2027-03-31',
+      anchorDay: 31,
+      revision: 3,
+    });
+
+    const extra = await call(`${path}/payments`, {
+      method: 'POST',
+      body: {
+        date: '2027-02-02',
+        amount: { amount: '20.00', currency: 'GHS' },
+      },
+      revision: 3,
+    });
+    expect(extra.status).toBe(201);
+    expect(
+      (
+        await call(`${path}/payments`, {
+          method: 'POST',
+          body: {
+            date: '2027-02-02',
+            amount: { amount: '20.00', currency: 'GHS' },
+          },
+          revision: 3,
+        })
+      ).status,
+    ).toBe(412);
+    const reversal = await call(
+      `${path}/payments/${String(extra.body.id)}/reversals`,
+      {
+        method: 'POST',
+        body: { date: '2027-02-03', reason: 'Entered twice' },
+        revision: 4,
+      },
+    );
+    expect(reversal.status).toBe(201);
+    expect(reversal.body).toMatchObject({
+      reversesId: extra.body.id,
+      amount: { amount: '20.00', currency: 'GHS' },
+      note: 'Entered twice',
+    });
+    expect(
+      (
+        await call(`${path}/payments/${String(extra.body.id)}/reversals`, {
+          method: 'POST',
+          body: { date: '2027-02-03', reason: 'Again' },
+          revision: 5,
+        })
+      ).status,
+    ).toBe(409);
+    const history = (await call(`${path}/payments?limit=2`)).body as {
+      entries: { id: string }[];
+      nextCursor?: string;
+    };
+    expect(history.entries.map(({ id }) => id)).toEqual([
+      reversal.body.id,
+      extra.body.id,
+    ]);
+    const rest = (await call(`${path}/payments?cursor=${history.nextCursor}`))
+      .body as {
+      entries: { renewalId?: string }[];
+    };
+    expect(rest.entries).toEqual([
+      expect.objectContaining({ renewalId: renewal.body.id }),
+    ]);
+    expect(
+      ((await call(`${path}/renewals`)).body.entries as unknown[]).length,
+    ).toBe(2);
+  });
+
   it('seeds all CETECH departments and default categories idempotently', async () => {
     const prisma = new PrismaClient({
       adapter: new PrismaPg({
