@@ -1,0 +1,450 @@
+import { useState, useEffect } from 'react'
+import {
+  Download,
+  CircleOff,
+  Monitor,
+  CloudOff,
+  LockKeyhole,
+  CalendarCheck2,
+  FileCheck2,
+  CalendarDays,
+  Wrench,
+  ShieldCheck,
+  LibraryBig,
+  ClipboardList,
+  UserRound,
+  Building2,
+  Clock3,
+} from 'lucide-react'
+import { type State, bytes, when } from '../lib/types'
+import { downloadVersion, visible } from '../lib/model'
+import { Brand, Modal } from './Kit'
+import Viewer from './Viewer'
+import './public.css'
+
+type Section =
+  | 'Sign in'
+  | 'Privacy and storage'
+  | 'Personal workspace'
+  | 'How it works'
+  | 'Return to Tool Tracker'
+  | 'Session expired'
+  | 'Recover access'
+  | 'Recovery preview'
+const week = [
+  { name: 'Figma', note: 'Professional · 4 seats', cost: 'GHS 680', key: 'figma', offset: 1 },
+  {
+    name: 'Generator service',
+    note: 'Workshop · Maintenance',
+    cost: 'Inspection',
+    key: 'service',
+    offset: 3,
+  },
+  { name: 'Notion', note: 'Plus · 4 seats', cost: 'GHS 460', key: 'notion', offset: 5 },
+]
+
+function WeekPreview() {
+  const [offset, setOffset] = useState<number>()
+  const [start] = useState(() => new Date())
+  const dates = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(start)
+    d.setDate(start.getDate() + i)
+    return d
+  })
+  const short = (date: Date) => date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+  const rows = week.filter((x) => offset === undefined || x.offset === offset)
+  return (
+    <section className="tt-week" aria-label="Try the sample calendar">
+      <div className="tt-week-paper">
+        <div className="tt-week-heading">
+          <CalendarDays size={21} />
+          <h2>Week ahead</h2>
+          <span>
+            {short(dates[0])} – {short(dates[6])}
+          </span>
+        </div>
+        <div className="tt-week-days">
+          {dates.map((d, i) => {
+            const due = week.some((x) => x.offset === i)
+            return (
+              <button
+                key={i}
+                type="button"
+                aria-label={short(d) + (due ? ', one item due' : ', nothing due')}
+                aria-pressed={offset === i}
+                className={due ? 'has-due' : ''}
+                onClick={() => setOffset(i === offset ? undefined : i)}
+              >
+                <span>{d.toLocaleDateString('en-GB', { weekday: 'short' })}</span>
+                <b>{d.getDate()}</b>
+              </button>
+            )
+          })}
+        </div>
+        <div className="tt-week-label">
+          <span>{offset === undefined ? 'Coming up' : short(dates[offset])}</span>
+          {offset === undefined ? (
+            <span>3 items</span>
+          ) : (
+            <button className="text-btn" onClick={() => setOffset(undefined)}>
+              Show week
+            </button>
+          )}
+        </div>
+        <div className="tt-week-items" aria-live="polite">
+          {rows.map((x) => (
+            <div key={x.key}>
+              {x.key === 'service' ? (
+                <span className="tt-week-service">
+                  <Wrench size={20} />
+                </span>
+              ) : (
+                <img src={'/brands/' + x.key + '.svg'} width="30" height="30" alt="" />
+              )}
+              <div>
+                <b>{x.name}</b>
+                <small>{x.note}</small>
+              </div>
+              <div>
+                <b>{x.cost}</b>
+                <small>{short(dates[x.offset])}</small>
+              </div>
+            </div>
+          ))}
+          {!rows.length && <p>Nothing due on {short(dates[offset!])}.</p>}
+        </div>
+      </div>
+    </section>
+  )
+}
+
+const guides = [
+  {
+    label: 'Organize your tools',
+    text: 'Find the software each department uses and see which licences need attention.',
+    icon: LibraryBig,
+  },
+  {
+    label: 'Plan for payments',
+    text: 'Compare upcoming renewals with past payments, one currency at a time.',
+    icon: CalendarCheck2,
+  },
+  {
+    label: 'Build a service history',
+    text: 'Create a form for each visit, add parts and keep the receipt with the job.',
+    icon: ClipboardList,
+  },
+]
+
+export function Entry({
+  enter,
+  start,
+  personalStarted = false,
+}: {
+  enter: () => void
+  start?: () => void | Promise<void>
+  personalStarted?: boolean
+}) {
+  const [section, show] = useState<Section>()
+  const [pending, wait] = useState(false)
+  const [error, warn] = useState('')
+  function close() {
+    if (!pending) {
+      show(undefined)
+      warn('')
+    }
+  }
+  async function begin() {
+    if (!start || pending) return
+    wait(true)
+    warn('')
+    try {
+      await start()
+    } catch (e) {
+      warn(e instanceof Error ? e.message : 'Could not open your workspace. Please try again.')
+    } finally {
+      wait(false)
+    }
+  }
+  const personalLabel = personalStarted ? 'Open personal workspace' : 'Start a personal workspace'
+  return (
+    <main className="tt-public">
+      <header className="tt-public-head">
+        <Brand />
+        <nav aria-label="About Tool Tracker">
+          <button onClick={() => show('How it works')}>How it works</button>
+          <button onClick={() => show('Privacy and storage')}>Privacy</button>
+          <button className="btn" onClick={() => show('Sign in')}>
+            Sign in
+          </button>
+        </nav>
+      </header>
+      <div className="tt-public-hero">
+        <div className="tt-public-copy">
+          <h1>
+            Track your tools.
+            <br />
+            <span>Know what’s due.</span>
+          </h1>
+          <p>
+            Bring subscriptions, expenses and service records together. See the next payment and find the
+            receipt from the last one.
+          </p>
+          <div className="tt-public-actions">
+            <button className="btn primary" onClick={enter}>
+              <Building2 /> Explore the workspace
+            </button>
+            {start && (
+              <button className="text-btn" onClick={() => show('Personal workspace')}>
+                {personalLabel}
+              </button>
+            )}
+          </div>
+          <small>Local demo · Changes stay in this browser</small>
+        </div>
+        <WeekPreview />
+      </div>
+      <div className="tt-public-guides">
+        {guides.map(({ label, text, icon: Icon }) => (
+          <section key={label}>
+            <Icon size={24} />
+            <h2>{label}</h2>
+            <p>{text}</p>
+          </section>
+        ))}
+      </div>
+      <footer className="tt-public-foot">
+        <small>Tool Tracker v0.3</small>
+        <button className="text-btn" onClick={() => show('How it works')}>
+          How it works
+        </button>
+        <button className="text-btn" onClick={() => show('Privacy and storage')}>
+          Privacy
+        </button>
+      </footer>
+      {section && (
+        <Modal key={section} title={section} close={close} styleName="tt-access">
+          {section === 'Sign in' && (
+            <>
+              <div className="tt-access-icon">
+                <LockKeyhole />
+              </div>
+              <h3>AccessLobby preview</h3>
+              <p>
+                Try the sign-in flow with a sample identity. This browser demo uses no passwords and
+                opens no external accounts.
+              </p>
+              <button className="btn primary wide" onClick={() => show('Return to Tool Tracker')}>
+                <UserRound />
+                Continue with sample profile
+              </button>
+              <div className="tt-access-links">
+                <button className="text-btn" onClick={() => show('Recover access')}>
+                  Recover access
+                </button>
+                <button className="text-btn" onClick={() => show('Session expired')}>
+                  Preview expired session
+                </button>
+              </div>
+            </>
+          )}
+          {section === 'Return to Tool Tracker' && (
+            <>
+              <div className="tt-access-icon">
+                <ShieldCheck />
+              </div>
+              <h3>Sample profile selected</h3>
+              <p>
+                Return to the workspace saved on this device. You can switch between the team and
+                personal views from the workspace menu.
+              </p>
+              <button className="btn primary wide" onClick={enter}>
+                Open Tool Tracker
+              </button>
+              <button className="text-btn tt-access-back" onClick={() => show('Sign in')}>
+                Back to sign in
+              </button>
+            </>
+          )}
+          {section === 'Recover access' && (
+            <>
+              <div className="tt-access-icon">
+                <ShieldCheck />
+              </div>
+              <h3>Verify your identity in AccessLobby</h3>
+              <p>
+                In a connected account, AccessLobby handles recovery using a verified contact. Try the
+                next step using the sample identity.
+              </p>
+              <button className="btn primary wide" onClick={() => show('Recovery preview')}>
+                Simulate verification
+              </button>
+              <button className="text-btn tt-access-back" onClick={() => show('Sign in')}>
+                Back to sign in
+              </button>
+            </>
+          )}
+          {section === 'Recovery preview' && (
+            <>
+              <div className="tt-access-icon">
+                <FileCheck2 />
+              </div>
+              <h3>Sample verification complete</h3>
+              <p>
+                Sign in again to return to the workspace. This preview sends no code and changes no
+                account credentials.
+              </p>
+              <button className="btn primary wide" onClick={() => show('Sign in')}>
+                Sign in again
+              </button>
+            </>
+          )}
+          {section === 'Session expired' && (
+            <>
+              <div className="tt-access-icon">
+                <Clock3 />
+              </div>
+              <h3>Sign in again to resume</h3>
+              <p>
+                Your saved changes are still in this browser. An expired session would require a fresh
+                check by AccessLobby.
+              </p>
+              <button className="btn primary wide" onClick={() => show('Sign in')}>
+                Restart sample sign-in
+              </button>
+            </>
+          )}
+          {section === 'Personal workspace' && (
+            <>
+              <div className="tt-access-icon">
+                <UserRound />
+              </div>
+              <h3>
+                {personalStarted ? 'Return to your saved records' : 'Start with a blank workspace'}
+              </h3>
+              <p>
+                Choose a starter template for an expense or a service visit, or design your own. Switch
+                back to the team sample whenever you like.
+              </p>
+              <p>Use fictional data. Anyone using this browser profile can reopen your records.</p>
+              {error && (
+                <p className="error" role="alert">
+                  {error}
+                </p>
+              )}
+              <button className="btn primary wide" disabled={pending} onClick={begin}>
+                {pending ? 'Opening…' : personalLabel}
+              </button>
+            </>
+          )}
+          {section === 'How it works' && (
+            <>
+              <h3>Choose a starting point</h3>
+              <p>
+                Explore the team sample or use Personal for your own test records. Try adding a tool and
+                linking a plan from its details.
+              </p>
+              <h3>Record a visit</h3>
+              <p>
+                Open Records and choose Equipment service. Add each part on its own line. Attach a test
+                receipt and choose a next service date.
+              </p>
+              <h3>Find the next action</h3>
+              <p>
+                Open the calendar to see what’s due. Compare payment history with expected charges on
+                Overview.
+              </p>
+              <button className="btn primary wide" onClick={enter}>
+                <Monitor />
+                Explore the workspace
+              </button>
+            </>
+          )}
+          {section === 'Privacy and storage' && (
+            <>
+              <div className="tt-access-icon">
+                <CloudOff />
+              </div>
+              <h3>Local review only</h3>
+              <p>
+                Records, attachments and settings stay in this browser profile. Anyone using the same
+                profile can reopen them, even after sign-out. Use fictional data and non-sensitive files.
+              </p>
+              <p>
+                AccessLobby, DonLoft, role changes and sharing are simulated. No invitations are
+                delivered. Recording a payment moves no money.
+              </p>
+              <p>
+                Clearing site data can erase your changes. A supervisor or personal user can download a
+                workspace backup in Settings. Backup files are unencrypted.
+              </p>
+              <button className="btn wide" onClick={close}>
+                Close privacy information
+              </button>
+            </>
+          )}
+        </Modal>
+      )}
+    </main>
+  )
+}
+
+export function Recipient({ data, token }: { data: State; token: string }) {
+  const x = visible(data.items, false).find((x) => x.link?.key === token)
+  const v = x?.versions.find((v) => v.id === x.link?.version)
+  const [now, set] = useState(Date.now),
+    [msg, say] = useState('')
+  useEffect(() => {
+    const timer = setInterval(() => set(Date.now()), 1000)
+    return () => clearInterval(timer)
+  }, [])
+  return (
+    <main className="recipient">
+      <header>
+        <Brand />
+        <a className="btn" href="#/welcome">
+          About Tool Tracker
+        </a>
+      </header>
+      {!x || !v || !x.link || x.link.expires <= now ? (
+        <div className="empty">
+          <CircleOff />
+          <h1>Link unavailable</h1>
+          <p>This local link has expired, was revoked or belongs to another browser.</p>
+        </div>
+      ) : (
+        <>
+          <div className="receiver-info">
+            <div>
+              <h1>{x.name}</h1>
+              <p>
+                Version {x.versions.length - x.versions.indexOf(v)} · {bytes(v.size)} · Expires{' '}
+                {when(x.link.expires)}
+              </p>
+            </div>
+            {x.link.download && (
+              <button
+                className="btn primary"
+                onClick={() => {
+                  if (x.link!.expires > Date.now())
+                    downloadVersion(v, x.name).catch((e) => say(e.message))
+                }}
+              >
+                <Download />
+                Download
+              </button>
+            )}
+          </div>
+          {msg && <p role="alert">{msg}</p>}
+          <div className="shared-stage">
+            <Viewer version={v} name={x.name} />
+          </div>
+          <p>
+            Recipient preview · This link works only in the browser profile that created it. Viewers may
+            still capture what they see.
+          </p>
+        </>
+      )}
+    </main>
+  )
+}

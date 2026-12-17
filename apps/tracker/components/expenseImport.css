@@ -1,0 +1,163 @@
+.modal.ei-dialog {
+  width: min(740px, calc(100vw - 24px));
+}
+.ei-body {
+  padding: 0;
+  border: none;
+  margin: 0;
+  min-width: 0;
+}
+.ei-start {
+  display: grid;
+  gap: 16px;
+  padding: 8px 0;
+}
+.ei-start > svg {
+  color: var(--primary);
+}
+.ei-start h3,
+.ei-start p {
+  margin: 0;
+}
+.ei-start .input {
+  width: 100%;
+  height: auto;
+  min-width: 0;
+}
+.ei-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 13px;
+}
+.ei-fields .label,
+.ei-start .label {
+  min-width: 0;
+}
+.ei-fields .input {
+  width: 100%;
+  min-width: 0;
+}
+.ei-counts {
+  background: var(--bluewash);
+  padding: 13px 15px;
+  border-radius: 12px;
+  font-size: 0.92rem;
+  line-height: 1.6;
+  font-weight: 600;
+}
+.ei-item {
+  border-top: 1px solid var(--line);
+}
+.ei-item:last-child {
+  border-bottom: 1px solid var(--line);
+}
+.ei-line {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.ei-line > label {
+  padding: 12px 7px;
+  cursor: pointer;
+}
+.ei-dialog input[type='checkbox'] {
+  accent-color: var(--primary);
+  width: 16px;
+  height: 16px;
+}
+.ei-edit {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr) 20px;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  padding: 13px 4px;
+  gap: 9px;
+  line-height: 1.4;
+  font-size: 0.94rem;
+}
+.ei-edit > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ei-edit:hover strong {
+  color: var(--primary);
+}
+.ei-edit[aria-expanded='true'] > svg {
+  transform: rotate(180deg);
+}
+.ei-edit small,
+.ei-source,
+.ei-pages small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
+.ei-edit small {
+  margin-top: 4px;
+}
+.ei-tag {
+  border-radius: 6px;
+  display: inline-block;
+  padding: 3px 8px;
+  font-size: 0.84rem;
+  background: var(--subtle);
+  font-weight: 600;
+}
+.ei-Complete {
+  background: var(--bluewash);
+  color: var(--primary);
+}
+.ei-Error {
+  color: var(--warn);
+}
+.ei-item .ei-fields {
+  background: var(--subtle);
+  border-radius: 12px;
+  padding: 14px;
+  margin: 0 0 16px;
+}
+.ei-source {
+  grid-column: 1/-1;
+  white-space: pre-line;
+}
+.ei-hold {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 0.9rem;
+}
+.ei-pages,
+.ei-dialog footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.ei-pages {
+  justify-content: space-between;
+  margin-top: 16px;
+}
+.ei-dialog .error {
+  margin-top: 10px;
+}
+@media (max-width: 540px) {
+  .ei-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ei-edit {
+    grid-template-columns: minmax(0, 1fr) 18px;
+  }
+  .ei-edit > svg {
+    grid-area: 1/2/3/3;
+  }
+  .ei-dialog .ei-line {
+    align-items: flex-start;
+  }
+  .ei-dialog footer .btn {
+    flex-grow: 1;
+  }
+}
