@@ -5,7 +5,7 @@ import { seed, spaces } from '../lib/seed'
 import { type State, type Workspace, type Item, LIMIT, ROOT } from '../lib/types'
 import { total } from '../lib/model'
 import { selectStore } from '../lib/store'
-import { accountsEnabled, currentAccount, signOut } from '../lib/account'
+import { accountsEnabled, currentAccount, loadFailure, signOut } from '../lib/account'
 import { Entry, Recipient } from '../components/Entry'
 import Tracker, { CollectionPreview } from '../components/Tracker'
 import { demoCatalog, resetStudio } from '../lib/demo'
@@ -52,7 +52,8 @@ export default function Home() {
   const [offlineSaves, countSaves] = useState(0)
   const busy = useRef(false),
     channel = useRef<BroadcastChannel | null>(null),
-    toast = useRef<number>(undefined)
+    toast = useRef<number>(undefined),
+    reload = useRef<() => void>(() => {})
   const notify = (s: string) => {
     say(s)
     clearTimeout(toast.current)
@@ -80,8 +81,15 @@ export default function Home() {
     function load() {
       store.load(accounts ? accountData : initialData)
         .then((next) => setData((old) => (!old || next.revision > old.revision ? next : old)))
-        .catch((e) => fail(e.message))
+        .catch((e) => {
+          const outcome = loadFailure(e, accounts)
+          if (outcome !== 'welcome') return fail(outcome)
+          // Signed out: show the welcome page and load again after sign-in.
+          sessionStorage.setItem('tt03-signed-out', 'yes')
+          go(['welcome'])
+        })
     }
+    reload.current = load
     function network(event?: Event) {
       if (event?.type === 'online') {
         notify('Back online. This preview keeps changes on this device.')
@@ -172,6 +180,7 @@ export default function Home() {
   }
   function enter() {
     sessionStorage.removeItem('tt03-signed-out')
+    if (accounts) reload.current()
     // A real account starts in its own workspace, not the shared sample.
     switchSpace(accounts ? 'personal' : 'team')
   }
