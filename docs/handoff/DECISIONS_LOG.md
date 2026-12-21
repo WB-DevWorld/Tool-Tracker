@@ -1,5 +1,10 @@
 # Decision log
 
+## 2026-12-21
+
+- **Quality standard.** The owner adopted a product quality standard for Tool Tracker: a design reference, a living experience audit and a ten-question quality gate on every pull request, checked by CI. See `docs/quality/`. Only the public-safe summary lives in this repository.
+- **Sign-in.** Keep Tool Tracker's own accounts working now and plan the move to AccessLobby sign-in. See `docs/identity/ACCESSLOBBY-SIGN-IN-PLAN.md`. Authentication changes in that plan still need owner approval at each stage.
+
 ## 2026-12-17
 
 - **Frontend.** The owner chose the Tool Tracker v0.3 review build (frontend evaluation 0.3.0, source revision `c33a853`) as the product frontend. It replaces `apps/web` progressively. It enters this repository as `apps/tracker` in its current browser-local demo mode, then moves to server data one feature at a time. `apps/web` stays until each capability it provides has a server-backed equivalent in `apps/tracker`.
