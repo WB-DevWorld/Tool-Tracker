@@ -104,6 +104,8 @@ describe('OrganizeService', () => {
       assigneeId: 'u2',
       values: {},
       status: 'DRAFT',
+      departments: [],
+      occurrences: [],
     });
     expect(
       (
@@ -118,6 +120,8 @@ describe('OrganizeService', () => {
       assigneeId: null,
       values: {},
       status: 'DRAFT',
+      departments: [],
+      occurrences: [],
     });
     prisma.workspaceRecord.updateMany.mockResolvedValue({ count: 1 });
     await service.archive(W, 'u1', K, { action: 'archive', targets: [target] });

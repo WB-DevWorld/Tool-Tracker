@@ -495,6 +495,9 @@ model WorkspaceTemplate {
   revision       Int       @default(1)
   version        Int       @default(1)
   name           String    @db.VarChar(160)
+  // An optional client name for the template, fixed at creation and unique in
+  // the workspace, so a starter template keeps the name the tracker knows it by.
+  key            String?   @db.VarChar(64)
   archivedAt     DateTime?
   createdById    String
   idempotencyKey String    @db.Uuid
@@ -505,6 +508,7 @@ model WorkspaceTemplate {
   versions WorkspaceTemplateVersion[]
   records  WorkspaceRecord[]
 
+  @@unique([workspaceId, key])
   @@unique([workspaceId, createdById, idempotencyKey])
   @@index([workspaceId, updatedAt, id])
   @@map("workspace_templates")
@@ -547,8 +551,20 @@ model WorkspaceRecord {
   description     String            @default("") @db.VarChar(4000)
   category        String            @db.VarChar(160)
   department      String?           @db.VarChar(160)
+  // Every department the record concerns; the first is also department.
+  departments     String[]          @default([]) @db.VarChar(160)
   values          Json
   status          RecordStatus
+  // When the record is next due, how it repeats and how early to remind
+  // (followups.ts). Null lets the tracker work it out from the values.
+  followUp        Json?
+  // Follow-up progress kept beside an approved record's signed content.
+  progress        Json?
+  // Completed rounds of a repeating record, oldest first.
+  occurrences     Json              @default("[]")
+  // The tool, subscription or record this one was logged against.
+  relatedKind     TargetKind?
+  relatedId       String?           @db.Uuid
   // The member responsible for the next action. Null means the supervisor queue.
   assigneeId      String?
   archivedAt      DateTime?

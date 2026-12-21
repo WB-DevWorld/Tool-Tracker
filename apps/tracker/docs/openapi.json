@@ -3023,7 +3023,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Definition"
+                "$ref": "#/components/schemas/TemplateCreate"
               }
             }
           }
@@ -6053,6 +6053,11 @@
             "type": "string",
             "format": "uuid"
           },
+          "key": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+            "description": "An optional client name, fixed at creation and unique in the workspace (409 TEMPLATE_KEY_TAKEN)."
+          },
           "revision": {
             "type": "integer",
             "minimum": 1
@@ -6217,6 +6222,16 @@
             "minLength": 1,
             "maxLength": 160
           },
+          "departments": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            },
+            "maxItems": 20,
+            "description": "Every department the record concerns; the first is also department."
+          },
           "templateId": {
             "type": "string",
             "format": "uuid"
@@ -6234,6 +6249,45 @@
               "Draft",
               "Complete"
             ]
+          },
+          "followUp": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FollowUp"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FollowUp"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Follow-up progress kept beside an approved record's signed content."
+          },
+          "occurrences": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Occurrence"
+            },
+            "maxItems": 500
+          },
+          "related": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Target"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The tool, subscription or record this one was logged against."
           },
           "assigneeId": {
             "anyOf": [
@@ -6328,6 +6382,16 @@
             "minLength": 1,
             "maxLength": 160
           },
+          "departments": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            },
+            "maxItems": 20,
+            "description": "Every department the record concerns; the first is also department."
+          },
           "templateId": {
             "type": "string",
             "format": "uuid"
@@ -6345,6 +6409,45 @@
               "Draft",
               "Complete"
             ]
+          },
+          "followUp": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FollowUp"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FollowUp"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Follow-up progress kept beside an approved record's signed content."
+          },
+          "occurrences": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Occurrence"
+            },
+            "maxItems": 500
+          },
+          "related": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Target"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The tool, subscription or record this one was logged against."
           },
           "assigneeId": {
             "anyOf": [
@@ -6379,7 +6482,11 @@
           "values",
           "status",
           "assigneeId",
-          "handovers"
+          "handovers",
+          "followUp",
+          "progress",
+          "occurrences",
+          "related"
         ],
         "additionalProperties": false
       },
@@ -7172,6 +7279,177 @@
             "additionalProperties": false
           }
         ]
+      },
+      "FollowUp": {
+        "type": "object",
+        "description": "When the record is next due, how it repeats and how many days early to remind. source is off, manual, event or the id of a date field in the pinned template version.",
+        "properties": {
+          "source": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "string",
+                "enum": [
+                  ""
+                ]
+              }
+            ]
+          },
+          "repeat": {
+            "type": "string",
+            "enum": [
+              "Once",
+              "Daily",
+              "Weekly",
+              "Monthly",
+              "Month end",
+              "Quarterly",
+              "Yearly"
+            ]
+          },
+          "lead": {
+            "type": "integer",
+            "enum": [
+              0,
+              1,
+              3,
+              7,
+              14,
+              30
+            ]
+          },
+          "anchor": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 31
+          },
+          "snooze": {
+            "type": "string",
+            "format": "date"
+          },
+          "closed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "source",
+          "date",
+          "repeat",
+          "lead"
+        ],
+        "additionalProperties": false
+      },
+      "Occurrence": {
+        "type": "object",
+        "description": "A completed round of a repeating record.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "approvedAt": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Milliseconds since the epoch."
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "due": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "string",
+                "enum": [
+                  ""
+                ]
+              }
+            ]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 160
+          },
+          "by": {
+            "type": "string",
+            "maxLength": 160
+          }
+        },
+        "required": [
+          "date",
+          "due",
+          "note",
+          "label"
+        ],
+        "additionalProperties": false
+      },
+      "TemplateCreate": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/TopField"
+                },
+                {
+                  "$ref": "#/components/schemas/Group"
+                }
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 100
+          },
+          "featured": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+                },
+                "maxItems": 10,
+                "uniqueItems": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Top-level, non-group field ids shown on record cards, in order. Omitted or null shows the first two fields."
+          },
+          "key": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+            "description": "An optional client name, fixed at creation and unique in the workspace (409 TEMPLATE_KEY_TAKEN)."
+          }
+        },
+        "required": [
+          "name",
+          "fields"
+        ],
+        "additionalProperties": false
       }
     },
     "responses": {

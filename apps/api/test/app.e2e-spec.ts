@@ -2670,6 +2670,22 @@ describe('compiled API against disposable PostgreSQL', () => {
     expect(replay.body.id).toBe(template.body.id);
     const templateId = String(template.body.id);
 
+    // A key names a template the way the tracker does, once per workspace.
+    const keyed = await call(`${at}/templates`, lead, {
+      method: 'POST',
+      body: { ...definition, key: 'studio-service' },
+    });
+    expect(keyed.status).toBe(201);
+    expect(keyed.body.key).toBe('studio-service');
+    expect(
+      (
+        await call(`${at}/templates`, lead, {
+          method: 'POST',
+          body: { ...definition, key: 'studio-service' },
+        })
+      ).body.code,
+    ).toBe('TEMPLATE_KEY_TAKEN');
+
     // A staff record needs complete values only when marked Complete.
     const record = (overrides: object = {}) => ({
       name: 'Studio AC service',
@@ -2849,6 +2865,52 @@ describe('compiled API against disposable PostgreSQL', () => {
       ],
     });
 
+    // A record keeps its follow-up, completed rounds, departments and the
+    // item it was logged against.
+    const followed = (related: object) =>
+      record({
+        name: 'Quarterly service',
+        departments: ['Operations', 'Production'],
+        values: { technician: 'Abena', result: 'Passed', due: '2027-03-31' },
+        followUp: {
+          source: 'due',
+          date: '2027-03-31',
+          repeat: 'Quarterly',
+          lead: 14,
+        },
+        occurrences: [
+          {
+            date: '2026-12-21',
+            due: '2026-12-31',
+            note: 'Serviced',
+            label: 'Q4',
+          },
+        ],
+        related,
+      });
+    expect(
+      (
+        await call(`${at}/records`, lead, {
+          method: 'POST',
+          body: followed({ kind: 'tool', id: crypto.randomUUID() }),
+        })
+      ).body.errors,
+    ).toEqual([{ pointer: '/related', code: 'unknownTarget' }]);
+    const scheduled = await call(`${at}/records`, lead, {
+      method: 'POST',
+      body: followed({ kind: 'record', id: String(costed.body.id) }),
+    });
+    expect(scheduled.status).toBe(201);
+    expect(scheduled.body).toMatchObject({
+      department: 'Operations',
+      departments: ['Operations', 'Production'],
+      followUp: { source: 'due', repeat: 'Quarterly', lead: 14 },
+      progress: null,
+      occurrences: [{ label: 'Q4', due: '2026-12-31' }],
+      related: { kind: 'record', id: costed.body.id },
+      assigneeId: null,
+    });
+
     // Removing Ama hands her open work to Mia and keeps the history.
     expect(
       (
@@ -2900,7 +2962,7 @@ describe('compiled API against disposable PostgreSQL', () => {
     expect(
       (await call(`${at}/records?assignee=none`, lead)).body
         .entries as unknown[],
-    ).toHaveLength(3);
+    ).toHaveLength(4);
 
     // The supervisor assigns it to themselves; that is a recorded handover too.
     const taken = await call(recordAt, lead, {

@@ -8,7 +8,8 @@ import {
   WorkspaceRole,
 } from '../generated/prisma/client.js';
 
-import { recordActivity } from './activity.js';
+import { kindFromDb, kindToDb, recordActivity } from './activity.js';
+import { checkFollowUps } from './followups.js';
 import {
   type Definition,
   checkValues,
@@ -19,6 +20,7 @@ import {
   PAGE_DEFAULT,
   type RecordInput,
   type RecordListQuery,
+  type TemplateCreateInput,
   type TemplateInput,
   type TemplateListQuery,
   type PageQuery,
@@ -42,6 +44,7 @@ type RecordRow = Prisma.WorkspaceRecordGetPayload<{
 export function templateBody(template: TemplateRow, version: VersionRow) {
   return {
     id: template.id,
+    ...(template.key ? { key: template.key } : {}),
     revision: template.revision,
     updatedAt: template.updatedAt.toISOString(),
     archivedAt: template.archivedAt?.toISOString() ?? null,
@@ -63,10 +66,18 @@ export function recordBody(record: RecordRow) {
     description: record.description,
     category: record.category,
     ...(record.department ? { department: record.department } : {}),
+    ...(record.departments.length ? { departments: record.departments } : {}),
     templateId: record.templateId,
     templateVersion: record.templateVersion,
     values: record.values,
     status: record.status === RecordStatus.COMPLETE ? 'Complete' : 'Draft',
+    followUp: record.followUp ?? null,
+    progress: record.progress ?? null,
+    occurrences: record.occurrences,
+    related:
+      record.relatedKind && record.relatedId
+        ? { kind: kindFromDb[record.relatedKind], id: record.relatedId }
+        : null,
     assigneeId: record.assigneeId,
     handovers: record.handovers.map((handover) => ({
       fromUserId: handover.fromUserId,
@@ -109,27 +120,66 @@ export function snapshot(
     templateVersion: record.templateVersion,
     values: record.values as Prisma.InputJsonValue,
     status: record.status === RecordStatus.COMPLETE ? 'Complete' : 'Draft',
+    ...(record.departments.length ? { departments: record.departments } : {}),
+    followUp: (record.followUp ?? null) as Prisma.InputJsonValue,
+    progress: (record.progress ?? null) as Prisma.InputJsonValue,
+    occurrences: record.occurrences as Prisma.InputJsonValue,
+    related:
+      record.relatedKind && record.relatedId
+        ? { kind: kindFromDb[record.relatedKind], id: record.relatedId }
+        : null,
     assigneeId,
   };
 }
 
+type Checked = {
+  values: unknown;
+  followUp: unknown;
+  progress: unknown;
+  occurrences: unknown;
+};
+
+const departmentList = (input: RecordInput) =>
+  input.departments?.length
+    ? [...new Set(input.departments)]
+    : input.department
+      ? [input.department]
+      : [];
+
+// The request as stored: `checked` holds what validation returned, or the
+// raw input when only a fingerprint for idempotency is needed.
 function inputSnapshot(
   input: RecordInput,
-  values: unknown,
+  checked: Checked,
   assigneeId: string | null,
 ): Prisma.InputJsonValue {
+  const departments = departmentList(input);
   return {
     name: input.name,
     description: input.description ?? '',
     category: input.category,
-    ...(input.department ? { department: input.department } : {}),
+    ...(departments.length ? { department: departments[0] } : {}),
     templateId: input.templateId,
     templateVersion: input.templateVersion,
-    values: values as Prisma.InputJsonValue,
+    values: checked.values as Prisma.InputJsonValue,
     status: input.status,
+    ...(departments.length > 1 ? { departments } : {}),
+    followUp: (checked.followUp ?? null) as Prisma.InputJsonValue,
+    progress: (checked.progress ?? null) as Prisma.InputJsonValue,
+    occurrences: (checked.occurrences ?? []) as Prisma.InputJsonValue,
+    related: input.related
+      ? { kind: input.related.kind, id: input.related.id.toLowerCase() }
+      : null,
     assigneeId,
   };
 }
+
+const rawInput = (input: RecordInput): Checked => ({
+  values: input.values,
+  followUp: input.followUp,
+  progress: input.progress,
+  occurrences: input.occurrences,
+});
 
 // Moves a member's open records off them, to `handTo` if that member can act
 // or to the unassigned supervisor queue, and records why. Runs inside the
@@ -292,12 +342,17 @@ export class RecordsService {
     workspaceId: string,
     userId: string,
     idempotencyKey: string,
-    input: TemplateInput,
+    input: TemplateCreateInput,
   ) {
     await this.designer(workspaceId, userId);
     const fields = parseDefinition(input.fields);
     const featured = parseFeatured(fields, input.featured);
-    const requestHash = digest({ name: input.name, fields, featured });
+    const requestHash = digest({
+      name: input.name,
+      fields,
+      featured,
+      key: input.key ?? null,
+    });
     const replay = async () => {
       const earlier = await this.prisma.workspaceTemplate.findUnique({
         where: {
@@ -320,6 +375,7 @@ export class RecordsService {
           data: {
             workspaceId,
             name: input.name,
+            key: input.key ?? null,
             createdById: userId,
             idempotencyKey,
             requestHash,
@@ -344,6 +400,12 @@ export class RecordsService {
       if (duplicate(error)) {
         const raced = await replay();
         if (raced) return raced;
+        if (input.key)
+          throw new Problem(
+            409,
+            'TEMPLATE_KEY_TAKEN',
+            'A template with this key already exists.',
+          );
       }
       throw error;
     }
@@ -559,22 +621,54 @@ export class RecordsService {
         'Some fields need attention.',
         [{ pointer: '/templateVersion', code: 'unknownTemplate' }],
       );
-    return checkValues(
-      version.fields as Definition,
+    const definition = version.fields as Definition;
+    const values = checkValues(
+      definition,
       input.values,
       input.status === 'Complete',
     );
+    if (input.related) {
+      const { kind, id } = input.related;
+      const where = { id, workspaceId };
+      const found =
+        kind === 'tool'
+          ? await tx.workspaceTool.findFirst({ where, select: { id: true } })
+          : kind === 'subscription'
+            ? await tx.workspaceSubscription.findFirst({
+                where,
+                select: { id: true },
+              })
+            : await tx.workspaceRecord.findFirst({
+                where,
+                select: { id: true },
+              });
+      if (!found)
+        throw new Problem(
+          422,
+          'VALIDATION_FAILED',
+          'Some fields need attention.',
+          [{ pointer: '/related', code: 'unknownTarget' }],
+        );
+    }
+    return { values, ...checkFollowUps(definition, input) };
   }
 
-  private fields(input: RecordInput, values: unknown) {
+  private fields(input: RecordInput, checked: Checked) {
+    const departments = departmentList(input);
     return {
       name: input.name,
       description: input.description ?? '',
       category: input.category,
-      department: input.department ?? null,
+      department: departments[0] ?? null,
+      departments,
       templateId: input.templateId,
       templateVersion: input.templateVersion,
-      values: values as Prisma.InputJsonValue,
+      values: checked.values as Prisma.InputJsonValue,
+      followUp: (checked.followUp ?? Prisma.DbNull) as Prisma.InputJsonValue,
+      progress: (checked.progress ?? Prisma.DbNull) as Prisma.InputJsonValue,
+      occurrences: checked.occurrences as Prisma.InputJsonValue,
+      relatedKind: input.related ? kindToDb[input.related.kind] : null,
+      relatedId: input.related ? input.related.id.toLowerCase() : null,
       status:
         input.status === 'Complete'
           ? RecordStatus.COMPLETE
@@ -715,7 +809,9 @@ export class RecordsService {
           ? userId
           : null
         : input.assigneeId;
-    const requestHash = digest(inputSnapshot(input, input.values, assigneeId));
+    const requestHash = digest(
+      inputSnapshot(input, rawInput(input), assigneeId),
+    );
     const replay = async () => {
       const earlier = await this.prisma.workspaceRecord.findUnique({
         where: {
@@ -736,7 +832,7 @@ export class RecordsService {
     try {
       return await this.prisma.$transaction(async (tx) => {
         await this.checkAssignee(tx, workspaceId, userId, role, assigneeId);
-        const values = await this.pinned(tx, workspaceId, input);
+        const checked = await this.pinned(tx, workspaceId, input);
         const template = await tx.workspaceTemplate.findFirst({
           where: { id: input.templateId, workspaceId },
           select: { archivedAt: true },
@@ -747,7 +843,7 @@ export class RecordsService {
             'TEMPLATE_ARCHIVED',
             'This template is archived.',
           );
-        const data = this.fields(input, values);
+        const data = this.fields(input, checked);
         const record = await tx.workspaceRecord.create({
           data: {
             ...data,
@@ -760,7 +856,7 @@ export class RecordsService {
               create: {
                 revision: 1,
                 actorId: userId,
-                snapshot: inputSnapshot(input, values, assigneeId),
+                snapshot: inputSnapshot(input, checked, assigneeId),
               },
             },
           },
@@ -809,11 +905,11 @@ export class RecordsService {
         input.assigneeId === undefined ? current.assigneeId : input.assigneeId;
       if (assigneeId !== current.assigneeId)
         await this.checkAssignee(tx, workspaceId, userId, role, assigneeId);
-      const values = await this.pinned(tx, workspaceId, input);
+      const checked = await this.pinned(tx, workspaceId, input);
       const { count } = await tx.workspaceRecord.updateMany({
         where: { id: recordId, workspaceId, revision: expectedRevision },
         data: {
-          ...this.fields(input, values),
+          ...this.fields(input, checked),
           assigneeId,
           revision: { increment: 1 },
         },
@@ -824,7 +920,7 @@ export class RecordsService {
           recordId,
           revision: expectedRevision + 1,
           actorId: userId,
-          snapshot: inputSnapshot(input, values, assigneeId),
+          snapshot: inputSnapshot(input, checked, assigneeId),
         },
       });
       if (assigneeId !== current.assigneeId)

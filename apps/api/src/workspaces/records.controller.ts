@@ -24,6 +24,7 @@ import {
   RecordInput,
   RecordListQuery,
   TemplateArchiveInput,
+  TemplateCreateInput,
   TemplateInput,
   TemplateListQuery,
 } from './dto.js';
@@ -60,7 +61,7 @@ export class RecordsController {
     @Session() session: UserSession,
     @Param('workspaceId', uuid) workspaceId: string,
     @Headers('idempotency-key') key: string | undefined,
-    @Body(body) input: TemplateInput,
+    @Body(body) input: TemplateCreateInput,
     @Res({ passthrough: true }) response: Response,
   ) {
     const result = await this.records.createTemplate(
