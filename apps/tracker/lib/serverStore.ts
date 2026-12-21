@@ -268,11 +268,15 @@ export function serverStore(call: Call = client()) {
   }
 
   async function fetchState(seed: () => State): Promise<State> {
-    if (!workspace) {
-      const { body } = await call<Page<{ id: string; kind: string }>>('workspaces')
-      const personal = body.entries.find((x) => x.kind === 'personal')
-      if (!personal) throw new Error('Your workspace is unavailable. Reload and try again.')
+    // Checked on every load: after a sign-out, another person may sign in
+    // on the same page, and nothing of the last account may carry over.
+    const { body } = await call<Page<{ id: string; kind: string }>>('workspaces')
+    const personal = body.entries.find((x) => x.kind === 'personal')
+    if (!personal) throw new Error('Your workspace is unavailable. Reload and try again.')
+    if (personal.id !== workspace) {
       workspace = personal.id
+      last = undefined
+      for (const map of [refs, local, paymentIds, localPayment]) map.clear()
     }
     const [tools, plans] = await Promise.all([
       both<ServerTool>('tools'),

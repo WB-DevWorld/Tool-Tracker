@@ -78,18 +78,23 @@ export default function Home() {
       )
       window.scrollTo(0, 0)
     }
-    function load() {
+    // `replace` takes the loaded workspace even when its revision is not
+    // newer, as after sign-in replaces the signed-out placeholder.
+    function load(replace = false) {
       store.load(accounts ? accountData : initialData)
-        .then((next) => setData((old) => (!old || next.revision > old.revision ? next : old)))
+        .then((next) => setData((old) => (replace || !old || next.revision > old.revision ? next : old)))
         .catch((e) => {
           const outcome = loadFailure(e, accounts)
           if (outcome !== 'welcome') return fail(outcome)
-          // Signed out: show the welcome page and load again after sign-in.
+          // Signed out: show the welcome page over an empty workspace and
+          // load again after sign-in.
           sessionStorage.setItem('tt03-signed-out', 'yes')
+          setData((old) => old ?? accountData())
           go(['welcome'])
         })
     }
-    reload.current = load
+    reload.current = () => load(true)
+    const onFocus = () => load()
     function network(event?: Event) {
       if (event?.type === 'online') {
         notify('Back online. This preview keeps changes on this device.')
@@ -117,10 +122,10 @@ export default function Home() {
     }
     if ('BroadcastChannel' in window) {
       channel.current = new BroadcastChannel('tt03-live')
-      channel.current.onmessage = load
+      channel.current.onmessage = () => load()
     }
     window.addEventListener('hashchange', navigate)
-    window.addEventListener('focus', load)
+    window.addEventListener('focus', onFocus)
     window.addEventListener('online', network)
     window.addEventListener('offline', network)
     if ('serviceWorker' in navigator && process.env.NODE_ENV === 'production')
@@ -129,7 +134,7 @@ export default function Home() {
         .catch(() => notify('Offline setup unavailable. You can still work here.'))
     return () => {
       window.removeEventListener('hashchange', navigate)
-      window.removeEventListener('focus', load)
+      window.removeEventListener('focus', onFocus)
       window.removeEventListener('offline', network)
       window.removeEventListener('online', network)
       channel.current?.close()
