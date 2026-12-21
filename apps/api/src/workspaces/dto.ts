@@ -495,6 +495,11 @@ export class TemplateListQuery extends PageQuery {
   @IsString()
   @MaxLength(200)
   q?: string;
+
+  @IsOptional()
+  @Transform(flag)
+  @IsIn([true, false])
+  archived?: boolean;
 }
 
 // The fields are checked in definitions.ts, which reports each problem with a
@@ -516,6 +521,12 @@ export class TemplateInput {
   @ArrayMaxSize(10)
   @IsString({ each: true })
   featured?: string[] | null;
+
+  // A form for one record only: it is kept for that record but never becomes
+  // the template's latest version, and staff may make one.
+  @IsOptional()
+  @IsBoolean()
+  recordOnly?: boolean;
 }
 
 export class TemplateCreateInput extends TemplateInput {

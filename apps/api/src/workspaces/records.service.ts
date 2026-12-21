@@ -52,6 +52,7 @@ export function templateBody(template: TemplateRow, version: VersionRow) {
     name: version.name,
     fields: version.fields as Definition,
     ...(version.featured ? { featured: version.featured as string[] } : {}),
+    ...(version.recordOnly ? { recordOnly: true } : {}),
   };
 }
 
@@ -268,12 +269,19 @@ export class RecordsService {
   ) {
     await this.workspaces.role(workspaceId, userId);
     const limit = query.limit ?? PAGE_DEFAULT;
-    const scope = digest(['templates', userId, workspaceId, query.q]).slice(
-      0,
-      24,
-    );
+    const scope = digest([
+      'templates',
+      userId,
+      workspaceId,
+      query.q,
+      !!query.archived,
+    ]).slice(0, 24);
     const filters: Prisma.WorkspaceTemplateWhereInput[] = [
-      { workspaceId, archivedAt: null },
+      {
+        workspaceId,
+        recordOnly: false,
+        archivedAt: query.archived ? { not: null } : null,
+      },
     ];
     if (query.q)
       filters.push({ name: { contains: query.q, mode: 'insensitive' } });
@@ -344,7 +352,8 @@ export class RecordsService {
     idempotencyKey: string,
     input: TemplateCreateInput,
   ) {
-    await this.designer(workspaceId, userId);
+    if (input.recordOnly) await this.canEdit(workspaceId, userId, null);
+    else await this.designer(workspaceId, userId);
     const fields = parseDefinition(input.fields);
     const featured = parseFeatured(fields, input.featured);
     const requestHash = digest({
@@ -352,6 +361,7 @@ export class RecordsService {
       fields,
       featured,
       key: input.key ?? null,
+      recordOnly: !!input.recordOnly,
     });
     const replay = async () => {
       const earlier = await this.prisma.workspaceTemplate.findUnique({
@@ -376,6 +386,7 @@ export class RecordsService {
             workspaceId,
             name: input.name,
             key: input.key ?? null,
+            recordOnly: !!input.recordOnly,
             createdById: userId,
             idempotencyKey,
             requestHash,
@@ -385,6 +396,7 @@ export class RecordsService {
                 name: input.name,
                 fields: fields as Prisma.InputJsonValue,
                 featured: featured ?? Prisma.DbNull,
+                recordOnly: !!input.recordOnly,
                 createdById: userId,
                 idempotencyKey,
                 requestHash,
@@ -412,6 +424,8 @@ export class RecordsService {
   }
 
   // Appends a version. Existing records keep the version they were saved with.
+  // A record-only version is kept for its record and leaves the latest
+  // version, name and card fields as they were.
   async addVersion(
     workspaceId: string,
     userId: string,
@@ -420,10 +434,17 @@ export class RecordsService {
     idempotencyKey: string,
     input: TemplateInput,
   ) {
-    await this.designer(workspaceId, userId);
+    if (input.recordOnly) await this.canEdit(workspaceId, userId, null);
+    else await this.designer(workspaceId, userId);
     const fields = parseDefinition(input.fields);
     const featured = parseFeatured(fields, input.featured);
-    const requestHash = digest({ name: input.name, fields, featured });
+    const recordOnly = !!input.recordOnly;
+    const requestHash = digest({
+      name: input.name,
+      fields,
+      featured,
+      recordOnly,
+    });
     const replay = async () => {
       const earlier = await this.prisma.workspaceTemplateVersion.findUnique({
         where: {
@@ -446,12 +467,18 @@ export class RecordsService {
           where: { id: templateId, workspaceId },
         });
         if (!current) throw unavailable();
+        const { _max } = await tx.workspaceTemplateVersion.aggregate({
+          where: { templateId },
+          _max: { version: true },
+        });
+        const next = (_max.version ?? 0) + 1;
         const { count } = await tx.workspaceTemplate.updateMany({
           where: { id: templateId, revision: expectedRevision },
           data: {
-            name: input.name,
-            version: { increment: 1 },
             revision: { increment: 1 },
+            ...(recordOnly
+              ? {}
+              : { name: input.name, version: next, recordOnly: false }),
           },
         });
         if (!count) throw new Problem(412);
@@ -461,7 +488,8 @@ export class RecordsService {
         const version = await tx.workspaceTemplateVersion.create({
           data: {
             templateId,
-            version: template.version,
+            version: next,
+            recordOnly,
             name: input.name,
             fields: fields as Prisma.InputJsonValue,
             featured: featured ?? Prisma.DbNull,

@@ -498,6 +498,8 @@ model WorkspaceTemplate {
   // An optional client name for the template, fixed at creation and unique in
   // the workspace, so a starter template keeps the name the tracker knows it by.
   key            String?   @db.VarChar(64)
+  // Made for a single record's own form: kept for that record, never listed.
+  recordOnly     Boolean   @default(false)
   archivedAt     DateTime?
   createdById    String
   idempotencyKey String    @db.Uuid
@@ -522,6 +524,8 @@ model WorkspaceTemplateVersion {
   fields         Json
   // Top-level field ids shown on record cards, in order. Null shows the first two.
   featured       Json?
+  // A form changed for one record only. It never becomes the latest version.
+  recordOnly     Boolean           @default(false)
   createdById    String
   // Replays of POST .../versions with the same key return the first result.
   idempotencyKey String            @db.Uuid

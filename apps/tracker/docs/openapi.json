@@ -2916,6 +2916,14 @@
             "required": false
           },
           {
+            "name": "archived",
+            "schema": {
+              "type": "boolean"
+            },
+            "in": "query",
+            "required": false
+          },
+          {
             "name": "cursor",
             "schema": {
               "type": "string"
@@ -6007,6 +6015,10 @@
               }
             ],
             "description": "Top-level, non-group field ids shown on record cards, in order. Omitted or null shows the first two fields."
+          },
+          "recordOnly": {
+            "type": "boolean",
+            "description": "A form changed for one record only. It is kept for that record but never becomes the template's latest version or appears in the template list; staff may make one."
           }
         },
         "required": [
@@ -6109,6 +6121,10 @@
             },
             "maxItems": 10,
             "uniqueItems": true
+          },
+          "recordOnly": {
+            "type": "boolean",
+            "description": "A form changed for one record only. It is kept for that record but never becomes the template's latest version or appears in the template list; staff may make one."
           }
         },
         "required": [
@@ -7443,6 +7459,10 @@
             "type": "string",
             "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
             "description": "An optional client name, fixed at creation and unique in the workspace (409 TEMPLATE_KEY_TAKEN)."
+          },
+          "recordOnly": {
+            "type": "boolean",
+            "description": "A form changed for one record only. It is kept for that record but never becomes the template's latest version or appears in the template list; staff may make one."
           }
         },
         "required": [
