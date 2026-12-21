@@ -13,7 +13,9 @@ ARG NEXT_PUBLIC_TRACKER_STORE=browser
 ENV NEXT_PUBLIC_TRACKER_STORE=$NEXT_PUBLIC_TRACKER_STORE
 RUN pnpm --filter tracker run build
 FROM node:24-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4 AS runtime
-RUN rm -rf /usr/local/lib/node_modules/npm /opt/yarn-* \
+# Patched Alpine packages (CVE-2026-124747) until the pinned base image includes them.
+RUN apk upgrade --no-cache busybox busybox-binsh ssl_client \
+    && rm -rf /usr/local/lib/node_modules/npm /opt/yarn-* \
     && rm -f /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/yarn /usr/local/bin/yarnpkg
 WORKDIR /app
 ENV NODE_ENV=production PORT=3000 HOST=0.0.0.0
