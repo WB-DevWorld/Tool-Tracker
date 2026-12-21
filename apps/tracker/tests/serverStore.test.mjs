@@ -402,3 +402,24 @@ test('the API client sends revisions and keys and explains failures', async () =
     (e) => e instanceof ApiError && e.status === 412 && /changed this item/.test(e.message),
   )
 })
+
+test('a different account signing in on the same page starts clean', async () => {
+  const first = fakeApi()
+  const second = fakeApi()
+  let current = first
+  const OTHER = '22222222-2222-4222-8222-222222222222'
+  const call = (path, init) =>
+    current === second && path === 'workspaces'
+      ? Promise.resolve({ body: { entries: [{ id: OTHER, kind: 'personal' }] } })
+      : current.call(current === second ? path.replace(OTHER, W) : path, init)
+  const store = serverStore(call)
+  let state = await store.load(seed)
+  state = withEntries(state, [tool({ name: 'First account tool' })])
+  await store.save(state)
+  current = second
+  const next = await store.load(seed)
+  assert.deepEqual(next.catalog.entries, [])
+  await store.save(withEntries(next, [tool({ name: 'Second account tool' })]))
+  assert.equal(first.tools.size, 1)
+  assert.equal([...second.tools.values()][0].name, 'Second account tool')
+})

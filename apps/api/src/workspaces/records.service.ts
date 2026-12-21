@@ -4,6 +4,7 @@ import { PrismaService } from '../prisma/index.js';
 import {
   Prisma,
   RecordStatus,
+  TargetKind,
   WorkspaceRole,
 } from '../generated/prisma/client.js';
 
@@ -12,6 +13,7 @@ import {
   type Definition,
   checkValues,
   parseDefinition,
+  parseFeatured,
 } from './definitions.js';
 import {
   PAGE_DEFAULT,
@@ -46,6 +48,7 @@ export function templateBody(template: TemplateRow, version: VersionRow) {
     version: version.version,
     name: version.name,
     fields: version.fields as Definition,
+    ...(version.featured ? { featured: version.featured as string[] } : {}),
   };
 }
 
@@ -53,6 +56,7 @@ export function recordBody(record: RecordRow) {
   return {
     id: record.id,
     revision: record.revision,
+    createdAt: record.createdAt.toISOString(),
     updatedAt: record.updatedAt.toISOString(),
     archivedAt: record.archivedAt?.toISOString() ?? null,
     name: record.name,
@@ -92,7 +96,7 @@ const duplicate = (error: unknown) =>
   error.code === 'P2002';
 
 // The saved form of a record, as kept in its revision history.
-function snapshot(
+export function snapshot(
   record: Prisma.WorkspaceRecordGetPayload<object>,
   assigneeId: string | null,
 ): Prisma.InputJsonValue {
@@ -292,7 +296,8 @@ export class RecordsService {
   ) {
     await this.designer(workspaceId, userId);
     const fields = parseDefinition(input.fields);
-    const requestHash = digest({ name: input.name, fields });
+    const featured = parseFeatured(fields, input.featured);
+    const requestHash = digest({ name: input.name, fields, featured });
     const replay = async () => {
       const earlier = await this.prisma.workspaceTemplate.findUnique({
         where: {
@@ -323,6 +328,7 @@ export class RecordsService {
                 version: 1,
                 name: input.name,
                 fields: fields as Prisma.InputJsonValue,
+                featured: featured ?? Prisma.DbNull,
                 createdById: userId,
                 idempotencyKey,
                 requestHash,
@@ -354,7 +360,8 @@ export class RecordsService {
   ) {
     await this.designer(workspaceId, userId);
     const fields = parseDefinition(input.fields);
-    const requestHash = digest({ name: input.name, fields });
+    const featured = parseFeatured(fields, input.featured);
+    const requestHash = digest({ name: input.name, fields, featured });
     const replay = async () => {
       const earlier = await this.prisma.workspaceTemplateVersion.findUnique({
         where: {
@@ -395,6 +402,7 @@ export class RecordsService {
             version: template.version,
             name: input.name,
             fields: fields as Prisma.InputJsonValue,
+            featured: featured ?? Prisma.DbNull,
             createdById: userId,
             idempotencyKey,
             requestHash,
@@ -410,6 +418,82 @@ export class RecordsService {
       }
       throw error;
     }
+  }
+
+  // Archived templates stay readable, so records keep their form, but no new
+  // record can start from one.
+  async archiveTemplate(
+    workspaceId: string,
+    userId: string,
+    templateId: string,
+    expectedRevision: number,
+    archived: boolean,
+  ) {
+    await this.designer(workspaceId, userId);
+    await this.prisma.$transaction(async (tx) => {
+      const current = await tx.workspaceTemplate.findFirst({
+        where: { id: templateId, workspaceId },
+      });
+      if (!current) throw unavailable();
+      if (current.revision !== expectedRevision) throw new Problem(412);
+      if (!!current.archivedAt === archived) return;
+      const { count } = await tx.workspaceTemplate.updateMany({
+        where: { id: templateId, revision: expectedRevision },
+        data: {
+          archivedAt: archived ? new Date() : null,
+          revision: { increment: 1 },
+        },
+      });
+      if (!count) throw new Problem(412);
+      await recordActivity(
+        tx,
+        workspaceId,
+        userId,
+        archived ? 'template.archived' : 'template.restored',
+      );
+    });
+    return this.getTemplate(workspaceId, userId, templateId);
+  }
+
+  // A record leaves Trash for good. Its revisions and handovers go with it.
+  async removeRecord(
+    workspaceId: string,
+    userId: string,
+    recordId: string,
+    expectedRevision: number,
+  ) {
+    await this.prisma.$transaction(async (tx) => {
+      const current = await tx.workspaceRecord.findFirst({
+        where: { id: recordId, workspaceId },
+      });
+      if (!current) {
+        await this.workspaces.role(workspaceId, userId);
+        throw unavailable();
+      }
+      await this.canEdit(workspaceId, userId, current.assigneeId);
+      if (current.revision !== expectedRevision) throw new Problem(412);
+      if (!current.archivedAt)
+        throw new Problem(
+          409,
+          'NOT_ARCHIVED',
+          'Move the record to Trash before deleting it.',
+        );
+      const { count } = await tx.workspaceRecord.deleteMany({
+        where: { id: recordId, workspaceId, revision: expectedRevision },
+      });
+      if (!count) throw new Problem(412);
+      await tx.workspaceFavorite.deleteMany({
+        where: {
+          workspaceId,
+          targetKind: TargetKind.RECORD,
+          targetId: recordId,
+        },
+      });
+      await recordActivity(tx, workspaceId, userId, 'record.deleted', {
+        kind: 'record',
+        id: recordId,
+      });
+    });
   }
 
   // ---- Records ----
@@ -517,6 +601,14 @@ export class RecordsService {
           { description: { contains: query.q, mode: 'insensitive' } },
         ],
       });
+    if (query.favorite !== undefined) {
+      const marked = await this.prisma.workspaceFavorite.findMany({
+        where: { workspaceId, userId, targetKind: TargetKind.RECORD },
+        select: { targetId: true },
+      });
+      const ids = marked.map(({ targetId }) => targetId);
+      filters.push({ id: query.favorite ? { in: ids } : { notIn: ids } });
+    }
     if (query.category) filters.push({ category: query.category });
     if (query.department) filters.push({ department: query.department });
     if (query.templateId) filters.push({ templateId: query.templateId });
@@ -536,13 +628,31 @@ export class RecordsService {
               ? null
               : query.assignee,
       });
-    const { q, category, department, templateId, status, archived, assignee } =
-      query;
+    const {
+      q,
+      category,
+      department,
+      templateId,
+      status,
+      archived,
+      assignee,
+      favorite,
+    } = query;
     const scope = digest([
       'records',
       userId,
       workspaceId,
-      { q, category, department, templateId, status, archived, assignee, sort },
+      {
+        q,
+        category,
+        department,
+        templateId,
+        status,
+        archived,
+        assignee,
+        favorite,
+        sort,
+      },
     ]).slice(0, 24);
     if (query.cursor) {
       const [key, id] = decodeCursor(query.cursor, scope);

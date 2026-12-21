@@ -5,7 +5,7 @@ import { seed, spaces } from '../lib/seed'
 import { type State, type Workspace, type Item, LIMIT, ROOT } from '../lib/types'
 import { total } from '../lib/model'
 import { selectStore } from '../lib/store'
-import { accountsEnabled, currentAccount, signOut } from '../lib/account'
+import { accountsEnabled, currentAccount, loadFailure, signOut } from '../lib/account'
 import { Entry, Recipient } from '../components/Entry'
 import Tracker, { CollectionPreview } from '../components/Tracker'
 import { demoCatalog, resetStudio } from '../lib/demo'
@@ -52,7 +52,8 @@ export default function Home() {
   const [offlineSaves, countSaves] = useState(0)
   const busy = useRef(false),
     channel = useRef<BroadcastChannel | null>(null),
-    toast = useRef<number>(undefined)
+    toast = useRef<number>(undefined),
+    reload = useRef<() => void>(() => {})
   const notify = (s: string) => {
     say(s)
     clearTimeout(toast.current)
@@ -77,11 +78,23 @@ export default function Home() {
       )
       window.scrollTo(0, 0)
     }
-    function load() {
+    // `replace` takes the loaded workspace even when its revision is not
+    // newer, as after sign-in replaces the signed-out placeholder.
+    function load(replace = false) {
       store.load(accounts ? accountData : initialData)
-        .then((next) => setData((old) => (!old || next.revision > old.revision ? next : old)))
-        .catch((e) => fail(e.message))
+        .then((next) => setData((old) => (replace || !old || next.revision > old.revision ? next : old)))
+        .catch((e) => {
+          const outcome = loadFailure(e, accounts)
+          if (outcome !== 'welcome') return fail(outcome)
+          // Signed out: show the welcome page over an empty workspace and
+          // load again after sign-in.
+          sessionStorage.setItem('tt03-signed-out', 'yes')
+          setData((old) => old ?? accountData())
+          go(['welcome'])
+        })
     }
+    reload.current = () => load(true)
+    const onFocus = () => load()
     function network(event?: Event) {
       if (event?.type === 'online') {
         notify('Back online. This preview keeps changes on this device.')
@@ -109,10 +122,10 @@ export default function Home() {
     }
     if ('BroadcastChannel' in window) {
       channel.current = new BroadcastChannel('tt03-live')
-      channel.current.onmessage = load
+      channel.current.onmessage = () => load()
     }
     window.addEventListener('hashchange', navigate)
-    window.addEventListener('focus', load)
+    window.addEventListener('focus', onFocus)
     window.addEventListener('online', network)
     window.addEventListener('offline', network)
     if ('serviceWorker' in navigator && process.env.NODE_ENV === 'production')
@@ -121,7 +134,7 @@ export default function Home() {
         .catch(() => notify('Offline setup unavailable. You can still work here.'))
     return () => {
       window.removeEventListener('hashchange', navigate)
-      window.removeEventListener('focus', load)
+      window.removeEventListener('focus', onFocus)
       window.removeEventListener('offline', network)
       window.removeEventListener('online', network)
       channel.current?.close()
@@ -172,6 +185,7 @@ export default function Home() {
   }
   function enter() {
     sessionStorage.removeItem('tt03-signed-out')
+    if (accounts) reload.current()
     // A real account starts in its own workspace, not the shared sample.
     switchSpace(accounts ? 'personal' : 'team')
   }

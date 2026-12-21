@@ -59,3 +59,12 @@ test('reads the session and signs out', async () => {
   await signOut(fetcher)
   assert.equal(calls[0].url, '/api/auth/sign-out')
 })
+
+test('a signed-out real-user build goes to the welcome page instead of failing', async () => {
+  const { loadFailure } = await import('../lib/account.ts')
+  const signedOut = Object.assign(new Error('Sign in again.'), { status: 401 })
+  assert.equal(loadFailure(signedOut, true), 'welcome')
+  assert.equal(loadFailure(signedOut, false), 'Sign in again.')
+  assert.equal(loadFailure(Object.assign(new Error('Server down'), { status: 503 }), true), 'Server down')
+  assert.match(loadFailure('odd', true), /could not load/)
+})
