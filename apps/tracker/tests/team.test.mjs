@@ -10,6 +10,8 @@ import {
   identity,
   inviteMember,
   memberAction,
+  openWork,
+  eligibleSuccessors,
   publishedTools,
   reviewRecord,
   reviewSignature,
@@ -267,4 +269,38 @@ test('approved follow-ups preserve the review form, but revised fields and decis
   assert.notEqual(reviewSignature(after), reviewSignature({ ...updated, pins: { receipt: 'v2' } }))
   assert.notEqual(reviewSignature(after), reviewSignature({ ...updated, reviews: [] }))
   assert.notEqual(reviewSignature(before), reviewSignature({ ...before, modified: 2 }))
+})
+
+test('EA-001: revoking a member hands their open work to an eligible successor and keeps the history', () => {
+  let c = sample()
+  c.entries.push({ ...record(c), id: 'r2', name: 'Kumasi generator check', branch: 'Kumasi' })
+  c.entries.push({ ...record(c), id: 'gone', deleted: 1 })
+  c = switchMember(c, 'ama')
+  c = reviewRecord(c, 'r', 'Submit', 'Completed service')
+  c = switchMember(c, 'alex')
+  c = reviewRecord(c, 'r', 'Approve', 'Looks right')
+  const ama = c.team.members.find((m) => m.id === 'ama')
+  assert.deepEqual(openWork(c, 'Ama Mensah').map((e) => e.id).sort(), ['r', 'r2'])
+  assert.deepEqual(eligibleSuccessors(c, ama).map((m) => m.id).sort(), ['alex', 'mia'])
+  assert.throws(() => memberAction(c, 'ama', 'Revoke', 'ben'), /take over/)
+  // Mia works in Kumasi only: she takes the Kumasi item; the Osu item goes to the unassigned queue.
+  c = memberAction(c, 'ama', 'Revoke', 'mia')
+  const byId = (id) => c.entries.find((e) => e.id === id)
+  assert.equal(byId('r2').assignee, 'Mia Owusu')
+  assert.equal(byId('r').assignee, undefined)
+  assert.equal(byId('gone').assignee, 'Ama Mensah')
+  assert.deepEqual(
+    byId('r').handovers.map(({ from, to, by, reason }) => ({ from, to, by, reason })),
+    [{ from: 'Ama Mensah', to: undefined, by: 'Alex Morgan', reason: 'Access revoked' }],
+  )
+  assert.equal(byId('r2').handovers[0].to, 'Mia Owusu')
+  // Review history still names the original submitter and approver.
+  assert.deepEqual(byId('r').reviews.map((r) => r.by), ['Ama Mensah', 'Alex Morgan'])
+  assert.equal(reviewState(byId('r')), 'Approved')
+  assert.throws(() => switchMember(c, 'ama'), /unavailable/)
+  assert.equal(openWork(c, 'Ama Mensah').length, 0)
+  assert.match(c.team.activity[0].message, /moved 1 open item to Mia Owusu; 1 open item awaits reassignment/)
+  // A supervisor successor (all branches) takes everything.
+  let d = memberAction(sample(), 'ama', 'Revoke', 'alex')
+  assert.equal(d.entries.find((e) => e.id === 'r').assignee, 'Alex Morgan')
 })

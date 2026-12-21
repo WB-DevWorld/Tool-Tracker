@@ -39,6 +39,7 @@ export function reviewSignature(row?: Entry) {
   const { progress, occurrences, expenseLedger, modified, ...signed } = content
   return JSON.stringify(signed)
 }
+export type Handover = { at: number; from: string; to?: string; by: string; reason: string }
 export type CommunityCollection = {
   listed?: boolean
   contributions?: { tool: string; by: string }[]
@@ -163,17 +164,54 @@ export function inviteMember(
     'Invited ' + next.name + ' as ' + next.role + ' in ' + next.branch,
   )
 }
-export function memberAction(c: Catalog, key: string, action: 'Activate' | 'Revoke') {
+// Open work: entries in the team workspace still assigned to this person.
+export function openWork(c: Catalog, name: string) {
+  return c.entries.filter((e) => e.workspace !== 'personal' && !e.deleted && e.assignee === name)
+}
+// Who may take over: an active non-viewer other than the leaver, in the entry's branch or with all branches.
+export function eligibleSuccessors(c: Catalog, leaver: Member, entry?: Entry) {
+  return (c.team?.members ?? []).filter(
+    (m) =>
+      m.id !== leaver.id &&
+      m.state === 'Active' &&
+      m.role !== 'Viewer' &&
+      (!m.branch || !entry?.branch || m.branch === entry.branch),
+  )
+}
+export function memberAction(c: Catalog, key: string, action: 'Activate' | 'Revoke', successor?: string) {
   const t = supervisor(c),
     m = t.members.find((m) => m.id === key)
   if (!m || m.role === 'Supervisor' || m.id === t.current) throw Error('Choose a different member.')
   if (action === 'Activate' ? m.state !== 'Invited' : m.state === 'Revoked')
     throw Error('This action no longer applies.')
   const next: Member = { ...m, state: action === 'Activate' ? 'Active' : 'Revoked' }
+  const members = t.members.map((x) => (x === m ? next : x))
+  if (action === 'Activate') return stamp(c, { ...t, members }, 'Activated ' + next.name)
+  // Revoking never waits for a successor. Work the successor cannot take goes to the unassigned queue.
+  const heir = successor ? t.members.find((x) => x.id === successor) : undefined
+  if (successor && !eligibleSuccessors(c, m).some((x) => x.id === successor))
+    throw Error('Choose an active staff member or supervisor to take over.')
+  const by = identity(c).name,
+    at = Date.now(),
+    work = new Set(openWork(c, m.name).map((e) => e.id))
+  let moved = 0,
+    queued = 0
+  const entries = c.entries.map((e) => {
+    if (!work.has(e.id)) return e
+    const to = heir && eligibleSuccessors(c, m, e).some((x) => x.id === heir.id) ? heir.name : undefined
+    if (to) moved++
+    else queued++
+    const handover: Handover = { at, from: m.name, to, by, reason: 'Access revoked' }
+    return { ...e, assignee: to, handovers: [...(e.handovers ?? []), handover] } as Entry
+  })
+  const parts = [
+    moved ? 'moved ' + moved + ' open item' + (moved === 1 ? '' : 's') + ' to ' + heir?.name : '',
+    queued ? queued + ' open item' + (queued === 1 ? ' awaits' : 's await') + ' reassignment' : '',
+  ].filter(Boolean)
   return stamp(
-    c,
-    { ...t, members: t.members.map((x) => (x === m ? next : x)) },
-    (action === 'Activate' ? 'Activated ' : 'Revoked access for ') + next.name,
+    { ...c, entries },
+    { ...t, members },
+    'Revoked access for ' + next.name + (parts.length ? '; ' + parts.join('; ') : ''),
   )
 }
 export function changeAccess(
