@@ -8,15 +8,21 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   UseFilters,
 } from '@nestjs/common';
 
 import { Session } from '@thallesp/nestjs-better-auth';
 import type { UserSession } from '@thallesp/nestjs-better-auth';
 
-import { AcceptInput, RoleInput, WorkspaceInput } from './dto.js';
+import {
+  AcceptInput,
+  MemberRemovalQuery,
+  RoleInput,
+  WorkspaceInput,
+} from './dto.js';
 import { MembersService, workspaceBody } from './members.service.js';
-import { body, uuid } from './pipes.js';
+import { body, query, uuid } from './pipes.js';
 import { ProblemFilter } from './problem.js';
 
 // Organization workspaces: creation, members, roles and invitation links.
@@ -67,8 +73,14 @@ export class MembersController {
     @Session() session: UserSession,
     @Param('workspaceId', uuid) workspaceId: string,
     @Param('userId') memberId: string,
+    @Query(query) options: MemberRemovalQuery,
   ) {
-    await this.members.remove(workspaceId, session.user.id, memberId);
+    await this.members.remove(
+      workspaceId,
+      session.user.id,
+      memberId,
+      options.handTo,
+    );
   }
 
   @Post('workspaces/:workspaceId/invitations')

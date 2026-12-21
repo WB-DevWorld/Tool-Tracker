@@ -233,6 +233,8 @@ model Workspace {
   favorites     WorkspaceFavorite[]
   operations    WorkspaceOperation[]
   invitations   WorkspaceInvitation[]
+  templates     WorkspaceTemplate[]
+  records       WorkspaceRecord[]
 
   @@map("workspaces")
 }
@@ -482,4 +484,112 @@ enum LedgerAction {
   PAYMENT
   WAIVER
   REVERSAL
+}
+
+// A form definition. The template ID is stable; each published version is an
+// immutable copy of its fields, so older records keep the layout they used.
+model WorkspaceTemplate {
+  id             String    @id @default(uuid()) @db.Uuid
+  workspaceId    String    @db.Uuid
+  workspace      Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  revision       Int       @default(1)
+  version        Int       @default(1)
+  name           String    @db.VarChar(160)
+  archivedAt     DateTime?
+  createdById    String
+  idempotencyKey String    @db.Uuid
+  requestHash    String    @db.Char(64)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  versions WorkspaceTemplateVersion[]
+  records  WorkspaceRecord[]
+
+  @@unique([workspaceId, createdById, idempotencyKey])
+  @@index([workspaceId, updatedAt, id])
+  @@map("workspace_templates")
+}
+
+model WorkspaceTemplateVersion {
+  templateId     String            @db.Uuid
+  template       WorkspaceTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  version        Int
+  name           String            @db.VarChar(160)
+  fields         Json
+  createdById    String
+  // Replays of POST .../versions with the same key return the first result.
+  idempotencyKey String            @db.Uuid
+  requestHash    String            @db.Char(64)
+  createdAt      DateTime          @default(now())
+
+  @@id([templateId, version])
+  @@unique([templateId, createdById, idempotencyKey])
+  @@map("workspace_template_versions")
+}
+
+enum RecordStatus {
+  DRAFT
+  COMPLETE
+}
+
+// One filled-in form. Values are validated against the pinned template version.
+model WorkspaceRecord {
+  id              String            @id @default(uuid()) @db.Uuid
+  workspaceId     String            @db.Uuid
+  workspace       Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  templateId      String            @db.Uuid
+  template        WorkspaceTemplate @relation(fields: [templateId], references: [id], onDelete: NoAction)
+  templateVersion Int
+  revision        Int               @default(1)
+  name            String            @db.VarChar(160)
+  description     String            @default("") @db.VarChar(4000)
+  category        String            @db.VarChar(160)
+  department      String?           @db.VarChar(160)
+  values          Json
+  status          RecordStatus
+  // The member responsible for the next action. Null means the supervisor queue.
+  assigneeId      String?
+  archivedAt      DateTime?
+  createdById     String
+  idempotencyKey  String            @db.Uuid
+  requestHash     String            @db.Char(64)
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  revisions WorkspaceRecordRevision[]
+  handovers WorkspaceRecordHandover[]
+
+  @@unique([workspaceId, createdById, idempotencyKey])
+  @@index([workspaceId, updatedAt, id])
+  @@index([workspaceId, assigneeId])
+  @@map("workspace_records")
+}
+
+// Append-only history: one snapshot per saved revision.
+model WorkspaceRecordRevision {
+  recordId  String          @db.Uuid
+  record    WorkspaceRecord @relation(fields: [recordId], references: [id], onDelete: Cascade)
+  revision  Int
+  actorId   String
+  snapshot  Json
+  createdAt DateTime        @default(now())
+
+  @@id([recordId, revision])
+  @@map("workspace_record_revisions")
+}
+
+// Who handed a record's next action to whom, and why. Kept so attribution
+// stays readable after a member leaves or loses edit access.
+model WorkspaceRecordHandover {
+  id         String          @id @default(uuid()) @db.Uuid
+  recordId   String          @db.Uuid
+  record     WorkspaceRecord @relation(fields: [recordId], references: [id], onDelete: Cascade)
+  fromUserId String?
+  toUserId   String?
+  byUserId   String
+  reason     String          @db.VarChar(160)
+  createdAt  DateTime        @default(now())
+
+  @@index([recordId, createdAt])
+  @@map("workspace_record_handovers")
 }

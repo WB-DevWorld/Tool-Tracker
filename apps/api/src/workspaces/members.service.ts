@@ -14,6 +14,7 @@ import { recordActivity } from './activity.js';
 import type { RoleName, WorkspaceInput } from './dto.js';
 import { unavailable } from './paging.js';
 import { Problem } from './problem.js';
+import { assignable, releaseAssignments } from './records.service.js';
 import { currencyDigits } from './subscriptions.service.js';
 import { WorkspacesService } from './workspaces.service.js';
 
@@ -191,13 +192,29 @@ export class MembersService {
         where: { workspaceId_userId: { workspaceId, userId: memberId } },
         data: { role: roleToDb[role] },
       });
+      // A viewer cannot act, so their open records go to the supervisor queue.
+      if (role === 'Viewer')
+        await releaseAssignments(
+          tx,
+          workspaceId,
+          memberId,
+          userId,
+          'Role changed to Viewer',
+        );
       await recordActivity(tx, workspaceId, userId, 'member.role_changed');
       return { userId: memberId, role };
     });
   }
 
   // A supervisor removes anyone; any member can leave.
-  async remove(workspaceId: string, userId: string, memberId: string) {
+  // Their open records go to `handTo` when given, otherwise to the supervisor
+  // queue, so no work stays with someone who can no longer act on it.
+  async remove(
+    workspaceId: string,
+    userId: string,
+    memberId: string,
+    handTo?: string,
+  ) {
     if (memberId !== userId) await this.supervisor(workspaceId, userId);
     else await this.workspaces.role(workspaceId, userId);
     await this.organization(workspaceId);
@@ -205,10 +222,28 @@ export class MembersService {
       const supervisors = await this.supervisors(tx, workspaceId);
       if (supervisors.length === 1 && supervisors[0] === memberId)
         throw lastSupervisor();
+      if (
+        handTo &&
+        (handTo === memberId || !(await assignable(tx, workspaceId, handTo)))
+      )
+        throw new Problem(
+          422,
+          'VALIDATION_FAILED',
+          'Choose a member who can take over this work.',
+          [{ pointer: '/handTo', code: 'notAssignable' }],
+        );
       const { count } = await tx.workspaceMember.deleteMany({
         where: { workspaceId, userId: memberId },
       });
       if (!count) throw unavailable();
+      await releaseAssignments(
+        tx,
+        workspaceId,
+        memberId,
+        userId,
+        memberId === userId ? 'Member left' : 'Member removed',
+        handTo,
+      );
       // Favorites are personal and leave with the member.
       await tx.workspaceFavorite.deleteMany({
         where: { workspaceId, userId: memberId },

@@ -1498,6 +1498,16 @@
             "required": false
           },
           {
+            "name": "assignee",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "description": "me, none (the supervisor queue) or a member's user ID."
+          },
+          {
             "name": "cursor",
             "schema": {
               "type": "string"
@@ -5906,6 +5916,19 @@
               "Draft",
               "Complete"
             ]
+          },
+          "assigneeId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The member responsible for the next action. Null is the supervisor queue. Staff may only take a record or leave it unassigned; supervisors may assign any member who is not a viewer. Omit on update to keep the current assignee."
           }
         },
         "required": [
@@ -6000,6 +6023,25 @@
               "Draft",
               "Complete"
             ]
+          },
+          "assigneeId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The member responsible for the next action. Null is the supervisor queue. Staff may only take a record or leave it unassigned; supervisors may assign any member who is not a viewer. Omit on update to keep the current assignee."
+          },
+          "handovers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Handover"
+            }
           }
         },
         "required": [
@@ -6012,7 +6054,9 @@
           "templateId",
           "templateVersion",
           "values",
-          "status"
+          "status",
+          "assigneeId",
+          "handovers"
         ],
         "additionalProperties": false
       },
@@ -6654,6 +6698,51 @@
           "loggedReversals"
         ],
         "additionalProperties": false
+      },
+      "Handover": {
+        "type": "object",
+        "properties": {
+          "fromUserId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "toUserId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "byUserId": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 160
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "fromUserId",
+          "toUserId",
+          "byUserId",
+          "reason",
+          "at"
+        ],
+        "additionalProperties": false,
+        "description": "A change of assignee. Removing a member, leaving, or becoming a viewer hands their open records to a chosen member or the supervisor queue."
       }
     },
     "responses": {
