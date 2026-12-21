@@ -17,7 +17,8 @@ Take the first unfinished item after confirming it still applies. One PR at a ti
 - [x] Template field types, conditions and calculations match the tracker's template editor (2026-12-21).
 - [x] Records in Trash and favourites, template archive and featured fields under `/api/v2` (2026-12-21).
 - [x] Record follow-ups, departments, related items and template keys under `/api/v2` (2026-12-21).
-- [ ] Connect the tracker's Records and Templates views to `/api/v2` in real-user builds.
+- [x] Connect the tracker's Records and Templates views to `/api/v2` in real-user builds (2026-12-21). Expense payments and record approvals stay demo-only until their APIs land.
+- [ ] Expense payments on records under `/api/v2`, then turn on the Expenses view.
 - [ ] Calendar, reminders and reporting.
 - [ ] Retire `apps/web` once every capability is covered.
 

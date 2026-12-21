@@ -3081,6 +3081,31 @@ describe('compiled API against disposable PostgreSQL', () => {
       featured: ['result', 'technician'],
     });
     expect(shelved.body.archivedAt).toEqual(expect.any(String));
+    const listed = async (archived: boolean) =>
+      (
+        (await call(`${at}/templates?archived=${archived}`, lead)).body
+          .entries as { id: string }[]
+      ).map((entry) => entry.id);
+    expect(await listed(true)).toEqual([templateId]);
+    expect(await listed(false)).not.toContain(templateId);
+
+    // A form changed for one record is kept but never becomes the latest.
+    const own = await call(`${at}/templates/${templateId}/versions`, lead, {
+      method: 'POST',
+      body: { ...definition, name: 'Just this visit', recordOnly: true },
+      ifMatch: shelved.etag,
+    });
+    expect(own.status).toBe(201);
+    expect(own.body).toMatchObject({ version: 5, recordOnly: true });
+    expect(
+      (await call(`${at}/templates/${templateId}`, lead)).body,
+    ).toMatchObject({ version: 4, name: 'Service visit' });
+    const single = await call(`${at}/templates`, lead, {
+      method: 'POST',
+      body: { ...definition, name: 'One-off form', recordOnly: true },
+    });
+    expect(single.body).toMatchObject({ version: 1, recordOnly: true });
+    expect(await listed(false)).not.toContain(single.body.id);
     expect(
       (
         await call(`${at}/records`, lead, {
