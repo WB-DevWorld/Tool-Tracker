@@ -2771,6 +2771,84 @@ describe('compiled API against disposable PostgreSQL', () => {
     ).toHaveLength(4);
     expect((await call(recordAt, ama)).body.templateVersion).toBe(1);
 
+    // The server works out calculations itself and drops hidden fields.
+    const v3 = await call(`${at}/templates/${templateId}/versions`, lead, {
+      method: 'POST',
+      body: {
+        name: 'Service visit',
+        fields: [
+          { id: 'technician', label: 'Engineer', kind: 'text', required: true },
+          { id: 'paid', label: 'Paid', kind: 'checkbox', required: false },
+          {
+            id: 'receipt',
+            label: 'Receipt',
+            kind: 'file',
+            required: true,
+            showWhen: { source: 'paid', equals: 'true' },
+          },
+          {
+            id: 'lines',
+            label: 'Parts',
+            kind: 'group',
+            required: false,
+            children: [
+              { id: 'qty', label: 'Qty', kind: 'number', required: true },
+              {
+                id: 'price',
+                label: 'Price',
+                kind: 'money',
+                unit: 'GHS',
+                required: true,
+              },
+            ],
+          },
+          {
+            id: 'total',
+            label: 'Total',
+            kind: 'calculation',
+            unit: 'GHS',
+            required: false,
+            formula: {
+              mode: 'sumProduct',
+              left: 'qty',
+              right: 'price',
+              group: 'lines',
+            },
+          },
+        ],
+      },
+      ifMatch: v2.etag,
+    });
+    expect(v3.status).toBe(201);
+    const costed = await call(`${at}/records`, ama, {
+      method: 'POST',
+      body: record({
+        name: 'Costed visit',
+        templateVersion: 3,
+        values: {
+          technician: 'Abena',
+          paid: false,
+          receipt: 'ignored',
+          total: '1',
+          lines: [
+            {
+              rowId: crypto.randomUUID(),
+              values: { qty: '3', price: '12.50' },
+            },
+          ],
+        },
+      }),
+    });
+    expect(costed.status).toBe(201);
+    expect(costed.body.values).toEqual({
+      technician: 'Abena',
+      paid: false,
+      total: '37.50',
+      lines: [
+        expect.objectContaining({ values: { qty: '3', price: '12.50' } }),
+      ],
+    });
+
     // Removing Ama hands her open work to Mia and keeps the history.
     expect(
       (
@@ -2801,7 +2879,7 @@ describe('compiled API against disposable PostgreSQL', () => {
     expect((await call(recordAt, ama)).status).toBe(404);
     expect(
       (await call(`${at}/records?assignee=me`, mia)).body.entries as unknown[],
-    ).toHaveLength(2);
+    ).toHaveLength(3);
     const history = (await call(`${recordAt}/revisions`, lead)).body
       .entries as { revision: number; actorId: string }[];
     expect(history.map((entry) => entry.revision)).toEqual([2, 1]);
@@ -2822,7 +2900,7 @@ describe('compiled API against disposable PostgreSQL', () => {
     expect(
       (await call(`${at}/records?assignee=none`, lead)).body
         .entries as unknown[],
-    ).toHaveLength(2);
+    ).toHaveLength(3);
 
     // The supervisor assigns it to themselves; that is a recorded handover too.
     const taken = await call(recordAt, lead, {
