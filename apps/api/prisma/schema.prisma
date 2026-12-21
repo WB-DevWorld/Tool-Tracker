@@ -516,6 +516,8 @@ model WorkspaceTemplateVersion {
   version        Int
   name           String            @db.VarChar(160)
   fields         Json
+  // Top-level field ids shown on record cards, in order. Null shows the first two.
+  featured       Json?
   createdById    String
   // Replays of POST .../versions with the same key return the first result.
   idempotencyKey String            @db.Uuid

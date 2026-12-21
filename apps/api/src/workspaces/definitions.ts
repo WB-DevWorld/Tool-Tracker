@@ -521,3 +521,23 @@ export function checkValues(
     }
   return stored;
 }
+
+// Checks the fields chosen for record cards: plain top-level fields, each once.
+export function parseFeatured(
+  definition: Definition,
+  featured: string[] | null | undefined,
+): string[] | null {
+  if (featured === undefined || featured === null) return null;
+  const errors: ProblemField[] = [];
+  const seen = new Set<string>();
+  featured.forEach((id, index) => {
+    const def = definition.find((item) => item.id === id);
+    if (!def || def.kind === 'group')
+      errors.push({ pointer: `/featured/${index}`, code: 'source' });
+    else if (seen.has(id))
+      errors.push({ pointer: `/featured/${index}`, code: 'unique' });
+    seen.add(id);
+  });
+  if (errors.length) invalid(errors);
+  return featured;
+}

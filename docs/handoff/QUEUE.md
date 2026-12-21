@@ -15,6 +15,7 @@ Take the first unfinished item after confirming it still applies. One PR at a ti
 - [x] Templates, records and revisions under `/api/v2`, with assignees and handover of open work when a member leaves, is removed or becomes a viewer (2026-12-21).
 - [ ] Record approvals (submit, return, approve) under `/api/v2`.
 - [x] Template field types, conditions and calculations match the tracker's template editor (2026-12-21).
+- [x] Records in Trash and favourites, template archive and featured fields under `/api/v2` (2026-12-21).
 - [ ] Connect the tracker's Records and Templates views to `/api/v2` in real-user builds.
 - [ ] Calendar, reminders and reporting.
 - [ ] Retire `apps/web` once every capability is covered.

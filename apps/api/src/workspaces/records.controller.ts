@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Header,
   Headers,
@@ -22,6 +23,7 @@ import {
   PageQuery,
   RecordInput,
   RecordListQuery,
+  TemplateArchiveInput,
   TemplateInput,
   TemplateListQuery,
 } from './dto.js';
@@ -127,6 +129,43 @@ export class RecordsController {
     );
     etag(response, result.template.revision);
     return templateBody(result.template, result.version);
+  }
+
+  @Put('templates/:templateId/archived')
+  @Header('Cache-Control', 'private, no-store')
+  async archiveTemplate(
+    @Session() session: UserSession,
+    @Param('workspaceId', uuid) workspaceId: string,
+    @Param('templateId', uuid) templateId: string,
+    @Headers('if-match') ifMatch: string | undefined,
+    @Body(body) input: TemplateArchiveInput,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const result = await this.records.archiveTemplate(
+      workspaceId,
+      session.user.id,
+      templateId,
+      revision(ifMatch),
+      input.archived,
+    );
+    etag(response, result.template.revision);
+    return templateBody(result.template, result.version);
+  }
+
+  @Delete('records/:recordId')
+  @HttpCode(204)
+  async remove(
+    @Session() session: UserSession,
+    @Param('workspaceId', uuid) workspaceId: string,
+    @Param('recordId', uuid) recordId: string,
+    @Headers('if-match') ifMatch: string | undefined,
+  ) {
+    await this.records.removeRecord(
+      workspaceId,
+      session.user.id,
+      recordId,
+      revision(ifMatch),
+    );
   }
 
   @Get('records')
