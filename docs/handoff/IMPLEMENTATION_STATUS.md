@@ -9,6 +9,7 @@
   - The overview reports totals by currency, and options lists the labels already used.
 - Every `/api/v2` write checks membership, needs an Idempotency-Key on create and needs If-Match on change. Errors are returned as problem+json.
 - Templates and records (2026-12-21): supervisors publish templates; each version is immutable and records keep the version they were saved with. Record values are validated against that version (drafts may leave required fields empty). Every save adds a revision snapshot. Staff edit unassigned records and their own; supervisors edit any and assign work to any member who is not a viewer. When a member is removed, leaves or becomes a viewer, their open records move to a chosen member (`DELETE .../members/{id}?handTo=`) or the supervisor queue, with a handover entry (experience audit EA-001).
+- Template field types (2026-12-21): the server accepts every field type the tracker's template editor offers (text, long text, email, time, phone, web address, number, money with currency, percent, date with an optional due flag, checkbox, choice, link, file, group and calculation) and the same conditions (`showWhen`) and formulas. It applies the tracker's own checks to values, drops fields that a condition hides, and works out calculations itself, so a stored total can't disagree with its inputs.
 - Not yet built:
   - record approvals, archive and favorites for records
   - collections, shares and attachments under v2

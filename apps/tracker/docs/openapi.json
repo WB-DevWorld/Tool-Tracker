@@ -5575,13 +5575,23 @@
               "required": {
                 "type": "boolean"
               },
+              "showWhen": {
+                "$ref": "#/components/schemas/ShowWhen"
+              },
               "kind": {
                 "type": "string",
                 "enum": [
                   "text",
+                  "textarea",
+                  "email",
+                  "time",
+                  "tel",
+                  "url",
                   "number",
-                  "date",
-                  "checkbox"
+                  "percent",
+                  "checkbox",
+                  "link",
+                  "file"
                 ]
               }
             },
@@ -5607,6 +5617,89 @@
               },
               "required": {
                 "type": "boolean"
+              },
+              "showWhen": {
+                "$ref": "#/components/schemas/ShowWhen"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "date"
+                ]
+              },
+              "due": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "label",
+              "required",
+              "kind"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "required": {
+                "type": "boolean"
+              },
+              "showWhen": {
+                "$ref": "#/components/schemas/ShowWhen"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "money"
+                ]
+              },
+              "unit": {
+                "type": "string",
+                "enum": [
+                  "GHS",
+                  "USD",
+                  "EUR",
+                  "GBP",
+                  "NGN"
+                ],
+                "description": "Defaults to GHS."
+              }
+            },
+            "required": [
+              "id",
+              "label",
+              "required",
+              "kind"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "required": {
+                "type": "boolean"
+              },
+              "showWhen": {
+                "$ref": "#/components/schemas/ShowWhen"
               },
               "kind": {
                 "type": "string",
@@ -5635,7 +5728,8 @@
             ],
             "additionalProperties": false
           }
-        ]
+        ],
+        "description": "A field inside a group row, or at the top level. A group row cannot hold a calculation."
       },
       "Group": {
         "type": "object",
@@ -5665,6 +5759,9 @@
             },
             "minItems": 1,
             "maxItems": 25
+          },
+          "showWhen": {
+            "$ref": "#/components/schemas/ShowWhen"
           }
         },
         "required": [
@@ -5689,7 +5786,7 @@
             "items": {
               "oneOf": [
                 {
-                  "$ref": "#/components/schemas/Field"
+                  "$ref": "#/components/schemas/TopField"
                 },
                 {
                   "$ref": "#/components/schemas/Group"
@@ -5777,7 +5874,7 @@
             "items": {
               "oneOf": [
                 {
-                  "$ref": "#/components/schemas/Field"
+                  "$ref": "#/components/schemas/TopField"
                 },
                 {
                   "$ref": "#/components/schemas/Group"
@@ -6743,6 +6840,112 @@
         ],
         "additionalProperties": false,
         "description": "A change of assignee. Removing a member, leaving, or becoming a viewer hands their open records to a chosen member or the supervisor queue."
+      },
+      "ShowWhen": {
+        "type": "object",
+        "description": "The field shows only when its source field (a plain field beside it) has this value as text; a checkbox reads \"true\" or \"false\". Hidden values are not stored.",
+        "properties": {
+          "source": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+          },
+          "equals": {
+            "type": "string",
+            "maxLength": 160
+          }
+        },
+        "required": [
+          "source",
+          "equals"
+        ],
+        "additionalProperties": false
+      },
+      "Formula": {
+        "type": "object",
+        "description": "A declarative calculation, never an expression. multiply and percent read two numeric fields; sum and sumProduct total the rows of a group. The server works out the result and ignores any value a client sends for it.",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "multiply",
+              "percent",
+              "sum",
+              "sumProduct"
+            ]
+          },
+          "left": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+          },
+          "right": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+          },
+          "group": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+          }
+        },
+        "required": [
+          "mode",
+          "left"
+        ],
+        "additionalProperties": false
+      },
+      "TopField": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/Field"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "required": {
+                "type": "boolean"
+              },
+              "showWhen": {
+                "$ref": "#/components/schemas/ShowWhen"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "calculation"
+                ]
+              },
+              "unit": {
+                "type": "string",
+                "enum": [
+                  "GHS",
+                  "USD",
+                  "EUR",
+                  "GBP",
+                  "NGN"
+                ],
+                "description": "Defaults to GHS."
+              },
+              "formula": {
+                "$ref": "#/components/schemas/Formula"
+              }
+            },
+            "required": [
+              "id",
+              "label",
+              "required",
+              "kind",
+              "formula"
+            ],
+            "additionalProperties": false
+          }
+        ]
       }
     },
     "responses": {
