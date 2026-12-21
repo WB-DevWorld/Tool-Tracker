@@ -518,6 +518,13 @@ export class TemplateInput {
   featured?: string[] | null;
 }
 
+export class TemplateCreateInput extends TemplateInput {
+  // Fixed at creation and unique in the workspace.
+  @IsOptional()
+  @Matches(/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/)
+  key?: string;
+}
+
 export class TemplateArchiveInput {
   @IsBoolean()
   archived!: boolean;
@@ -599,6 +606,21 @@ export class RecordInput {
   @MaxLength(160)
   department?: string;
 
+  // Every department the record concerns. When given, the first is also
+  // stored as department.
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @Transform(({ value }: { value: unknown }) =>
+    Array.isArray(value)
+      ? value.map((item) => (typeof item === 'string' ? item.trim() : item))
+      : value,
+  )
+  @IsString({ each: true })
+  @MinLength(1, { each: true })
+  @MaxLength(160, { each: true })
+  departments?: string[];
+
   @IsUUID()
   templateId!: string;
 
@@ -612,6 +634,26 @@ export class RecordInput {
 
   @IsIn(RECORD_STATUS)
   status!: RecordStatusName;
+
+  // The follow-up, its progress and completed rounds are checked in
+  // followups.ts against the pinned template version.
+  @IsOptional()
+  @IsObject()
+  followUp?: Record<string, unknown> | null;
+
+  @IsOptional()
+  @IsObject()
+  progress?: Record<string, unknown> | null;
+
+  @IsOptional()
+  @IsArray()
+  occurrences?: unknown[];
+
+  // The tool, subscription or record this one was logged against.
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => TargetInput)
+  related?: TargetInput | null;
 
   // Omit to keep the current assignee (or, on create, the default). Null puts
   // the record in the supervisor queue.
