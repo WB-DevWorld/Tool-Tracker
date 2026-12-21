@@ -50,8 +50,8 @@ if [ "$(git -C "$STACK/src-next" rev-parse HEAD)" != "$head" ]; then
 fi
 
 build() {
-  docker build -q -f apps/api/Dockerfile -t "tooltrack-v03-api:$tag" "$STACK/src-next" &&
-    docker build -q -f apps/tracker/Dockerfile --build-arg NEXT_PUBLIC_TRACKER_STORE=server \
+  docker build -q -f "$STACK/src-next/apps/api/Dockerfile" -t "tooltrack-v03-api:$tag" "$STACK/src-next" &&
+    docker build -q -f "$STACK/src-next/apps/tracker/Dockerfile" --build-arg NEXT_PUBLIC_TRACKER_STORE=server \
       -t "tooltrack-v03-tracker:$tag" "$STACK/src-next"
 }
 if ! build >>"$STACK/build.log" 2>&1; then
