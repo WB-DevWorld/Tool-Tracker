@@ -1,0 +1,774 @@
+import { Injectable } from '@nestjs/common';
+
+import { PrismaService } from '../prisma/index.js';
+import {
+  Prisma,
+  RecordStatus,
+  WorkspaceRole,
+} from '../generated/prisma/client.js';
+
+import { recordActivity } from './activity.js';
+import {
+  type Definition,
+  checkValues,
+  parseDefinition,
+} from './definitions.js';
+import {
+  PAGE_DEFAULT,
+  type RecordInput,
+  type RecordListQuery,
+  type TemplateInput,
+  type TemplateListQuery,
+  type PageQuery,
+} from './dto.js';
+import { Problem } from './problem.js';
+import {
+  dateKey,
+  decodeCursor,
+  digest,
+  encodeCursor,
+  unavailable,
+} from './paging.js';
+import { WorkspacesService } from './workspaces.service.js';
+
+type TemplateRow = Prisma.WorkspaceTemplateGetPayload<object>;
+type VersionRow = Prisma.WorkspaceTemplateVersionGetPayload<object>;
+type RecordRow = Prisma.WorkspaceRecordGetPayload<{
+  include: { handovers: true };
+}>;
+
+export function templateBody(template: TemplateRow, version: VersionRow) {
+  return {
+    id: template.id,
+    revision: template.revision,
+    updatedAt: template.updatedAt.toISOString(),
+    archivedAt: template.archivedAt?.toISOString() ?? null,
+    version: version.version,
+    name: version.name,
+    fields: version.fields as Definition,
+  };
+}
+
+export function recordBody(record: RecordRow) {
+  return {
+    id: record.id,
+    revision: record.revision,
+    updatedAt: record.updatedAt.toISOString(),
+    archivedAt: record.archivedAt?.toISOString() ?? null,
+    name: record.name,
+    description: record.description,
+    category: record.category,
+    ...(record.department ? { department: record.department } : {}),
+    templateId: record.templateId,
+    templateVersion: record.templateVersion,
+    values: record.values,
+    status: record.status === RecordStatus.COMPLETE ? 'Complete' : 'Draft',
+    assigneeId: record.assigneeId,
+    handovers: record.handovers.map((handover) => ({
+      fromUserId: handover.fromUserId,
+      toUserId: handover.toUserId,
+      byUserId: handover.byUserId,
+      reason: handover.reason,
+      at: handover.createdAt.toISOString(),
+    })),
+  };
+}
+
+const withHandovers = {
+  handovers: {
+    orderBy: [{ createdAt: 'asc' as const }, { id: 'asc' as const }],
+  },
+};
+
+function reused(): never {
+  throw new Problem(
+    409,
+    'IDEMPOTENCY_KEY_REUSED',
+    'This Idempotency-Key was already used for a different request.',
+  );
+}
+const duplicate = (error: unknown) =>
+  error instanceof Prisma.PrismaClientKnownRequestError &&
+  error.code === 'P2002';
+
+// The saved form of a record, as kept in its revision history.
+function snapshot(
+  record: Prisma.WorkspaceRecordGetPayload<object>,
+  assigneeId: string | null,
+): Prisma.InputJsonValue {
+  return {
+    name: record.name,
+    description: record.description,
+    category: record.category,
+    ...(record.department ? { department: record.department } : {}),
+    templateId: record.templateId,
+    templateVersion: record.templateVersion,
+    values: record.values as Prisma.InputJsonValue,
+    status: record.status === RecordStatus.COMPLETE ? 'Complete' : 'Draft',
+    assigneeId,
+  };
+}
+
+function inputSnapshot(
+  input: RecordInput,
+  values: unknown,
+  assigneeId: string | null,
+): Prisma.InputJsonValue {
+  return {
+    name: input.name,
+    description: input.description ?? '',
+    category: input.category,
+    ...(input.department ? { department: input.department } : {}),
+    templateId: input.templateId,
+    templateVersion: input.templateVersion,
+    values: values as Prisma.InputJsonValue,
+    status: input.status,
+    assigneeId,
+  };
+}
+
+// Moves a member's open records off them, to `handTo` if that member can act
+// or to the unassigned supervisor queue, and records why. Runs inside the
+// caller's transaction so access and assignments change together.
+export async function releaseAssignments(
+  tx: Prisma.TransactionClient,
+  workspaceId: string,
+  memberId: string,
+  byUserId: string,
+  reason: string,
+  handTo?: string,
+) {
+  const open = await tx.workspaceRecord.findMany({
+    where: { workspaceId, assigneeId: memberId, archivedAt: null },
+  });
+  if (!open.length) return 0;
+  const ids = open.map(({ id }) => id);
+  const assigneeId = handTo ?? null;
+  // Each handover is a new revision, so stale edits are refused and the
+  // revision history stays continuous.
+  for (const record of open) {
+    await tx.workspaceRecord.update({
+      where: { id: record.id },
+      data: { assigneeId, revision: { increment: 1 } },
+    });
+    await tx.workspaceRecordRevision.create({
+      data: {
+        recordId: record.id,
+        revision: record.revision + 1,
+        actorId: byUserId,
+        snapshot: snapshot(record, assigneeId),
+      },
+    });
+  }
+  await tx.workspaceRecordHandover.createMany({
+    data: ids.map((recordId) => ({
+      recordId,
+      fromUserId: memberId,
+      toUserId: assigneeId,
+      byUserId,
+      reason,
+    })),
+  });
+  for (const id of ids)
+    await recordActivity(tx, workspaceId, byUserId, 'record.handed-over', {
+      kind: 'record',
+      id,
+    });
+  return ids.length;
+}
+
+// A member who can take over work: anyone in the workspace except a viewer.
+export async function assignable(
+  tx: Prisma.TransactionClient,
+  workspaceId: string,
+  userId: string,
+) {
+  const member = await tx.workspaceMember.findUnique({
+    where: { workspaceId_userId: { workspaceId, userId } },
+    select: { role: true },
+  });
+  return !!member && member.role !== WorkspaceRole.VIEWER;
+}
+
+@Injectable()
+export class RecordsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly workspaces: WorkspacesService,
+  ) {}
+
+  private async designer(workspaceId: string, userId: string) {
+    if (
+      (await this.workspaces.role(workspaceId, userId)) !==
+      WorkspaceRole.SUPERVISOR
+    )
+      throw new Problem(403);
+  }
+
+  // ---- Templates ----
+
+  async listTemplates(
+    workspaceId: string,
+    userId: string,
+    query: TemplateListQuery,
+  ) {
+    await this.workspaces.role(workspaceId, userId);
+    const limit = query.limit ?? PAGE_DEFAULT;
+    const scope = digest(['templates', userId, workspaceId, query.q]).slice(
+      0,
+      24,
+    );
+    const filters: Prisma.WorkspaceTemplateWhereInput[] = [
+      { workspaceId, archivedAt: null },
+    ];
+    if (query.q)
+      filters.push({ name: { contains: query.q, mode: 'insensitive' } });
+    if (query.cursor) {
+      const [key, id] = decodeCursor(query.cursor, scope);
+      filters.push({
+        OR: [
+          { updatedAt: { lt: dateKey(key) } },
+          { updatedAt: dateKey(key), id: { lt: id } },
+        ],
+      });
+    }
+    const rows = await this.prisma.workspaceTemplate.findMany({
+      where: { AND: filters },
+      orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+      take: limit + 1,
+    });
+    const page = rows.slice(0, limit);
+    const versions = await this.prisma.workspaceTemplateVersion.findMany({
+      where: {
+        OR: page.map((row) => ({ templateId: row.id, version: row.version })),
+      },
+    });
+    const byId = new Map(versions.map((row) => [row.templateId, row]));
+    const last = page.at(-1);
+    return {
+      entries: page.flatMap((row) => {
+        const version = byId.get(row.id);
+        return version ? [templateBody(row, version)] : [];
+      }),
+      ...(rows.length > limit && last
+        ? {
+            nextCursor: encodeCursor(scope, [
+              last.updatedAt.toISOString(),
+              last.id,
+            ]),
+          }
+        : {}),
+    };
+  }
+
+  async getTemplate(
+    workspaceId: string,
+    userId: string,
+    templateId: string,
+    version?: number,
+  ) {
+    await this.workspaces.role(workspaceId, userId);
+    const template = await this.prisma.workspaceTemplate.findFirst({
+      where: { id: templateId, workspaceId },
+    });
+    if (!template) throw unavailable();
+    const row = await this.prisma.workspaceTemplateVersion.findUnique({
+      where: {
+        templateId_version: {
+          templateId,
+          version: version ?? template.version,
+        },
+      },
+    });
+    if (!row) throw unavailable();
+    return { template, version: row };
+  }
+
+  async createTemplate(
+    workspaceId: string,
+    userId: string,
+    idempotencyKey: string,
+    input: TemplateInput,
+  ) {
+    await this.designer(workspaceId, userId);
+    const fields = parseDefinition(input.fields);
+    const requestHash = digest({ name: input.name, fields });
+    const replay = async () => {
+      const earlier = await this.prisma.workspaceTemplate.findUnique({
+        where: {
+          workspaceId_createdById_idempotencyKey: {
+            workspaceId,
+            createdById: userId,
+            idempotencyKey,
+          },
+        },
+      });
+      if (!earlier) return undefined;
+      if (earlier.requestHash !== requestHash) reused();
+      return this.getTemplate(workspaceId, userId, earlier.id, 1);
+    };
+    const earlier = await replay();
+    if (earlier) return earlier;
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const template = await tx.workspaceTemplate.create({
+          data: {
+            workspaceId,
+            name: input.name,
+            createdById: userId,
+            idempotencyKey,
+            requestHash,
+            versions: {
+              create: {
+                version: 1,
+                name: input.name,
+                fields: fields as Prisma.InputJsonValue,
+                createdById: userId,
+                idempotencyKey,
+                requestHash,
+              },
+            },
+          },
+          include: { versions: true },
+        });
+        await recordActivity(tx, workspaceId, userId, 'template.created');
+        return { template, version: template.versions[0] };
+      });
+    } catch (error) {
+      if (duplicate(error)) {
+        const raced = await replay();
+        if (raced) return raced;
+      }
+      throw error;
+    }
+  }
+
+  // Appends a version. Existing records keep the version they were saved with.
+  async addVersion(
+    workspaceId: string,
+    userId: string,
+    templateId: string,
+    expectedRevision: number,
+    idempotencyKey: string,
+    input: TemplateInput,
+  ) {
+    await this.designer(workspaceId, userId);
+    const fields = parseDefinition(input.fields);
+    const requestHash = digest({ name: input.name, fields });
+    const replay = async () => {
+      const earlier = await this.prisma.workspaceTemplateVersion.findUnique({
+        where: {
+          templateId_createdById_idempotencyKey: {
+            templateId,
+            createdById: userId,
+            idempotencyKey,
+          },
+        },
+      });
+      if (!earlier) return undefined;
+      if (earlier.requestHash !== requestHash) reused();
+      return this.getTemplate(workspaceId, userId, templateId, earlier.version);
+    };
+    const earlier = await replay();
+    if (earlier) return earlier;
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const current = await tx.workspaceTemplate.findFirst({
+          where: { id: templateId, workspaceId },
+        });
+        if (!current) throw unavailable();
+        const { count } = await tx.workspaceTemplate.updateMany({
+          where: { id: templateId, revision: expectedRevision },
+          data: {
+            name: input.name,
+            version: { increment: 1 },
+            revision: { increment: 1 },
+          },
+        });
+        if (!count) throw new Problem(412);
+        const template = await tx.workspaceTemplate.findUniqueOrThrow({
+          where: { id: templateId },
+        });
+        const version = await tx.workspaceTemplateVersion.create({
+          data: {
+            templateId,
+            version: template.version,
+            name: input.name,
+            fields: fields as Prisma.InputJsonValue,
+            createdById: userId,
+            idempotencyKey,
+            requestHash,
+          },
+        });
+        await recordActivity(tx, workspaceId, userId, 'template.versioned');
+        return { template, version };
+      });
+    } catch (error) {
+      if (duplicate(error)) {
+        const raced = await replay();
+        if (raced) return raced;
+      }
+      throw error;
+    }
+  }
+
+  // ---- Records ----
+
+  // Supervisors edit any record. Staff edit unassigned records and their own.
+  private async canEdit(
+    workspaceId: string,
+    userId: string,
+    assigneeId: string | null,
+  ) {
+    const role = await this.workspaces.role(workspaceId, userId);
+    if (role === WorkspaceRole.VIEWER) throw new Problem(403);
+    if (role === WorkspaceRole.STAFF && assigneeId && assigneeId !== userId)
+      throw new Problem(
+        403,
+        'ASSIGNED_ELSEWHERE',
+        'This record is assigned to someone else.',
+      );
+    return role;
+  }
+
+  // Staff may take a record or leave it unassigned; supervisors may give it to
+  // anyone who can act on it.
+  private async checkAssignee(
+    tx: Prisma.TransactionClient,
+    workspaceId: string,
+    userId: string,
+    role: WorkspaceRole,
+    assigneeId: string | null,
+  ) {
+    if (!assigneeId) return;
+    if (role === WorkspaceRole.STAFF && assigneeId !== userId)
+      throw new Problem(
+        403,
+        'FORBIDDEN',
+        'Only a supervisor can assign work to someone else.',
+      );
+    if (!(await assignable(tx, workspaceId, assigneeId)))
+      throw new Problem(
+        422,
+        'VALIDATION_FAILED',
+        'Some fields need attention.',
+        [{ pointer: '/assigneeId', code: 'notAssignable' }],
+      );
+  }
+
+  private async pinned(
+    tx: Prisma.TransactionClient,
+    workspaceId: string,
+    input: RecordInput,
+  ) {
+    const version = await tx.workspaceTemplateVersion.findFirst({
+      where: {
+        templateId: input.templateId,
+        version: input.templateVersion,
+        template: { workspaceId },
+      },
+    });
+    if (!version)
+      throw new Problem(
+        422,
+        'VALIDATION_FAILED',
+        'Some fields need attention.',
+        [{ pointer: '/templateVersion', code: 'unknownTemplate' }],
+      );
+    return checkValues(
+      version.fields as Definition,
+      input.values,
+      input.status === 'Complete',
+    );
+  }
+
+  private fields(input: RecordInput, values: unknown) {
+    return {
+      name: input.name,
+      description: input.description ?? '',
+      category: input.category,
+      department: input.department ?? null,
+      templateId: input.templateId,
+      templateVersion: input.templateVersion,
+      values: values as Prisma.InputJsonValue,
+      status:
+        input.status === 'Complete'
+          ? RecordStatus.COMPLETE
+          : RecordStatus.DRAFT,
+    };
+  }
+
+  async listRecords(
+    workspaceId: string,
+    userId: string,
+    query: RecordListQuery,
+  ) {
+    await this.workspaces.role(workspaceId, userId);
+    const limit = query.limit ?? PAGE_DEFAULT;
+    const sort = query.sort ?? 'modified';
+    const filters: Prisma.WorkspaceRecordWhereInput[] = [
+      { workspaceId },
+      { archivedAt: query.archived ? { not: null } : null },
+    ];
+    if (query.q)
+      filters.push({
+        OR: [
+          { name: { contains: query.q, mode: 'insensitive' } },
+          { description: { contains: query.q, mode: 'insensitive' } },
+        ],
+      });
+    if (query.category) filters.push({ category: query.category });
+    if (query.department) filters.push({ department: query.department });
+    if (query.templateId) filters.push({ templateId: query.templateId });
+    if (query.status)
+      filters.push({
+        status:
+          query.status === 'Complete'
+            ? RecordStatus.COMPLETE
+            : RecordStatus.DRAFT,
+      });
+    if (query.assignee)
+      filters.push({
+        assigneeId:
+          query.assignee === 'me'
+            ? userId
+            : query.assignee === 'none'
+              ? null
+              : query.assignee,
+      });
+    const { q, category, department, templateId, status, archived, assignee } =
+      query;
+    const scope = digest([
+      'records',
+      userId,
+      workspaceId,
+      { q, category, department, templateId, status, archived, assignee, sort },
+    ]).slice(0, 24);
+    if (query.cursor) {
+      const [key, id] = decodeCursor(query.cursor, scope);
+      filters.push(
+        sort === 'name'
+          ? { OR: [{ name: { gt: key } }, { name: key, id: { gt: id } }] }
+          : {
+              OR: [
+                { updatedAt: { lt: dateKey(key) } },
+                { updatedAt: dateKey(key), id: { lt: id } },
+              ],
+            },
+      );
+    }
+    const rows = await this.prisma.workspaceRecord.findMany({
+      where: { AND: filters },
+      include: withHandovers,
+      orderBy:
+        sort === 'name'
+          ? [{ name: 'asc' }, { id: 'asc' }]
+          : [{ updatedAt: 'desc' }, { id: 'desc' }],
+      take: limit + 1,
+    });
+    const page = rows.slice(0, limit);
+    const last = page.at(-1);
+    return {
+      entries: page.map(recordBody),
+      ...(rows.length > limit && last
+        ? {
+            nextCursor: encodeCursor(scope, [
+              sort === 'name' ? last.name : last.updatedAt.toISOString(),
+              last.id,
+            ]),
+          }
+        : {}),
+    };
+  }
+
+  async getRecord(workspaceId: string, userId: string, recordId: string) {
+    await this.workspaces.role(workspaceId, userId);
+    const record = await this.prisma.workspaceRecord.findFirst({
+      where: { id: recordId, workspaceId },
+      include: withHandovers,
+    });
+    if (!record) throw unavailable();
+    return record;
+  }
+
+  async createRecord(
+    workspaceId: string,
+    userId: string,
+    idempotencyKey: string,
+    input: RecordInput,
+  ) {
+    const role = await this.canEdit(workspaceId, userId, null);
+    // Staff own what they create unless they leave it for the supervisor queue.
+    const assigneeId =
+      input.assigneeId === undefined
+        ? role === WorkspaceRole.STAFF
+          ? userId
+          : null
+        : input.assigneeId;
+    const requestHash = digest(inputSnapshot(input, input.values, assigneeId));
+    const replay = async () => {
+      const earlier = await this.prisma.workspaceRecord.findUnique({
+        where: {
+          workspaceId_createdById_idempotencyKey: {
+            workspaceId,
+            createdById: userId,
+            idempotencyKey,
+          },
+        },
+        include: withHandovers,
+      });
+      if (!earlier) return undefined;
+      if (earlier.requestHash !== requestHash) reused();
+      return earlier;
+    };
+    const earlier = await replay();
+    if (earlier) return earlier;
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        await this.checkAssignee(tx, workspaceId, userId, role, assigneeId);
+        const values = await this.pinned(tx, workspaceId, input);
+        const template = await tx.workspaceTemplate.findFirst({
+          where: { id: input.templateId, workspaceId },
+          select: { archivedAt: true },
+        });
+        if (template?.archivedAt)
+          throw new Problem(
+            409,
+            'TEMPLATE_ARCHIVED',
+            'This template is archived.',
+          );
+        const data = this.fields(input, values);
+        const record = await tx.workspaceRecord.create({
+          data: {
+            ...data,
+            workspaceId,
+            assigneeId,
+            createdById: userId,
+            idempotencyKey,
+            requestHash,
+            revisions: {
+              create: {
+                revision: 1,
+                actorId: userId,
+                snapshot: inputSnapshot(input, values, assigneeId),
+              },
+            },
+          },
+          include: withHandovers,
+        });
+        await recordActivity(tx, workspaceId, userId, 'record.created', {
+          kind: 'record',
+          id: record.id,
+        });
+        return record;
+      });
+    } catch (error) {
+      if (duplicate(error)) {
+        const raced = await replay();
+        if (raced) return raced;
+      }
+      throw error;
+    }
+  }
+
+  async updateRecord(
+    workspaceId: string,
+    userId: string,
+    recordId: string,
+    expectedRevision: number,
+    input: RecordInput,
+  ) {
+    await this.prisma.$transaction(async (tx) => {
+      const current = await tx.workspaceRecord.findFirst({
+        where: { id: recordId, workspaceId },
+      });
+      if (!current) {
+        await this.workspaces.role(workspaceId, userId);
+        throw unavailable();
+      }
+      const role = await this.canEdit(workspaceId, userId, current.assigneeId);
+      if (current.revision !== expectedRevision) throw new Problem(412);
+      if (input.templateId !== current.templateId)
+        throw new Problem(
+          422,
+          'VALIDATION_FAILED',
+          'Some fields need attention.',
+          [{ pointer: '/templateId', code: 'immutable' }],
+        );
+      const assigneeId =
+        input.assigneeId === undefined ? current.assigneeId : input.assigneeId;
+      if (assigneeId !== current.assigneeId)
+        await this.checkAssignee(tx, workspaceId, userId, role, assigneeId);
+      const values = await this.pinned(tx, workspaceId, input);
+      const { count } = await tx.workspaceRecord.updateMany({
+        where: { id: recordId, workspaceId, revision: expectedRevision },
+        data: {
+          ...this.fields(input, values),
+          assigneeId,
+          revision: { increment: 1 },
+        },
+      });
+      if (!count) throw new Problem(412);
+      await tx.workspaceRecordRevision.create({
+        data: {
+          recordId,
+          revision: expectedRevision + 1,
+          actorId: userId,
+          snapshot: inputSnapshot(input, values, assigneeId),
+        },
+      });
+      if (assigneeId !== current.assigneeId)
+        await tx.workspaceRecordHandover.create({
+          data: {
+            recordId,
+            fromUserId: current.assigneeId,
+            toUserId: assigneeId,
+            byUserId: userId,
+            reason: 'Reassigned',
+          },
+        });
+      await recordActivity(tx, workspaceId, userId, 'record.updated', {
+        kind: 'record',
+        id: recordId,
+      });
+    });
+    return this.getRecord(workspaceId, userId, recordId);
+  }
+
+  async revisions(
+    workspaceId: string,
+    userId: string,
+    recordId: string,
+    query: PageQuery,
+  ) {
+    await this.getRecord(workspaceId, userId, recordId);
+    const limit = query.limit ?? PAGE_DEFAULT;
+    const scope = digest(['record-revisions', userId, recordId]).slice(0, 24);
+    const before = query.cursor
+      ? Number(decodeCursor(query.cursor, scope)[0])
+      : undefined;
+    const rows = await this.prisma.workspaceRecordRevision.findMany({
+      where: {
+        recordId,
+        ...(before !== undefined && Number.isInteger(before)
+          ? { revision: { lt: before } }
+          : {}),
+      },
+      orderBy: { revision: 'desc' },
+      take: limit + 1,
+    });
+    const page = rows.slice(0, limit);
+    const last = page.at(-1);
+    return {
+      entries: page.map((row) => ({
+        revision: row.revision,
+        createdAt: row.createdAt.toISOString(),
+        actorId: row.actorId,
+        snapshot: row.snapshot,
+      })),
+      ...(rows.length > limit && last
+        ? { nextCursor: encodeCursor(scope, [String(last.revision), recordId]) }
+        : {}),
+    };
+  }
+}

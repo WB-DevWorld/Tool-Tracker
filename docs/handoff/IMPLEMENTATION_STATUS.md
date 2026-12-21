@@ -8,10 +8,10 @@
   - Payments are append-only and corrected with reversals. Renewal confirmation advances the schedule.
   - The overview reports totals by currency, and options lists the labels already used.
 - Every `/api/v2` write checks membership, needs an Idempotency-Key on create and needs If-Match on change. Errors are returned as problem+json.
+- Templates and records (2026-12-21): supervisors publish templates; each version is immutable and records keep the version they were saved with. Record values are validated against that version (drafts may leave required fields empty). Every save adds a revision snapshot. Staff edit unassigned records and their own; supervisors edit any and assign work to any member who is not a viewer. When a member is removed, leaves or becomes a viewer, their open records move to a chosen member (`DELETE .../members/{id}?handTo=`) or the supervisor queue, with a handover entry (experience audit EA-001).
 - Not yet built:
-  - organization workspace creation and invitations
-  - activity, archive and favorites
-  - records, templates, collections, shares and attachments under v2
+  - record approvals, archive and favorites for records
+  - collections, shares and attachments under v2
   - the tracker server store and sign-in
 - Public collections (v1):
   - Only the owner edits, deletes or removes tools.

@@ -9,6 +9,8 @@ import { OrganizeService } from './organize.service.js';
 import { OverviewService } from './overview.service.js';
 import { PaymentsController } from './payments.controller.js';
 import { PaymentsService } from './payments.service.js';
+import { RecordsController } from './records.controller.js';
+import { RecordsService } from './records.service.js';
 import { SubscriptionsController } from './subscriptions.controller.js';
 import { SubscriptionsService } from './subscriptions.service.js';
 import { WorkspacesController } from './workspaces.controller.js';
@@ -22,6 +24,7 @@ import { WorkspacesService } from './workspaces.service.js';
     PaymentsController,
     OrganizeController,
     MembersController,
+    RecordsController,
   ],
   providers: [
     WorkspacesService,
@@ -30,6 +33,7 @@ import { WorkspacesService } from './workspaces.service.js';
     OverviewService,
     OrganizeService,
     MembersService,
+    RecordsService,
   ],
   exports: [WorkspacesService],
 })

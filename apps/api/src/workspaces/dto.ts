@@ -7,6 +7,7 @@ import {
   IsDefined,
   IsIn,
   IsInt,
+  IsObject,
   IsOptional,
   IsString,
   IsUrl,
@@ -481,4 +482,134 @@ export class AcceptInput {
   @MinLength(20)
   @MaxLength(200)
   token!: string;
+}
+
+// ---- Templates and records ----
+
+export const RECORD_STATUS = ['Draft', 'Complete'] as const;
+export type RecordStatusName = (typeof RECORD_STATUS)[number];
+
+export class TemplateListQuery extends PageQuery {
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(200)
+  q?: string;
+}
+
+// The fields are checked in definitions.ts, which reports each problem with a
+// JSON pointer.
+export class TemplateInput {
+  @Transform(trim)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(160)
+  name!: string;
+
+  @IsArray()
+  fields!: unknown[];
+}
+
+export class RecordListQuery extends PageQuery {
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(200)
+  q?: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(160)
+  category?: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(160)
+  department?: string;
+
+  @IsOptional()
+  @IsUUID()
+  templateId?: string;
+
+  @IsOptional()
+  @IsIn(RECORD_STATUS)
+  status?: RecordStatusName;
+
+  @IsOptional()
+  @Transform(flag)
+  @IsIn([true, false])
+  archived?: boolean;
+
+  @IsOptional()
+  @IsIn(SORT)
+  sort?: (typeof SORT)[number];
+
+  // "me", "none" (the supervisor queue) or a member's user ID.
+  @IsOptional()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(200)
+  assignee?: string;
+}
+
+export class RecordInput {
+  @Transform(trim)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(160)
+  name!: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(4000)
+  description?: string;
+
+  @Transform(trim)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(160)
+  category!: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(160)
+  department?: string;
+
+  @IsUUID()
+  templateId!: string;
+
+  @IsInt()
+  @Min(1)
+  templateVersion!: number;
+
+  // Checked against the pinned template version in definitions.ts.
+  @IsObject()
+  values!: Record<string, unknown>;
+
+  @IsIn(RECORD_STATUS)
+  status!: RecordStatusName;
+
+  // Omit to keep the current assignee (or, on create, the default). Null puts
+  // the record in the supervisor queue.
+  @IsOptional()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(200)
+  assigneeId?: string | null;
+}
+
+export class MemberRemovalQuery {
+  // Who takes over the leaving member's open records. Omit to leave them in
+  // the supervisor queue.
+  @IsOptional()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(200)
+  handTo?: string;
 }

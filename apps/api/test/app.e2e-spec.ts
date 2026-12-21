@@ -2526,6 +2526,317 @@ describe('compiled API against disposable PostgreSQL', () => {
     ).toBe('PERSONAL_WORKSPACE');
   });
 
+  it('keeps template versions, validates records and hands over open work when access ends', async () => {
+    const users: string[] = [];
+    for (const [name, ip] of [
+      ['Supervisor', '192.0.2.71'],
+      ['Ama', '192.0.2.72'],
+      ['Mia', '192.0.2.73'],
+      ['Ben', '192.0.2.74'],
+    ]) {
+      cookie = '';
+      const response = await post(
+        'sign-up/email',
+        {
+          email: `${name.toLowerCase()}-${crypto.randomUUID()}@example.com`,
+          password,
+          name,
+        },
+        ip,
+      );
+      expect(response.ok).toBe(true);
+      users.push(cookie);
+    }
+    const [lead, ama, mia, ben] = users;
+    const call = async (
+      path: string,
+      actor: string,
+      init: {
+        method?: string;
+        body?: object;
+        key?: string;
+        ifMatch?: string;
+      } = {},
+    ) => {
+      const response = await fetch(`${base}/api/v2${path}`, {
+        method: init.method ?? 'GET',
+        headers: {
+          origin: base,
+          cookie: actor,
+          ...(init.body ? { 'content-type': 'application/json' } : {}),
+          ...(init.method === 'POST'
+            ? { 'idempotency-key': init.key ?? crypto.randomUUID() }
+            : {}),
+          ...(init.ifMatch ? { 'if-match': init.ifMatch } : {}),
+        },
+        body: init.body ? JSON.stringify(init.body) : undefined,
+      });
+      const text = await response.text();
+      return {
+        status: response.status,
+        etag: response.headers.get('etag') ?? '',
+        body: (text ? JSON.parse(text) : {}) as Record<string, unknown>,
+      };
+    };
+    const workspace = await call('/workspaces', lead, {
+      method: 'POST',
+      body: { name: 'Studio North', timeZone: 'Africa/Accra' },
+    });
+    const at = `/workspaces/${String(workspace.body.id)}`;
+    for (const [actor, role] of [
+      [ama, 'Staff'],
+      [mia, 'Staff'],
+      [ben, 'Viewer'],
+    ]) {
+      const invitation = await call(`${at}/invitations`, lead, {
+        method: 'POST',
+        body: { role },
+      });
+      expect(
+        (
+          await call('/invitations/accept', actor, {
+            method: 'POST',
+            body: { token: invitation.body.token },
+          })
+        ).status,
+      ).toBe(200);
+    }
+    const members = (await call(`${at}/members`, lead)).body.entries as {
+      userId: string;
+      name: string;
+    }[];
+    const id = (name: string) => members.find((m) => m.name === name)!.userId;
+
+    // Only a supervisor designs templates, and the fields are validated.
+    const definition = {
+      name: 'Service visit',
+      fields: [
+        { id: 'technician', label: 'Technician', kind: 'text', required: true },
+        { id: 'due', label: 'Next service', kind: 'date', required: false },
+        {
+          id: 'result',
+          label: 'Result',
+          kind: 'choice',
+          required: true,
+          options: ['Passed', 'Needs parts'],
+        },
+        {
+          id: 'parts',
+          label: 'Parts',
+          kind: 'group',
+          required: false,
+          children: [
+            { id: 'item', label: 'Part', kind: 'text', required: true },
+            { id: 'qty', label: 'Quantity', kind: 'number', required: true },
+          ],
+        },
+      ],
+    };
+    expect(
+      (await call(`${at}/templates`, ama, { method: 'POST', body: definition }))
+        .status,
+    ).toBe(403);
+    const bad = await call(`${at}/templates`, lead, {
+      method: 'POST',
+      body: {
+        name: 'Broken',
+        fields: [
+          { id: 'a', label: 'A', kind: 'text', required: true },
+          { id: 'a', label: 'B', kind: 'text', required: true },
+          { id: 'c', label: 'C', kind: 'colour', required: true },
+        ],
+      },
+    });
+    expect(bad.status).toBe(422);
+    expect(bad.body.errors).toEqual(
+      expect.arrayContaining([
+        { pointer: '/fields/2/kind', code: 'isIn' },
+        { pointer: '/fields/1/id', code: 'unique' },
+      ]),
+    );
+    const key = crypto.randomUUID();
+    const template = await call(`${at}/templates`, lead, {
+      method: 'POST',
+      body: definition,
+      key,
+    });
+    expect(template.status).toBe(201);
+    expect(template.body).toMatchObject({ version: 1, revision: 1 });
+    const replay = await call(`${at}/templates`, lead, {
+      method: 'POST',
+      body: definition,
+      key,
+    });
+    expect(replay.body.id).toBe(template.body.id);
+    const templateId = String(template.body.id);
+
+    // A staff record needs complete values only when marked Complete.
+    const record = (overrides: object = {}) => ({
+      name: 'Studio AC service',
+      category: 'Maintenance',
+      templateId,
+      templateVersion: 1,
+      status: 'Complete',
+      values: {
+        technician: 'Abena',
+        result: 'Passed',
+        parts: [
+          { rowId: crypto.randomUUID(), values: { item: 'Filter', qty: '2' } },
+        ],
+      },
+      ...overrides,
+    });
+    const invalid = await call(`${at}/records`, ama, {
+      method: 'POST',
+      body: record({
+        values: { result: 'Maybe', due: '2026-02-30', extra: 'x' },
+      }),
+    });
+    expect(invalid.status).toBe(422);
+    expect(invalid.body.errors).toEqual(
+      expect.arrayContaining([
+        { pointer: '/values/technician', code: 'required' },
+        { pointer: '/values/result', code: 'choice' },
+        { pointer: '/values/due', code: 'date' },
+        { pointer: '/values/extra', code: 'unknownField' },
+      ]),
+    );
+    expect(
+      (
+        await call(`${at}/records`, ama, {
+          method: 'POST',
+          body: record({ status: 'Draft', values: { result: 'Passed' } }),
+        })
+      ).status,
+    ).toBe(201);
+    expect(
+      (await call(`${at}/records`, ben, { method: 'POST', body: record() }))
+        .status,
+    ).toBe(403);
+    expect(
+      (
+        await call(`${at}/records`, ama, {
+          method: 'POST',
+          body: record({ assigneeId: id('Mia') }),
+        })
+      ).status,
+    ).toBe(403);
+    const amaRecord = await call(`${at}/records`, ama, {
+      method: 'POST',
+      body: record(),
+    });
+    expect(amaRecord.status).toBe(201);
+    expect(amaRecord.body).toMatchObject({
+      assigneeId: id('Ama'),
+      status: 'Complete',
+      handovers: [],
+    });
+    const recordAt = `${at}/records/${String(amaRecord.body.id)}`;
+
+    // Mia cannot edit Ama's work; the supervisor can, with the current revision.
+    expect(
+      (
+        await call(recordAt, mia, {
+          method: 'PUT',
+          body: record({ name: 'Taken' }),
+          ifMatch: amaRecord.etag,
+        })
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await call(recordAt, lead, {
+          method: 'PUT',
+          body: record({ name: 'Stale' }),
+          ifMatch: '"9"',
+        })
+      ).status,
+    ).toBe(412);
+
+    // A new template version leaves older records on the version they used.
+    const v2 = await call(`${at}/templates/${templateId}/versions`, lead, {
+      method: 'POST',
+      body: {
+        name: 'Service visit',
+        fields: [
+          { id: 'technician', label: 'Engineer', kind: 'text', required: true },
+        ],
+      },
+      ifMatch: template.etag,
+    });
+    expect(v2.status).toBe(201);
+    expect(v2.body).toMatchObject({ version: 2, revision: 2 });
+    expect(
+      (await call(`${at}/templates/${templateId}/versions/1`, ama)).body.fields,
+    ).toHaveLength(4);
+    expect((await call(recordAt, ama)).body.templateVersion).toBe(1);
+
+    // Removing Ama hands her open work to Mia and keeps the history.
+    expect(
+      (
+        await call(`${at}/members/${id('Ama')}?handTo=${id('Ben')}`, lead, {
+          method: 'DELETE',
+        })
+      ).status,
+    ).toBe(422);
+    expect(
+      (
+        await call(`${at}/members/${id('Ama')}?handTo=${id('Mia')}`, lead, {
+          method: 'DELETE',
+        })
+      ).status,
+    ).toBe(204);
+    const handed = await call(recordAt, mia);
+    expect(handed.body).toMatchObject({
+      assigneeId: id('Mia'),
+      revision: 2,
+      handovers: [
+        {
+          fromUserId: id('Ama'),
+          toUserId: id('Mia'),
+          reason: 'Member removed',
+        },
+      ],
+    });
+    expect((await call(recordAt, ama)).status).toBe(404);
+    expect(
+      (await call(`${at}/records?assignee=me`, mia)).body.entries as unknown[],
+    ).toHaveLength(2);
+    const history = (await call(`${recordAt}/revisions`, lead)).body
+      .entries as { revision: number; actorId: string }[];
+    expect(history.map((entry) => entry.revision)).toEqual([2, 1]);
+    expect(history[1].actorId).toBe(id('Ama'));
+
+    // Making Mia a viewer puts her open work in the supervisor queue.
+    expect(
+      (
+        await call(`${at}/members/${id('Mia')}`, lead, {
+          method: 'PATCH',
+          body: { role: 'Viewer' },
+        })
+      ).status,
+    ).toBe(200);
+    const queued = await call(recordAt, lead);
+    expect(queued.body.assigneeId).toBeNull();
+    expect((queued.body.handovers as unknown[]).length).toBe(2);
+    expect(
+      (await call(`${at}/records?assignee=none`, lead)).body
+        .entries as unknown[],
+    ).toHaveLength(2);
+
+    // The supervisor assigns it to themselves; that is a recorded handover too.
+    const taken = await call(recordAt, lead, {
+      method: 'PUT',
+      body: record({ assigneeId: id('Supervisor') }),
+      ifMatch: queued.etag,
+    });
+    expect(taken.status).toBe(200);
+    expect(taken.body).toMatchObject({ assigneeId: id('Supervisor') });
+    expect((taken.body.handovers as { reason: string }[]).at(-1)?.reason).toBe(
+      'Reassigned',
+    );
+  });
+
   it('seeds all CETECH departments and default categories idempotently', async () => {
     const prisma = new PrismaClient({
       adapter: new PrismaPg({

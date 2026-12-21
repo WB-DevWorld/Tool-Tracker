@@ -12,7 +12,9 @@ Take the first unfinished item after confirming it still applies. One PR at a ti
 - [ ] Sign-in in `apps/tracker` through the existing Better Auth endpoints. Needs a server build or reverse proxy instead of the static export.
 - [ ] Collections, shares and attachments under `/api/v2`. **owner** (schema)
 - [ ] Expense register and import. **owner** (schema)
-- [ ] Templates, records, revisions and approvals. **owner** (schema)
+- [x] Templates, records and revisions under `/api/v2`, with assignees and handover of open work when a member leaves, is removed or becomes a viewer (2026-12-21).
+- [ ] Record approvals (submit, return, approve) under `/api/v2`.
+- [ ] Connect the tracker's Records and Templates views to `/api/v2` in real-user builds.
 - [ ] Calendar, reminders and reporting.
 - [ ] Retire `apps/web` once every capability is covered.
 
