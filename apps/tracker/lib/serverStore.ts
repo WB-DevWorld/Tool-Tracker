@@ -1,12 +1,12 @@
 import { client, type Call } from './api.ts'
-import type { Entry, Payment, Subscription, Tool } from './tracker.ts'
+import type { Entry, Field, Payment, RecordItem, Subscription, Template, Tool, Values } from './tracker.ts'
 import type { State } from './types.ts'
 
 // A Store backed by /api/v2. It loads the signed-in person's personal
 // workspace and turns each saved State into the API calls for what
-// changed. Tools and subscriptions (with their payment ledger) are on the
-// server so far; lib/features.ts keeps the other parts out of server
-// builds until their APIs are connected.
+// changed. Tools, subscriptions (with their payment ledger), records and
+// templates are on the server so far; lib/features.ts keeps the other
+// parts out of server builds until their APIs are connected.
 
 type Row = { id: string; revision: number; createdAt: string; updatedAt: string; archivedAt: string | null }
 type ServerTool = Row & {
@@ -59,8 +59,35 @@ type ServerPayment = {
   planName?: string
   planLabel?: string
 }
+type ServerTemplate = {
+  id: string
+  key?: string
+  revision: number
+  archivedAt: string | null
+  version: number
+  name: string
+  fields: Field[]
+  featured?: string[]
+  recordOnly?: boolean
+}
+type ServerRow = { rowId: string; values: Record<string, string | boolean> }
+type ServerRecord = Row & {
+  name: string
+  description: string
+  category: string
+  department?: string
+  departments?: string[]
+  templateId: string
+  templateVersion: number
+  values: Record<string, string | boolean | ServerRow[]>
+  status: RecordItem['status']
+  followUp: RecordItem['schedule'] | null
+  progress: RecordItem['progress'] | null
+  occurrences: NonNullable<RecordItem['occurrences']>
+  related: { kind: Entry['kind']; id: string } | null
+}
 type Page<T> = { entries: T[]; nextCursor?: string }
-type Kept = Tool | Subscription
+type Kept = Tool | Subscription | RecordItem
 type Ref = { id: string; revision: number }
 
 export class NotYetAvailable extends Error {}
@@ -203,23 +230,161 @@ export function subscriptionEntry(
   }
 }
 
+// A template field as the server takes it: every key the kind uses, and
+// nothing else (the server refuses unknown keys).
+export function fieldInput(f: Field): Record<string, unknown> {
+  return {
+    id: f.id,
+    label: f.label.trim(),
+    required: !!f.required,
+    kind: f.kind,
+    ...(f.kind === 'choice' ? { options: (f.options ?? []).map((o) => o.trim()) } : {}),
+    ...(f.kind === 'group' ? { children: (f.children ?? []).map(fieldInput) } : {}),
+    ...((f.kind === 'money' || f.kind === 'calculation') && f.unit ? { unit: f.unit } : {}),
+    ...(f.kind === 'calculation' && f.formula
+      ? {
+          formula: {
+            mode: f.formula.mode,
+            left: f.formula.left,
+            ...(f.formula.mode !== 'sum' && f.formula.right ? { right: f.formula.right } : {}),
+            ...((f.formula.mode === 'sum' || f.formula.mode === 'sumProduct') && f.formula.group
+              ? { group: f.formula.group }
+              : {}),
+          },
+        }
+      : {}),
+    ...(f.kind === 'date' && f.due !== undefined ? { due: f.due } : {}),
+    ...(f.showWhen ? { showWhen: { source: f.showWhen.source, equals: f.showWhen.equals } } : {}),
+  }
+}
+
+export function templateInput(t: Template) {
+  return {
+    name: t.name.trim(),
+    fields: t.fields.map(fieldInput),
+    ...(t.featured !== undefined ? { featured: t.featured } : {}),
+    ...(t.localOnly ? { recordOnly: true } : {}),
+  }
+}
+
+export function templateEntry(t: ServerTemplate, id: string): Template {
+  return {
+    id,
+    workspace: 'personal',
+    name: t.name,
+    version: t.version,
+    fields: t.fields,
+    ...(t.featured ? { featured: t.featured } : {}),
+    ...(t.archivedAt ? { archived: true } : {}),
+    ...(t.recordOnly ? { localOnly: true } : {}),
+  }
+}
+
+// Group rows carry a row id on the server; the tracker keeps plain rows.
+export function valuesInput(values: Values) {
+  const out: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(values))
+    out[key] = Array.isArray(value) ? value.map((row) => ({ rowId: crypto.randomUUID(), values: row })) : value
+  return out
+}
+export function valuesEntry(values: ServerRecord['values']): Values {
+  const out: Values = {}
+  for (const [key, value] of Object.entries(values))
+    out[key] = Array.isArray(value) ? value.map((row) => row.values) : value
+  return out
+}
+
+// Parts of a record the server does not keep yet. Saving one is refused
+// rather than dropped.
+export function unsupportedRecord(x: RecordItem) {
+  if (x.reviews?.length) return 'Record approvals are not available in your account yet.'
+  if (x.expenseLedger) return 'Expense payments are not available in your account yet.'
+  return ''
+}
+
+// What the server keeps for a record, with its template named the way the
+// tracker names it. Used to tell whether anything changed.
+export function recordShape(x: RecordItem) {
+  const departments = departmentsOf(x)
+  return {
+    name: x.name.trim(),
+    description: x.description ?? '',
+    category: x.category.trim(),
+    departments,
+    template: [x.template.id, x.template.version, !!x.template.localOnly],
+    values: x.values,
+    status: x.status,
+    followUp: x.schedule ?? null,
+    progress: x.progress ?? null,
+    occurrences: x.occurrences ?? [],
+    related: x.relatedId ?? null,
+  }
+}
+
+export function recordEntry(
+  r: ServerRecord,
+  id: string,
+  favorite: boolean,
+  template: Template,
+  relatedId: string | undefined,
+): RecordItem {
+  return {
+    kind: 'record',
+    id,
+    workspace: 'personal',
+    name: r.name,
+    description: r.description,
+    category: r.category,
+    ...departmentsFrom(r),
+    template,
+    values: valuesEntry(r.values),
+    status: r.status,
+    ...(r.followUp ? { schedule: r.followUp } : {}),
+    ...(r.progress ? { progress: r.progress } : {}),
+    ...(r.occurrences.length ? { occurrences: r.occurrences } : {}),
+    ...(relatedId ? { relatedId } : {}),
+    collections: [],
+    attachments: [],
+    ...(favorite ? { favorite: true } : {}),
+    created: Date.parse(r.createdAt),
+    modified: Date.parse(r.updatedAt),
+    ...(r.archivedAt ? { deleted: Date.parse(r.archivedAt) } : {}),
+  }
+}
+
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
-const kept = (x: Entry): x is Kept =>
-  (x.kind === 'tool' || x.kind === 'subscription') && x.workspace === 'personal'
+const kept = (x: Entry): x is Kept => x.workspace === 'personal'
 const entries = (state: State) => new Map((state.catalog?.entries ?? []).filter(kept).map((x) => [x.id, x]))
 const others = (state: State) => (state.catalog?.entries ?? []).filter((x) => !kept(x))
+const personalTemplates = (state: State) =>
+  new Map((state.catalog?.templates ?? []).filter((t) => t.workspace === 'personal').map((t) => [t.id, t]))
+const otherTemplates = (state: State) =>
+  (state.catalog?.templates ?? []).filter((t) => t.workspace !== 'personal')
+const KEY = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/
+// Names one version of a tracker template; a record-only form can share its
+// number with a published one.
+const versionKey = (t: Template) => t.id + '@' + t.version + (t.localOnly ? '@local' : '')
 // What the server keeps for each entry; local-only details such as the
 // modified time do not count as a change.
-const fingerprint = (state: State) =>
+const fingerprint = (state: State): unknown[][] =>
   [...entries(state).values()]
     .map((x) => [
       x.id,
-      x.kind === 'tool' ? toolInput(x) : subscriptionInput(x, x.toolId ?? null),
+      x.kind === 'tool'
+        ? toolInput(x)
+        : x.kind === 'subscription'
+          ? subscriptionInput(x, x.toolId ?? null)
+          : recordShape(x),
       x.kind === 'subscription' ? x.payments.map((p) => p.id) : [],
       !!x.deleted,
       !!x.favorite,
-    ])
+    ] as unknown[])
     .sort((a, b) => String(a[0]).localeCompare(String(b[0])))
+    .concat(
+      [...personalTemplates(state).values()]
+        .map((t) => [t.id, templateInput(t), !!t.archived, false, false])
+        .sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
+    )
 
 export function serverStore(call: Call = client()) {
   let workspace = ''
@@ -230,6 +395,11 @@ export function serverStore(call: Call = client()) {
   const local = new Map<string, string>()
   const paymentIds = new Map<string, string>()
   const localPayment = new Map<string, string>()
+  // Tracker template id → server template; server template id → tracker id;
+  // tracker template version (versionKey) → server version number.
+  const templateRefs = new Map<string, Ref>()
+  const templateLocal = new Map<string, string>()
+  const versions = new Map<string, number>()
 
   async function all<T>(path: string) {
     const rows: T[] = []
@@ -276,16 +446,58 @@ export function serverStore(call: Call = client()) {
     if (personal.id !== workspace) {
       workspace = personal.id
       last = undefined
-      for (const map of [refs, local, paymentIds, localPayment]) map.clear()
+      for (const map of [refs, local, paymentIds, localPayment, templateRefs, templateLocal, versions])
+        map.clear()
     }
-    const [tools, plans] = await Promise.all([
+    const [tools, plans, records, live, shelved] = await Promise.all([
       both<ServerTool>('tools'),
       both<ServerSubscription>('subscriptions'),
+      both<ServerRecord>('records'),
+      all<ServerTemplate>(at('templates')),
+      all<ServerTemplate>(at('templates?archived=true')),
     ])
     const histories = await Promise.all(
       plans.rows.map((s) => all<ServerPayment>(at('subscriptions/' + s.id + '/payments'))),
     )
+    // A template keeps the id the tracker gave it (its key), so starter
+    // templates are found by name.
+    const templateId = (t: ServerTemplate) => t.key ?? templateLocal.get(t.id) ?? t.id
+    const forms = new Map<string, ServerTemplate>()
+    const listed = [...live, ...shelved]
+    for (const t of listed) {
+      templateRefs.set(templateId(t), { id: t.id, revision: t.revision })
+      templateLocal.set(t.id, templateId(t))
+      forms.set(t.id + '@' + t.version, t)
+    }
+    // Records may be pinned to an older or record-only version.
+    const pinned = [...new Set(records.rows.map((r) => r.templateId + '@' + r.templateVersion))].filter(
+      (k) => !forms.has(k),
+    )
+    const fetched = await Promise.all(
+      pinned.map((k) => {
+        const [id, version] = k.split('@')
+        return call<ServerTemplate>(at('templates/' + id + '/versions/' + version)).then(({ body }) => body)
+      }),
+    )
+    fetched.forEach((t, i) => forms.set(pinned[i], t))
+    for (const t of fetched)
+      if (!templateRefs.has(templateId(t))) {
+        templateRefs.set(templateId(t), { id: t.id, revision: t.revision })
+        templateLocal.set(t.id, templateId(t))
+      }
     const base = last ?? seed()
+    const serverTemplates = listed.map((t) => {
+      const entry = templateEntry(t, templateId(t))
+      versions.set(versionKey(entry), t.version)
+      return entry
+    })
+    const known = new Set(serverTemplates.map((t) => t.id))
+    // Starter templates stay in the browser until something uses them.
+    const templates = [
+      ...otherTemplates(base),
+      ...[...personalTemplates(base).values()].filter((t) => !known.has(t.id)),
+      ...serverTemplates,
+    ]
     const loaded: Entry[] = tools.rows.map((t) => {
       const id = local.get(t.id) ?? t.id
       refs.set(id, { id: t.id, revision: t.revision })
@@ -297,7 +509,19 @@ export function serverStore(call: Call = client()) {
       const toolId = s.toolId ? (local.get(s.toolId) ?? s.toolId) : undefined
       loaded.push(subscriptionEntry(s, id, plans.favorites.has(s.id), toolId, ledger(histories[i])))
     })
-    return { ...base, catalog: { ...base.catalog!, entries: [...others(base), ...loaded] } }
+    for (const r of records.rows) {
+      const id = local.get(r.id) ?? r.id
+      refs.set(id, { id: r.id, revision: r.revision })
+      const form = forms.get(r.templateId + '@' + r.templateVersion)!
+      const template = templateEntry({ ...form, archivedAt: null }, templateId(form))
+      versions.set(versionKey(template), form.version)
+      const relatedId = r.related ? (local.get(r.related.id) ?? r.related.id) : undefined
+      loaded.push(recordEntry(r, id, records.favorites.has(r.id), template, relatedId))
+    }
+    return {
+      ...base,
+      catalog: { ...base.catalog!, entries: [...others(base), ...loaded], templates },
+    }
   }
 
   async function load(seed: () => State): Promise<State> {
@@ -307,9 +531,94 @@ export function serverStore(call: Call = client()) {
     return last
   }
 
-  const kindPath = (x: Kept) => (x.kind === 'tool' ? 'tools' : 'subscriptions')
-  const input = (x: Kept) =>
-    x.kind === 'tool' ? toolInput(x) : subscriptionInput(x, (x.toolId && refs.get(x.toolId)?.id) || null)
+  const kindPath = (x: Kept) =>
+    x.kind === 'tool' ? 'tools' : x.kind === 'subscription' ? 'subscriptions' : 'records'
+  // What the server keeps, in a form that needs no server calls to work out.
+  const plain = (x: Kept) =>
+    x.kind === 'tool'
+      ? toolInput(x)
+      : x.kind === 'subscription'
+        ? subscriptionInput(x, (x.toolId && refs.get(x.toolId)?.id) || null)
+        : recordShape(x)
+  const input = async (x: Kept) => (x.kind === 'record' ? recordInput(x) : plain(x))
+  // The state being saved, to find the kind of a record's related item.
+  let pending: State | undefined
+  // One idempotency key per template version, so a retry after a failure
+  // cannot publish the same version twice.
+  const attempts = new Map<string, string>()
+
+  // Makes sure the server has this version of the template, publishing it
+  // (or keeping it for one record) when it does not, and returns where.
+  async function ensureVersion(t: Template) {
+    const k = versionKey(t)
+    const ref = templateRefs.get(t.id)
+    const known = versions.get(k)
+    if (ref && known !== undefined) return { id: ref.id, version: known }
+    const key = attempts.get(k) ?? crypto.randomUUID()
+    attempts.set(k, key)
+    const body = templateInput(t)
+    const { body: made } = ref
+      ? await call<ServerTemplate>(at('templates/' + ref.id + '/versions'), {
+          method: 'POST',
+          key,
+          revision: ref.revision,
+          body,
+        })
+      : await call<ServerTemplate>(at('templates'), {
+          method: 'POST',
+          key,
+          body: { ...body, ...(KEY.test(t.id) ? { key: t.id } : {}) },
+        })
+    templateRefs.set(t.id, { id: made.id, revision: made.revision })
+    templateLocal.set(made.id, t.id)
+    versions.set(k, made.version)
+    return { id: made.id, version: made.version }
+  }
+
+  async function recordInput(x: RecordItem) {
+    const problem = unsupportedRecord(x)
+    if (problem) throw new NotYetAvailable(problem)
+    const pin = await ensureVersion(x.template)
+    const related = x.relatedId ? refs.get(x.relatedId) : undefined
+    const relatedKind = pending?.catalog?.entries.find((e) => e.id === x.relatedId)?.kind
+    return {
+      name: x.name.trim(),
+      description: x.description ?? '',
+      category: x.category.trim(),
+      departments: departmentsOf(x),
+      templateId: pin.id,
+      templateVersion: pin.version,
+      values: valuesInput(x.values),
+      status: x.status,
+      followUp: x.schedule ?? null,
+      progress: x.progress ?? null,
+      occurrences: x.occurrences ?? [],
+      related: related && relatedKind ? { kind: relatedKind, id: related.id } : null,
+    }
+  }
+
+  // Publishes new and changed templates and moves them in and out of the
+  // archive. Unchanged starter templates stay in the browser.
+  async function saveTemplates(before: State, after: State) {
+    const old = personalTemplates(before)
+    for (const [id, t] of personalTemplates(after)) {
+      const prior = old.get(id)
+      const changed = !prior || prior.version !== t.version || !same(templateInput(prior), templateInput(t))
+      if (changed) await ensureVersion(t)
+      if (!!prior?.archived === !!t.archived) continue
+      if (!templateRefs.has(id)) await ensureVersion(t)
+      const ref = templateRefs.get(id)!
+      const { body } = await call<ServerTemplate>(at('templates/' + ref.id + '/archived'), {
+        method: 'PUT',
+        revision: ref.revision,
+        body: { archived: !!t.archived },
+      })
+      ref.revision = body.revision
+    }
+    for (const id of old.keys())
+      if (!personalTemplates(after).has(id) && templateRefs.has(id))
+        throw new NotYetAvailable('Archive the template instead of removing it.')
+  }
 
   // Sends the ledger lines added since `before`, in order. Each one moves
   // the subscription's revision on by one.
@@ -356,7 +665,7 @@ export function serverStore(call: Call = client()) {
       const { body } = await call<Row>(at(kindPath(after)), {
         method: 'POST',
         key: UUID.test(after.id) ? after.id : crypto.randomUUID(),
-        body: input(after),
+        body: await input(after),
       })
       ref = { id: body.id, revision: body.revision }
       refs.set(after.id, ref)
@@ -366,17 +675,17 @@ export function serverStore(call: Call = client()) {
     } else {
       // Settlements and reversals move the schedule on the server, so read
       // the plan back before deciding whether its terms still differ.
-      let current: unknown = before && input(before)
+      let current: unknown = before && plain(before)
       if (after.kind === 'subscription' && (await sendPayments(ref, before as Subscription, after))) {
         const { body } = await call<ServerSubscription>(at('subscriptions/' + ref.id))
         ref.revision = body.revision
-        current = input(subscriptionEntry(body, after.id, false, after.toolId, after.payments))
+        current = plain(subscriptionEntry(body, after.id, false, after.toolId, after.payments))
       }
-      if (!same(current, input(after))) {
+      if (!same(current, plain(after))) {
         const { body } = await call<Row>(at(kindPath(after) + '/' + ref.id), {
           method: 'PUT',
           revision: ref.revision,
-          body: input(after),
+          body: await input(after),
         })
         ref.revision = body.revision
       }
@@ -403,8 +712,13 @@ export function serverStore(call: Call = client()) {
     if (!last) throw new Error('Your workspace is still loading. Try again in a moment.')
     if (next.revision !== last.revision + 1)
       throw new Error('The workspace changed in another tab. Reload before trying again.')
-    if (!same(others(next), others(last)) || !same(next.catalog?.collections, last.catalog?.collections))
+    if (
+      !same(others(next), others(last)) ||
+      !same(next.catalog?.collections, last.catalog?.collections) ||
+      !same(otherTemplates(next), otherTemplates(last))
+    )
       throw new NotYetAvailable('This part of Tool Tracker is not available in your account yet.')
+    pending = next
     const before = entries(last)
     const after = entries(next)
     // Record progress after every call, so a retry after a failure resumes
@@ -415,6 +729,9 @@ export function serverStore(call: Call = client()) {
       saved = { ...saved, catalog: { ...saved.catalog!, entries: entry ? [...rest, entry] : rest } }
       last = saved
     }
+    await saveTemplates(last, next)
+    saved = { ...saved, catalog: { ...saved.catalog!, templates: next.catalog?.templates ?? [] } }
+    last = saved
     for (const [id, entry] of before) {
       if (after.has(id)) continue
       if (!entry.deleted) throw new NotYetAvailable('Move the item to Trash before deleting it.')
@@ -423,9 +740,10 @@ export function serverStore(call: Call = client()) {
       refs.delete(id)
       keep(id)
     }
-    // Tools first, so a new subscription can link to a tool saved in the
-    // same change.
-    const order = [...after].sort(([, a], [, b]) => (a.kind === b.kind ? 0 : a.kind === 'tool' ? -1 : 1))
+    // Tools first, then subscriptions, then records, so a new item can link
+    // to one saved in the same change.
+    const rank = { tool: 0, subscription: 1, record: 2 }
+    const order = [...after].sort(([, a], [, b]) => rank[a.kind] - rank[b.kind])
     for (const [id, entry] of order) {
       const old = entries(saved).get(id)
       if (old && same(old, entry)) continue

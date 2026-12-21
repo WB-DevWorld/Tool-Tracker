@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { NotYetAvailable, serverStore, subscriptionInput, toolEntry, toolInput } from '../lib/serverStore.ts'
+import {
+  NotYetAvailable,
+  fieldInput,
+  serverStore,
+  subscriptionInput,
+  templateInput,
+  toolEntry,
+  toolInput,
+} from '../lib/serverStore.ts'
 import { client, ApiError } from '../lib/api.ts'
 import { advance } from '../lib/tracker.ts'
 import { reverseEntry, settle } from '../lib/finance.ts'
@@ -17,13 +25,31 @@ const seed = () => ({
 function fakeApi() {
   const tools = new Map()
   const plans = new Map()
+  const records = new Map()
+  const templates = new Map()
   const ledgers = new Map()
   const favorites = new Set()
   const calls = []
   let n = 0
   const nextId = () => '00000000-0000-4000-8000-' + String(++n).padStart(12, '0')
-  const table = (name) => (name === 'tools' ? tools : name === 'subscriptions' ? plans : undefined)
-  const find = (id) => tools.get(id) ?? plans.get(id)
+  const table = (name) =>
+    name === 'tools' ? tools : name === 'subscriptions' ? plans : name === 'records' ? records : undefined
+  const find = (id) => tools.get(id) ?? plans.get(id) ?? records.get(id)
+  // A template is its latest row plus every version, as the server keeps it.
+  const form = (t, version = t.version) => {
+    const v = t.versions.find((x) => x.version === version)
+    return {
+      id: t.id,
+      ...(t.key ? { key: t.key } : {}),
+      revision: t.revision,
+      archivedAt: t.archivedAt,
+      version: v.version,
+      name: v.name,
+      fields: v.fields,
+      ...(v.featured ? { featured: v.featured } : {}),
+      ...(v.recordOnly ? { recordOnly: true } : {}),
+    }
+  }
   const call = async (path, init = {}) => {
     calls.push({ path, ...init })
     const method = init.method ?? 'GET'
@@ -31,6 +57,46 @@ function fakeApi() {
     const url = new URL('http://x/' + path)
     const parts = url.pathname.split('/').filter(Boolean)
     const rows = table(parts[2])
+    if (parts[2] === 'templates') {
+      if (parts.length === 3 && method === 'GET') {
+        const archived = url.searchParams.get('archived') === 'true'
+        return {
+          body: {
+            entries: [...templates.values()]
+              .filter((t) => !t.recordOnly && !!t.archivedAt === archived)
+              .map((t) => form(t)),
+          },
+        }
+      }
+      if (parts.length === 3 && method === 'POST') {
+        const { key, recordOnly, ...version } = init.body
+        if (key && [...templates.values()].some((t) => t.key === key)) throw new ApiError('taken', 409)
+        const t = {
+          id: nextId(),
+          key,
+          revision: 1,
+          version: 1,
+          archivedAt: null,
+          recordOnly: !!recordOnly,
+          versions: [{ version: 1, recordOnly: !!recordOnly, ...version }],
+        }
+        templates.set(t.id, t)
+        return { body: form(t), revision: 1 }
+      }
+      const t = templates.get(parts[3])
+      if (parts[4] === 'versions' && method === 'GET') return { body: form(t, Number(parts[5])) }
+      if (t.revision !== init.revision) throw new ApiError('stale', 412)
+      t.revision += 1
+      if (parts[4] === 'archived') {
+        t.archivedAt = init.body.archived ? new Date().toISOString() : null
+        return { body: form(t), revision: t.revision }
+      }
+      const { recordOnly, ...version } = init.body
+      const next = Math.max(...t.versions.map((v) => v.version)) + 1
+      t.versions.push({ version: next, recordOnly: !!recordOnly, ...version })
+      if (!recordOnly) Object.assign(t, { version: next, recordOnly: false })
+      return { body: form(t, next), revision: t.revision }
+    }
     if (parts[2] === 'subscriptions' && parts[4] === 'payments' && method === 'GET')
       return { body: { entries: [...(ledgers.get(parts[3]) ?? [])].reverse() } }
     if (parts[2] === 'subscriptions' && parts.length === 4 && method === 'GET')
@@ -139,7 +205,7 @@ function fakeApi() {
     }
     throw new Error('unexpected ' + method + ' ' + path)
   }
-  return { call, calls, tools, plans, ledgers, favorites }
+  return { call, calls, tools, plans, records, templates, ledgers, favorites }
 }
 
 const tool = (over = {}) => ({
@@ -250,7 +316,7 @@ test('refuses parts that are not on the server yet and stale tabs', async () => 
   const state = await store.load(seed)
   await assert.rejects(store.save({ ...state, revision: state.revision + 2 }), /another tab/)
   await assert.rejects(
-    store.save(withEntries(state, [{ ...tool(), kind: 'record' }])),
+    store.save(withEntries(state, [{ ...tool(), workspace: 'team' }])),
     (e) => e instanceof NotYetAvailable,
   )
   const kept = withEntries(state, [tool()])
@@ -422,4 +488,148 @@ test('a different account signing in on the same page starts clean', async () =>
   await store.save(withEntries(next, [tool({ name: 'Second account tool' })]))
   assert.equal(first.tools.size, 1)
   assert.equal([...second.tools.values()][0].name, 'Second account tool')
+})
+
+const serviceForm = (over = {}) => ({
+  id: 'personal-service',
+  workspace: 'personal',
+  name: 'Service visit',
+  version: 1,
+  featured: ['next'],
+  fields: [
+    { id: 'next', label: 'Next service', kind: 'date', due: true },
+    {
+      id: 'parts',
+      label: 'Parts',
+      kind: 'group',
+      children: [
+        { id: 'qty', label: 'Qty', kind: 'number', required: true, options: ['stray'] },
+        { id: 'price', label: 'Price', kind: 'money', unit: 'USD' },
+      ],
+    },
+    {
+      id: 'total',
+      label: 'Total',
+      kind: 'calculation',
+      unit: 'USD',
+      formula: { mode: 'sumProduct', left: 'qty', right: 'price', group: 'parts' },
+    },
+  ],
+  ...over,
+})
+const visit = (template, over = {}) => ({
+  kind: 'record',
+  id: crypto.randomUUID(),
+  workspace: 'personal',
+  name: 'AC service',
+  description: '',
+  category: 'Maintenance',
+  department: 'Operations',
+  departments: ['Operations', 'Production'],
+  template,
+  values: { next: '2027-03-31', parts: [{ qty: '2', price: '10.00' }], total: '20.00' },
+  status: 'Complete',
+  schedule: { source: 'next', date: '2027-03-31', repeat: 'Quarterly', lead: 14 },
+  occurrences: [{ date: '2026-12-21', due: '2026-12-31', note: 'Done', label: 'Q4' }],
+  collections: [],
+  attachments: [],
+  modified: 1,
+  ...over,
+})
+const withCatalog = (state, entries, templates) => ({
+  ...state,
+  revision: state.revision + 1,
+  catalog: { ...state.catalog, entries, templates },
+})
+
+test('maps template fields to exactly the keys the server takes', () => {
+  const [, group, total] = templateInput(serviceForm()).fields
+  assert.deepEqual(group.children[0], { id: 'qty', label: 'Qty', required: true, kind: 'number' })
+  assert.deepEqual(total.formula, { mode: 'sumProduct', left: 'qty', right: 'price', group: 'parts' })
+  assert.equal(
+    'right' in fieldInput({ id: 's', label: 'S', kind: 'calculation', formula: { mode: 'sum', left: 'a', right: 'b' } }).formula,
+    false,
+  )
+})
+
+test('saves a record with its starter template, follow-up and rows, and loads it back', async () => {
+  const api = fakeApi()
+  const store = serverStore(api.call)
+  let state = await store.load(() => ({ ...seed(), catalog: { ...seed().catalog, templates: [serviceForm()] } }))
+  const form = serviceForm()
+  const linked = tool()
+  const row = visit(form, { relatedId: linked.id })
+  state = withCatalog(state, [linked, row], [form])
+  await store.save(state)
+  const [made] = api.templates.values()
+  assert.equal(made.key, 'personal-service')
+  const [stored] = api.records.values()
+  assert.equal(stored.templateId, made.id)
+  assert.equal(stored.parts, undefined)
+  assert.match(stored.values.parts[0].rowId, /^[0-9a-f-]{36}$/)
+  assert.deepEqual(stored.related, { kind: 'tool', id: [...api.tools.values()][0].id })
+  assert.deepEqual(stored.departments, ['Operations', 'Production'])
+  assert.equal(stored.followUp.repeat, 'Quarterly')
+
+  // A fresh page sees the same record, template and follow-up.
+  const fresh = await serverStore(api.call).load(seed)
+  const loaded = fresh.catalog.entries.find((x) => x.kind === 'record')
+  assert.equal(loaded.template.id, 'personal-service')
+  assert.deepEqual(loaded.values.parts, [{ qty: '2', price: '10.00' }])
+  assert.deepEqual(loaded.schedule, row.schedule)
+  assert.equal(loaded.occurrences[0].label, 'Q4')
+  assert.equal(loaded.relatedId, [...api.tools.values()][0].id)
+  assert.deepEqual(
+    fresh.catalog.templates.filter((t) => t.id === 'personal-service').map((t) => t.version),
+    [1],
+  )
+})
+
+test('publishes template edits, keeps record-only forms off the list, and archives', async () => {
+  const api = fakeApi()
+  const store = serverStore(api.call)
+  let state = await store.load(seed)
+  const v1 = serviceForm({ id: 'mine', name: 'Mine' })
+  state = withCatalog(state, [], [v1])
+  await store.save(state)
+  const v2 = { ...v1, version: 2, name: 'Mine, renamed' }
+  state = withCatalog(state, [], [v2])
+  await store.save(state)
+  const own = { ...v2, version: 3, localOnly: true, name: 'Just this one' }
+  state = withCatalog(state, [visit(own)], [v2])
+  await store.save(state)
+  const [t] = api.templates.values()
+  assert.deepEqual(
+    t.versions.map((v) => [v.version, v.name, v.recordOnly]),
+    [
+      [1, 'Mine', false],
+      [2, 'Mine, renamed', false],
+      [3, 'Just this one', true],
+    ],
+  )
+  assert.equal(t.version, 2)
+  state = withCatalog(state, state.catalog.entries, [{ ...v2, archived: true }])
+  await store.save(state)
+  assert.ok(t.archivedAt)
+  const fresh = await serverStore(api.call).load(seed)
+  assert.deepEqual(
+    fresh.catalog.templates.map((x) => [x.id, x.version, !!x.archived]),
+    [['mine', 2, true]],
+  )
+  const record = fresh.catalog.entries.find((x) => x.kind === 'record')
+  assert.deepEqual([record.template.version, record.template.localOnly], [3, true])
+})
+
+test('refuses record parts the server does not keep yet', async () => {
+  const api = fakeApi()
+  const store = serverStore(api.call)
+  const state = await store.load(seed)
+  const form = serviceForm()
+  await assert.rejects(
+    store.save(
+      withCatalog(state, [visit(form, { reviews: [{ state: 'Submitted', at: 1, by: 'Ama', note: '' }] })], [form]),
+    ),
+    (e) => e instanceof NotYetAvailable && /approvals/.test(e.message),
+  )
+  assert.equal(api.records.size, 0)
 })
