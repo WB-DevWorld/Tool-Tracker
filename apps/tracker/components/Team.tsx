@@ -29,6 +29,8 @@ import {
   addBranch,
   changeAccess,
   memberAction,
+  openWork,
+  eligibleSuccessors,
   reviewRecord,
   reviewSignature,
   reviewState,
@@ -395,7 +397,7 @@ export function Team({ catalog, update, open }: Props & { open: (entry: Entry) =
       )
     } else if (modal === 'revoke' && target) {
       run(
-        () => memberAction(catalog, target.id, 'Revoke'),
+        () => memberAction(catalog, target.id, 'Revoke', str('successor') || undefined),
         'Access revoked for ' + target.name,
         () => show(null),
       )
@@ -701,10 +703,13 @@ export function Team({ catalog, update, open }: Props & { open: (entry: Entry) =
                 <input className="input" name="name" required maxLength={48} />
               </label>
             ) : (
-              <p>
-                Revoke access for {target?.name}? Their sample profile will be disabled. Previous records
-                and review history will remain available.
-              </p>
+              <>
+                <p>
+                  Revoke access for {target?.name}? Their sample profile will be disabled. Previous records
+                  and review history will remain available.
+                </p>
+                {target && <RevokeHandover catalog={catalog} target={target} />}
+              </>
             )}
             {error && (
               <p role="alert" className="error">
@@ -729,6 +734,37 @@ export function Team({ catalog, update, open }: Props & { open: (entry: Entry) =
         </Modal>
       )}
     </div>
+  )
+}
+
+// Show the leaver's open work and choose who takes it over. Unchosen or out-of-branch work stays unassigned.
+function RevokeHandover({ catalog, target }: { catalog: Catalog; target: Member }) {
+  const work = openWork(catalog, target.name)
+  const successors = eligibleSuccessors(catalog, target)
+  if (!work.length) return <p className="muted">{target.name} has no open assigned work.</p>
+  const names = work.slice(0, 5).map((e) => e.name)
+  return (
+    <>
+      <p>
+        {target.name} is assigned {work.length} open item{work.length === 1 ? '' : 's'}: {names.join(', ')}
+        {work.length > 5 ? ' and ' + (work.length - 5) + ' more' : ''}.
+      </p>
+      <label className="label">
+        Hand open work to
+        <select className="input" name="successor" defaultValue="">
+          <option value="">Unassigned queue (assign later)</option>
+          {successors.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.name} · {m.role} · {m.branch || 'All branches'}
+            </option>
+          ))}
+        </select>
+      </label>
+      <small className="muted">
+        Items in a branch the chosen person cannot work in stay unassigned. Each item keeps a record of the
+        handover.
+      </small>
+    </>
   )
 }
 
