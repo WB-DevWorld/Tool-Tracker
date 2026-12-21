@@ -2913,6 +2913,120 @@ describe('compiled API against disposable PostgreSQL', () => {
     expect((taken.body.handovers as { reason: string }[]).at(-1)?.reason).toBe(
       'Reassigned',
     );
+
+    // Records can be starred, moved to Trash (by whoever may edit them) and
+    // then deleted for good.
+    const recordId = String(taken.body.id);
+    const target = (revision: number) => ({
+      kind: 'record',
+      id: recordId,
+      revision,
+    });
+    expect(
+      (
+        await call(`${at}/favorites`, lead, {
+          method: 'PUT',
+          body: { target: { kind: 'record', id: recordId }, favorite: true },
+        })
+      ).status,
+    ).toBe(204);
+    expect(
+      (
+        (await call(`${at}/records?favorite=true`, lead)).body
+          .entries as unknown[]
+      ).map((x) => (x as { id: string }).id),
+    ).toEqual([recordId]);
+    expect(
+      (
+        await call(`${at}/archive`, mia, {
+          method: 'POST',
+          body: {
+            action: 'archive',
+            targets: [target(Number(taken.body.revision))],
+          },
+        })
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await call(recordAt, lead, {
+          method: 'DELETE',
+          ifMatch: taken.etag,
+        })
+      ).status,
+    ).toBe(409);
+    expect(
+      (
+        await call(`${at}/archive`, lead, {
+          method: 'POST',
+          body: {
+            action: 'archive',
+            targets: [target(Number(taken.body.revision))],
+          },
+        })
+      ).status,
+    ).toBe(204);
+    const trashed = await call(recordAt, lead);
+    expect(trashed.body.archivedAt).toEqual(expect.any(String));
+    expect(
+      (
+        (await call(`${recordAt}/revisions`, lead)).body.entries as {
+          revision: number;
+        }[]
+      )[0].revision,
+    ).toBe(trashed.body.revision);
+    expect(
+      (await call(recordAt, lead, { method: 'DELETE', ifMatch: trashed.etag }))
+        .status,
+    ).toBe(204);
+    expect((await call(recordAt, lead)).status).toBe(404);
+
+    // Featured fields are checked, and an archived template takes no new records.
+    const featuredBad = await call(
+      `${at}/templates/${templateId}/versions`,
+      lead,
+      {
+        method: 'POST',
+        body: { ...definition, featured: ['parts', 'nope'] },
+        ifMatch: v3.etag,
+      },
+    );
+    expect(featuredBad.status).toBe(422);
+    const v4 = await call(`${at}/templates/${templateId}/versions`, lead, {
+      method: 'POST',
+      body: { ...definition, featured: ['result', 'technician'] },
+      ifMatch: v3.etag,
+    });
+    expect(v4.status).toBe(201);
+    expect(v4.body.featured).toEqual(['result', 'technician']);
+    expect(
+      (
+        await call(`${at}/templates/${templateId}/archived`, mia, {
+          method: 'PUT',
+          body: { archived: true },
+          ifMatch: v4.etag,
+        })
+      ).status,
+    ).toBe(403);
+    const shelved = await call(`${at}/templates/${templateId}/archived`, lead, {
+      method: 'PUT',
+      body: { archived: true },
+      ifMatch: v4.etag,
+    });
+    expect(shelved.status).toBe(200);
+    expect(shelved.body).toMatchObject({
+      version: 4,
+      featured: ['result', 'technician'],
+    });
+    expect(shelved.body.archivedAt).toEqual(expect.any(String));
+    expect(
+      (
+        await call(`${at}/records`, lead, {
+          method: 'POST',
+          body: record({ templateVersion: 4 }),
+        })
+      ).status,
+    ).toBe(409);
   });
 
   it('seeds all CETECH departments and default categories idempotently', async () => {

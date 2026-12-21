@@ -1803,6 +1803,85 @@
             }
           }
         }
+      },
+      "delete": {
+        "tags": [
+          "Records"
+        ],
+        "operationId": "deleteRecord",
+        "summary": "Delete a record that is in Trash, with its revisions and handovers. Staff may delete only unassigned records and their own.",
+        "responses": {
+          "204": {
+            "description": "Completed without a response body.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "private, no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/P400"
+          },
+          "401": {
+            "$ref": "#/components/responses/P401"
+          },
+          "403": {
+            "$ref": "#/components/responses/P403"
+          },
+          "404": {
+            "$ref": "#/components/responses/P404"
+          },
+          "409": {
+            "$ref": "#/components/responses/P409"
+          },
+          "412": {
+            "$ref": "#/components/responses/P412"
+          },
+          "428": {
+            "$ref": "#/components/responses/P428"
+          },
+          "429": {
+            "$ref": "#/components/responses/P429"
+          },
+          "503": {
+            "$ref": "#/components/responses/P503"
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "recordId",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "If-Match",
+            "schema": {
+              "type": "string",
+              "pattern": "^\"[0-9]+\"$"
+            },
+            "in": "header",
+            "required": true,
+            "description": "Quoted current revision of the target resource or parent aggregate from the last read, e.g. \"5\"."
+          }
+        ]
       }
     },
     "/api/v2/workspaces/{workspaceId}/collections": {
@@ -3024,6 +3103,122 @@
             "required": true
           }
         ]
+      }
+    },
+    "/api/v2/workspaces/{workspaceId}/templates/{templateId}/archived": {
+      "put": {
+        "tags": [
+          "Records"
+        ],
+        "operationId": "archiveTemplate",
+        "summary": "Archive or restore a template (supervisors only). An archived template stays readable but takes no new records.",
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Template"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Current strong item revision."
+              },
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "private, no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/P400"
+          },
+          "401": {
+            "$ref": "#/components/responses/P401"
+          },
+          "403": {
+            "$ref": "#/components/responses/P403"
+          },
+          "404": {
+            "$ref": "#/components/responses/P404"
+          },
+          "409": {
+            "$ref": "#/components/responses/P409"
+          },
+          "412": {
+            "$ref": "#/components/responses/P412"
+          },
+          "422": {
+            "$ref": "#/components/responses/P422"
+          },
+          "428": {
+            "$ref": "#/components/responses/P428"
+          },
+          "429": {
+            "$ref": "#/components/responses/P429"
+          },
+          "503": {
+            "$ref": "#/components/responses/P503"
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "templateId",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "If-Match",
+            "schema": {
+              "type": "string",
+              "pattern": "^\"[0-9]+\"$"
+            },
+            "in": "header",
+            "required": true,
+            "description": "Quoted current revision of the target resource or parent aggregate from the last read, e.g. \"5\"."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "archived": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "archived"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
       }
     },
     "/api/v2/workspaces/{workspaceId}/templates/{templateId}/versions/{version}": {
@@ -5795,6 +5990,23 @@
             },
             "minItems": 1,
             "maxItems": 100
+          },
+          "featured": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+                },
+                "maxItems": 10,
+                "uniqueItems": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Top-level, non-group field ids shown on record cards, in order. Omitted or null shows the first two fields."
           }
         },
         "required": [
@@ -5883,6 +6095,15 @@
             },
             "minItems": 1,
             "maxItems": 100
+          },
+          "featured": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+            },
+            "maxItems": 10,
+            "uniqueItems": true
           }
         },
         "required": [
@@ -6069,6 +6290,10 @@
             "type": "integer",
             "minimum": 1
           },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
           "updatedAt": {
             "type": "string",
             "format": "date-time"
@@ -6144,6 +6369,7 @@
         "required": [
           "id",
           "revision",
+          "createdAt",
           "updatedAt",
           "archivedAt",
           "name",

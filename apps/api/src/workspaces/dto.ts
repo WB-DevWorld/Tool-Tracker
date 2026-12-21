@@ -508,6 +508,19 @@ export class TemplateInput {
 
   @IsArray()
   fields!: unknown[];
+
+  // Top-level field ids shown on record cards, in order. Omitted or null
+  // shows the first two fields.
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @IsString({ each: true })
+  featured?: string[] | null;
+}
+
+export class TemplateArchiveInput {
+  @IsBoolean()
+  archived!: boolean;
 }
 
 export class RecordListQuery extends PageQuery {
@@ -543,6 +556,11 @@ export class RecordListQuery extends PageQuery {
   @Transform(flag)
   @IsIn([true, false])
   archived?: boolean;
+
+  @IsOptional()
+  @Transform(flag)
+  @IsIn([true, false])
+  favorite?: boolean;
 
   @IsOptional()
   @IsIn(SORT)

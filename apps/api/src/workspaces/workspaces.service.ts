@@ -177,8 +177,9 @@ export class WorkspacesService {
   }
 
   async editor(workspaceId: string, userId: string) {
-    if ((await this.role(workspaceId, userId)) === WorkspaceRole.VIEWER)
-      throw new Problem(403);
+    const role = await this.role(workspaceId, userId);
+    if (role === WorkspaceRole.VIEWER) throw new Problem(403);
+    return role;
   }
 
   async listTools(workspaceId: string, userId: string, query: ToolListQuery) {
