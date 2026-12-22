@@ -18,10 +18,10 @@ import type { UserSession } from '@thallesp/nestjs-better-auth';
 
 import {
   AcceptInput,
+  InvitationInput,
   MemberInput,
   BranchesInput,
   MemberRemovalQuery,
-  RoleInput,
   WorkspaceInput,
 } from './dto.js';
 import { MembersService, workspaceBody } from './members.service.js';
@@ -106,9 +106,9 @@ export class MembersController {
   invite(
     @Session() session: UserSession,
     @Param('workspaceId', uuid) workspaceId: string,
-    @Body(body) input: RoleInput,
+    @Body(body) input: InvitationInput,
   ) {
-    return this.members.invite(workspaceId, session.user.id, input.role);
+    return this.members.invite(workspaceId, session.user.id, input);
   }
 
   @Get('workspaces/:workspaceId/invitations')

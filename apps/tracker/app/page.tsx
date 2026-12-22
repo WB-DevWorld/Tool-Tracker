@@ -12,6 +12,7 @@ import { demoCatalog, resetStudio } from '../lib/demo'
 import { useAppearance } from '../components/Preferences'
 import { roleOf } from '../lib/team'
 import { starterTemplates } from '../components/RecordFields'
+import { JOIN_KEY } from '../components/Team'
 import type { Catalog } from '../lib/tracker'
 import WorkspaceApp from '../components/WorkspaceApp'
 import { X, WifiOff, RefreshCw } from 'lucide-react'
@@ -36,7 +37,11 @@ function accountData(): State {
     items: [],
     events: [],
     revision: 1,
-    catalog: { entries: [], collections: [], templates: starterTemplates('personal') },
+    catalog: {
+      entries: [],
+      collections: [],
+      templates: [...starterTemplates('personal'), ...starterTemplates('team')],
+    },
   }
 }
 export default function Home() {
@@ -53,7 +58,7 @@ export default function Home() {
   const busy = useRef(false),
     channel = useRef<BroadcastChannel | null>(null),
     toast = useRef<number>(undefined),
-    reload = useRef<() => void>(() => {})
+    reload = useRef<() => Promise<unknown>>(async () => {})
   const notify = (s: string) => {
     say(s)
     clearTimeout(toast.current)
@@ -65,7 +70,16 @@ export default function Home() {
         history.replaceState(history.state, '', event.oldURL)
         return
       }
-      const path = route()
+      let path = route()
+      // An invitation link: keep the token until the person is signed in,
+      // then offer it under Team.
+      if (accounts && path[0] === 'join' && path[1]) {
+        sessionStorage.setItem(JOIN_KEY, path[1])
+        history.replaceState(history.state, '', '#/team')
+        localStorage.setItem(SCOPE, 'team')
+        choose('team')
+        path = ['team']
+      }
       if (path[0] === 'welcome') {
         // Leaving for the welcome page ends a real session too.
         if (accounts && !sessionStorage.getItem('tt03-signed-out')) signOut().catch(() => {})
@@ -81,7 +95,7 @@ export default function Home() {
     // `replace` takes the loaded workspace even when its revision is not
     // newer, as after sign-in replaces the signed-out placeholder.
     function load(replace = false) {
-      store.load(accounts ? accountData : initialData)
+      return store.load(accounts ? accountData : initialData)
         .then((next) => setData((old) => (replace || !old || next.revision > old.revision ? next : old)))
         .catch((e) => {
           const outcome = loadFailure(e, accounts)
@@ -115,7 +129,16 @@ export default function Home() {
         })
         .catch(() => {})
     try {
-      choose(accounts || localStorage.getItem(SCOPE) === 'personal' ? 'personal' : 'team')
+      const joining = route()[0] === 'join' || !!sessionStorage.getItem(JOIN_KEY)
+      choose(
+        accounts
+          ? joining
+            ? 'team'
+            : 'personal'
+          : localStorage.getItem(SCOPE) === 'personal'
+            ? 'personal'
+            : 'team',
+      )
       navigate()
     } catch {
       fail('Site storage is unavailable. Enable storage and reload.')
@@ -186,8 +209,11 @@ export default function Home() {
   function enter() {
     sessionStorage.removeItem('tt03-signed-out')
     if (accounts) reload.current()
-    // A real account starts in its own workspace, not the shared sample.
-    switchSpace(accounts ? 'personal' : 'team')
+    // A real account starts in its own workspace, not the shared sample,
+    // unless it arrived with an invitation link.
+    const joining = accounts && !!sessionStorage.getItem(JOIN_KEY)
+    switchSpace(accounts && !joining ? 'personal' : 'team')
+    if (joining) location.hash = '/team'
   }
   function switchSpace(w: Workspace) {
     choose(w)
@@ -216,7 +242,10 @@ export default function Home() {
         ))}
       </div>
     )
+  // Views name the team workspace from here; a real team has its own name.
+  if (accounts) spaces.team = data.catalog?.team?.name ?? 'Team'
   const role = workspace === 'team' ? roleOf(data.catalog!) : 'Supervisor'
+  const teamServer = store.team && { api: store.team, reload: () => reload.current() }
   const instance = workspace === 'team' ? workspace + '-' + data.catalog?.team?.current : workspace
   const display = role === 'Supervisor' ? data : { ...data, events: [] }
   return (
@@ -263,6 +292,7 @@ export default function Home() {
               : undefined
           }
           {...{ data: display, workspace, commit, switchSpace, notify }}
+          team={teamServer}
           view={parts[0] && enabled.view(parts[0]) ? parts[0] : 'overview'}
           collectionId={parts[0] === 'collection' ? parts[1] : undefined}
         />

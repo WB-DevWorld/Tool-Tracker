@@ -469,6 +469,11 @@ model WorkspaceInvitation {
   workspaceId  String        @db.Uuid
   workspace    Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   role         WorkspaceRole
+  // Who the link is meant for, and where they start; shown to supervisors.
+  name         String        @default("") @db.VarChar(80)
+  email        String?       @db.VarChar(254)
+  branch       String?       @db.VarChar(80)
+  department   String?       @db.VarChar(160)
   tokenHash    String        @unique @db.Char(64)
   createdById  String
   expiresAt    DateTime

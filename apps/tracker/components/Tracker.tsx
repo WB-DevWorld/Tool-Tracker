@@ -74,7 +74,7 @@ import Editor from './Editor'
 import Detail from './Detail'
 import SharePanel from './SharePanel'
 import './tracker.css'
-import { Team, Explore } from './Team'
+import { Team, Explore, type TeamServer } from './Team'
 import { roleOf, identity, canEdit, reviewState } from '../lib/team'
 import { isolate, mergeScope, scoped, pinEvidence, planProtected } from '../lib/workspace'
 import { chargeLabel } from '../lib/finance'
@@ -113,6 +113,8 @@ type Props = {
   commit: (items: Item[], action: string, catalog?: Catalog) => Promise<void>
   switchSpace: (w: Workspace) => void
   notify: (s: string) => void
+  // Real-user builds: team membership changes on the server.
+  team?: TeamServer
 }
 type Dialog = {
   version?: string
@@ -230,6 +232,7 @@ export default function Tracker({
   notify,
   commit,
   switchSpace,
+  team,
 }: Props) {
   const catalog = data.catalog!
   const whole = isolate(catalog, workspace)
@@ -867,7 +870,13 @@ export default function Tracker({
         </span>
         <span>
           <b>{spaces[workspace]}</b>
-          <small>{workspace === 'team' ? person.role + ' · Demo' : enabled.demo ? 'Personal · Local' : 'Personal'}</small>
+          <small>
+            {workspace === 'team'
+              ? (whole.team || enabled.demo ? person.role : 'Not set up') + (enabled.demo ? ' · Demo' : '')
+              : enabled.demo
+                ? 'Personal · Local'
+                : 'Personal'}
+          </small>
         </span>
         <ChevronsUpDown size={17} />
       </button>
@@ -1122,7 +1131,7 @@ export default function Tracker({
             />
           )}
           {special && view === 'team' && workspace === 'team' && (
-            <Team catalog={whole} update={update} open={open} />
+            <Team catalog={whole} update={update} open={open} server={team} />
           )}
           {special && view === 'explore' && workspace === 'team' && (
             <Explore catalog={whole} update={update} />
@@ -1131,7 +1140,7 @@ export default function Tracker({
             <div className="panel empty">
               <p>Switch to your team workspace to continue.</p>
               <button className="btn" onClick={() => switchSpace('team')}>
-                Switch to Studio North
+                Switch to {spaces.team}
               </button>
             </div>
           )}
@@ -1902,7 +1911,10 @@ export default function Tracker({
                   )}
                   <div>
                     <b>{profileName}</b>
-                    <small>Sample profile · {spaces[workspace]}</small>
+                    <small>
+                      {enabled.demo ? 'Sample profile · ' : ''}
+                      {spaces[workspace]}
+                    </small>
                   </div>
                 </div>
                 <div className="metric">
@@ -1940,7 +1952,7 @@ export default function Tracker({
                     Backup and restore <ArchiveRestore size={17} />
                   </button>
                 )}
-                {manager && workspace === 'team' && (
+                {manager && workspace === 'team' && enabled.demo && (
                   <button className="wide metric" onClick={() => modal('resetDemo')}>
                     Reset Studio North demo <ResetIcon size={17} />
                   </button>

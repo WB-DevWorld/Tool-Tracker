@@ -255,20 +255,61 @@ export async function releaseAssignments(
   reason: string,
   handTo?: string,
 ) {
-  // Tools and subscriptions they held go back to unassigned (or to handTo).
+  // Work goes to handTo only where they can act on it: anything for a
+  // supervisor, otherwise unbranched work and work in their own branch. The
+  // rest goes back to unassigned.
+  const heir = handTo
+    ? await tx.workspaceMember.findUnique({
+        where: { workspaceId_userId: { workspaceId, userId: handTo } },
+        select: { role: true, branch: true },
+      })
+    : null;
+  const reach =
+    !heir || heir.role === WorkspaceRole.SUPERVISOR
+      ? {}
+      : {
+          OR: [
+            { branch: null },
+            ...(heir.branch ? [{ branch: heir.branch }] : []),
+          ],
+        };
+  const to = (branch: string | null) =>
+    heir &&
+    (heir.role === WorkspaceRole.SUPERVISOR ||
+      !branch ||
+      branch === heir.branch)
+      ? (handTo ?? null)
+      : null;
   const held = { workspaceId, assigneeId: memberId };
-  const moved = { assigneeId: handTo ?? null, revision: { increment: 1 } };
-  await tx.workspaceTool.updateMany({ where: held, data: moved });
-  await tx.workspaceSubscription.updateMany({ where: held, data: moved });
+  const bump = { revision: { increment: 1 } };
+  if (heir) {
+    await tx.workspaceTool.updateMany({
+      where: { ...held, ...reach },
+      data: { assigneeId: handTo, ...bump },
+    });
+    await tx.workspaceSubscription.updateMany({
+      where: { ...held, ...reach },
+      data: { assigneeId: handTo, ...bump },
+    });
+  }
+  await tx.workspaceTool.updateMany({
+    where: held,
+    data: { assigneeId: null, ...bump },
+  });
+  await tx.workspaceSubscription.updateMany({
+    where: held,
+    data: { assigneeId: null, ...bump },
+  });
   const open = await tx.workspaceRecord.findMany({
     where: { workspaceId, assigneeId: memberId, archivedAt: null },
   });
   if (!open.length) return 0;
   const ids = open.map(({ id }) => id);
-  const assigneeId = handTo ?? null;
+  const moves = new Map(open.map((record) => [record.id, to(record.branch)]));
   // Each handover is a new revision, so stale edits are refused and the
   // revision history stays continuous.
   for (const record of open) {
+    const assigneeId = moves.get(record.id) ?? null;
     await tx.workspaceRecord.update({
       where: { id: record.id },
       data: { assigneeId, revision: { increment: 1 } },
@@ -286,7 +327,7 @@ export async function releaseAssignments(
     data: ids.map((recordId) => ({
       recordId,
       fromUserId: memberId,
-      toUserId: assigneeId,
+      toUserId: moves.get(recordId) ?? null,
       byUserId,
       reason,
     })),

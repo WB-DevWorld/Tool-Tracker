@@ -15,7 +15,8 @@ test('demo builds keep every part of v0.3', () => {
 test('real-user builds show only parts that save to the server', () => {
   const f = features('server')
   assert.equal(f.demo, false)
-  assert.equal(f.files || f.connections || f.collections || f.teamWorkspace || f.backup, false)
+  assert.equal(f.files || f.connections || f.collections || f.backup, false)
+  assert.equal(f.teamWorkspace, true)
   for (const view of [
     'overview',
     'tools',
@@ -28,9 +29,10 @@ test('real-user builds show only parts that save to the server', () => {
     'insights',
     'favorites',
     'bin',
+    'team',
   ])
     assert.equal(f.view(view), true)
-  for (const view of ['team', 'explore', 'files']) assert.equal(f.view(view), false, view)
+  for (const view of ['explore', 'files']) assert.equal(f.view(view), false, view)
   assert.equal(f.kind('tool'), true)
   assert.equal(f.kind('subscription'), true)
   assert.equal(f.kind('record'), true)
