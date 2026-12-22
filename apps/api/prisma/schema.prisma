@@ -227,16 +227,18 @@ model Workspace {
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
 
-  members       WorkspaceMember[]
-  tools         WorkspaceTool[]
-  subscriptions WorkspaceSubscription[]
-  activity      WorkspaceActivity[]
-  favorites     WorkspaceFavorite[]
-  operations    WorkspaceOperation[]
-  invitations   WorkspaceInvitation[]
-  templates     WorkspaceTemplate[]
-  records       WorkspaceRecord[]
-  collections   WorkspaceCollection[]
+  members            WorkspaceMember[]
+  tools              WorkspaceTool[]
+  subscriptions      WorkspaceSubscription[]
+  activity           WorkspaceActivity[]
+  favorites          WorkspaceFavorite[]
+  operations         WorkspaceOperation[]
+  invitations        WorkspaceInvitation[]
+  templates          WorkspaceTemplate[]
+  records            WorkspaceRecord[]
+  collections        WorkspaceCollection[]
+  reminderEmails     ReminderEmailSetting[]
+  reminderEmailsSent ReminderEmailDelivery[]
 
   @@map("workspaces")
 }
@@ -738,4 +740,63 @@ model WorkspaceCollectionItem {
   @@id([collectionId, targetKind, targetId])
   @@index([targetKind, targetId])
   @@map("workspace_collection_items")
+}
+
+// A person's email reminder choices for every reminder they are responsible
+// for: off until they switch it on. Days before the due date (0 is the day
+// itself), at most 5; days after it, at most 3.
+model ReminderEmailDefaults {
+  userId    String   @id
+  enabled   Boolean  @default(false)
+  before    Int[]    @default([])
+  after     Int[]    @default([])
+  updatedAt DateTime @updatedAt
+
+  @@map("reminder_email_defaults")
+}
+
+enum ReminderEmailMode {
+  // No emails for this reminder.
+  OFF
+  // These days instead of the person's defaults. Anyone who can see the item
+  // may choose this, and then gets its emails too.
+  CUSTOM
+}
+
+// One person's choice for one reminder (a record's follow-up or a
+// subscription's renewal). No row means their defaults apply.
+model ReminderEmailSetting {
+  userId      String
+  workspaceId String            @db.Uuid
+  workspace   Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  targetKind  TargetKind
+  targetId    String            @db.Uuid
+  mode        ReminderEmailMode
+  before      Int[]             @default([])
+  after       Int[]             @default([])
+  updatedAt   DateTime          @updatedAt
+
+  @@id([userId, targetKind, targetId])
+  @@index([workspaceId, userId])
+  @@index([targetKind, targetId])
+  @@map("reminder_email_settings")
+}
+
+// Each email sent, so a reminder is emailed at most once a day per person.
+// Offset is days from the due date: negative before it, positive after.
+model ReminderEmailDelivery {
+  id          String     @id @default(uuid()) @db.Uuid
+  workspaceId String     @db.Uuid
+  workspace   Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  userId      String
+  targetKind  TargetKind
+  targetId    String     @db.Uuid
+  due         DateTime   @db.Date
+  offset      Int
+  sentAt      DateTime?
+  createdAt   DateTime   @default(now())
+
+  @@unique([userId, targetKind, targetId, due, offset])
+  @@index([workspaceId])
+  @@map("reminder_email_deliveries")
 }

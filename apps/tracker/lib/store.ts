@@ -1,6 +1,7 @@
 import { loadState, saveState } from './model.ts'
 import { serverStore, type TeamApi } from './serverStore.ts'
 import type { State } from './types.ts'
+import { browserReminderEmails, type ReminderEmails } from './reminderEmails.ts'
 
 // Where the workspace state lives. The page talks only to a Store, so a
 // server-backed implementation can replace browser storage without touching
@@ -15,6 +16,8 @@ export type Store = {
   save(next: State): Promise<void>
   // Team membership, where the store keeps it on a server.
   team?: TeamApi
+  // Email reminder choices, where the store keeps them on a server.
+  reminders?: ReminderEmails
 }
 
 export const browserStore: Store = { mode: 'browser', load: loadState, save: saveState }
@@ -31,4 +34,10 @@ const stores: Record<StoreMode, () => Store> = {
 export function selectStore(name?: string): Store {
   const key = (name ?? '').trim().toLowerCase()
   return Object.hasOwn(stores, key) ? stores[key as StoreMode]() : browserStore
+}
+
+// Email reminder choices: the server's in real-user builds, this browser's
+// in demo builds (where nothing is emailed).
+export function reminderEmails(name = process.env.NEXT_PUBLIC_TRACKER_STORE): ReminderEmails {
+  return selectStore(name).reminders ?? browserReminderEmails(globalThis.localStorage)
 }

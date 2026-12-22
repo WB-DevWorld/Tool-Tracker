@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { promisify } from 'node:util';
 import { PrismaPg } from '@prisma/adapter-pg';
+import { SMTPServer } from 'smtp-server';
 import { PrismaClient } from '../src/generated/prisma/client.js';
 
 const run = promisify(execFile);
@@ -19,6 +20,22 @@ describe('compiled API against disposable PostgreSQL', () => {
   const email = `ci-${crypto.randomUUID()}@example.com`;
   const password = `test-${crypto.randomUUID()}-Aa1!`;
 
+  // A local mail catcher: reminder emails go here.
+  const mails: string[] = [];
+  const smtp = new SMTPServer({
+    authOptional: true,
+    disabledCommands: ['STARTTLS', 'AUTH'],
+    logger: false,
+    onData(stream, _session, done) {
+      let raw = '';
+      stream.on('data', (chunk: Buffer) => (raw += chunk.toString('utf8')));
+      stream.on('end', () => {
+        mails.push(raw);
+        done();
+      });
+    },
+  });
+
   beforeAll(async () => {
     if (!process.env.TEST_DATABASE_URL)
       throw new Error(
@@ -31,6 +48,10 @@ describe('compiled API against disposable PostgreSQL', () => {
     const port = address.port;
     await new Promise<void>((resolve) => socket.close(() => resolve()));
     base = `http://127.0.0.1:${port}`;
+    await new Promise<void>((resolve) => smtp.listen(0, '127.0.0.1', resolve));
+    const smtpAddress = smtp.server.address();
+    if (!smtpAddress || typeof smtpAddress === 'string')
+      throw new Error('No mail port');
     child = spawn(process.execPath, ['dist/main.js'], {
       env: {
         ...process.env,
@@ -41,6 +62,10 @@ describe('compiled API against disposable PostgreSQL', () => {
         WEB_ORIGIN: base,
         BETTER_AUTH_SECRET:
           'disposable-ci-auth-secret-with-at-least-32-characters',
+        SMTP_HOST: '127.0.0.1',
+        SMTP_PORT: String(smtpAddress.port),
+        MAIL_FROM: 'Tool Tracker <reminders@example.com>',
+        REMINDER_EMAIL_EVERY_MS: '1000',
       },
       stdio: 'pipe',
     });
@@ -61,6 +86,7 @@ describe('compiled API against disposable PostgreSQL', () => {
       child.kill();
       await once(child, 'exit');
     }
+    await new Promise<void>((resolve) => smtp.close(() => resolve()));
   });
 
   async function post(path: string, body: object, clientIp?: string) {
@@ -3775,6 +3801,186 @@ describe('compiled API against disposable PostgreSQL', () => {
         .status,
     ).toBe(204);
     expect((await call(`${at}/tools/${shared}`, lead)).status).toBe(200);
+  });
+
+  it('emails reminders on the days each person chose', async () => {
+    const users: string[] = [];
+    const emails: string[] = [];
+    for (const [name, ip] of [
+      ['Reminder Lead', '192.0.2.121'],
+      ['Reminder Staff', '192.0.2.122'],
+    ]) {
+      cookie = '';
+      const address = `${name.replace(' ', '-').toLowerCase()}-${crypto.randomUUID()}@example.com`;
+      expect(
+        (await post('sign-up/email', { email: address, password, name }, ip))
+          .ok,
+      ).toBe(true);
+      users.push(cookie);
+      emails.push(address);
+    }
+    const [lead, staff] = users;
+    const call = async (
+      path: string,
+      actor: string,
+      init: { method?: string; body?: object } = {},
+    ) => {
+      const response = await fetch(`${base}/api/v2${path}`, {
+        method: init.method ?? 'GET',
+        headers: {
+          origin: base,
+          cookie: actor,
+          ...(init.body ? { 'content-type': 'application/json' } : {}),
+          ...(init.method === 'POST'
+            ? { 'idempotency-key': crypto.randomUUID() }
+            : {}),
+        },
+        body: init.body ? JSON.stringify(init.body) : undefined,
+      });
+      const text = await response.text();
+      return {
+        status: response.status,
+        body: (text ? JSON.parse(text) : {}) as Record<string, unknown>,
+      };
+    };
+    const day = (n: number) => {
+      const d = new Date();
+      d.setUTCDate(d.getUTCDate() + n);
+      return d.toISOString().slice(0, 10);
+    };
+    const workspace = await call('/workspaces', lead, {
+      method: 'POST',
+      body: { name: 'Reminders Ltd' },
+    });
+    const at = `/workspaces/${String(workspace.body.id)}`;
+    await call(`${at}/branches`, lead, {
+      method: 'PUT',
+      body: { branches: ['Osu', 'Kumasi'] },
+    });
+    const invitation = await call(`${at}/invitations`, lead, {
+      method: 'POST',
+      body: { role: 'Staff', branch: 'Osu' },
+    });
+    await call('/invitations/accept', staff, {
+      method: 'POST',
+      body: { token: invitation.body.token },
+    });
+    const subscription = async (name: string, renewal: string, extra = {}) =>
+      (
+        await call(`${at}/subscriptions`, lead, {
+          method: 'POST',
+          body: {
+            name,
+            category: 'Utilities',
+            toolId: null,
+            status: 'Active',
+            cost: { amount: '10.00', currency: 'USD' },
+            cycle: 'Monthly',
+            renewal,
+            plan: 'Team',
+            seats: 1,
+            ...extra,
+          },
+        })
+      ).body.id as string;
+    const week = await subscription('Weekly reminder suite', day(7));
+    const kumasi = await subscription('Kumasi line', day(0), {
+      branch: 'Kumasi',
+    });
+
+    // Off until the person chooses, with a suggestion; sending is on here.
+    expect((await call('/me/reminder-emails', lead)).body).toEqual({
+      enabled: false,
+      before: [7, 1, 0],
+      after: [1],
+      sending: true,
+    });
+    for (const bad of [
+      { enabled: true, before: [1, 2, 3, 4, 5, 6], after: [] },
+      { enabled: true, before: [], after: [0] },
+      { enabled: true, before: [1, 1], after: [] },
+      { enabled: true, before: [91], after: [] },
+    ])
+      expect(
+        (await call('/me/reminder-emails', lead, { method: 'PUT', body: bad }))
+          .status,
+      ).toBe(422);
+    expect(
+      (
+        await call('/me/reminder-emails', lead, {
+          method: 'PUT',
+          body: { enabled: true, before: [0, 7], after: [1] },
+        })
+      ).body,
+    ).toMatchObject({ enabled: true, before: [7, 0], after: [1] });
+
+    // One reminder: none for the lead; staff can't see the other branch's,
+    // and choose days for one they can see.
+    expect(
+      (
+        await call(`${at}/reminder-emails/subscription/${kumasi}`, lead, {
+          method: 'PUT',
+          body: { mode: 'off', before: [], after: [] },
+        })
+      ).body,
+    ).toEqual({ target: { kind: 'subscription', id: kumasi }, mode: 'off' });
+    expect(
+      (
+        await call(`${at}/reminder-emails/subscription/${kumasi}`, staff, {
+          method: 'PUT',
+          body: { mode: 'custom', before: [0], after: [] },
+        })
+      ).status,
+    ).toBe(404);
+    expect(
+      (
+        await call(`${at}/reminder-emails/tool/${week}`, staff, {
+          method: 'PUT',
+          body: { mode: 'custom', before: [0], after: [] },
+        })
+      ).status,
+    ).toBe(404);
+    expect(
+      (
+        await call(`${at}/reminder-emails/subscription/${week}`, staff, {
+          method: 'PUT',
+          body: { mode: 'custom', before: [7], after: [] },
+        })
+      ).status,
+    ).toBe(200);
+    expect((await call(`${at}/reminder-emails`, staff)).body).toEqual({
+      entries: [
+        {
+          target: { kind: 'subscription', id: week },
+          mode: 'custom',
+          before: [7],
+          after: [],
+        },
+      ],
+    });
+
+    // Both get the renewal due in 7 days, once each; nobody gets the one the
+    // lead switched off.
+    const ours = () =>
+      mails.filter((raw) => raw.includes(emails[0]) || raw.includes(emails[1]));
+    for (let i = 0; i < 50 && ours().length < 2; i++)
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    await new Promise((resolve) => setTimeout(resolve, 2500));
+    expect(ours()).toHaveLength(2);
+    for (const address of emails)
+      expect(ours().find((raw) => raw.includes(`<${address}>`))).toContain(
+        'Subject: Weekly reminder suite: renewal is due in 7 days',
+      );
+    expect(mails.some((raw) => raw.includes('Kumasi line'))).toBe(false);
+
+    // Back to the defaults: the row goes.
+    await call(`${at}/reminder-emails/subscription/${week}`, staff, {
+      method: 'PUT',
+      body: { mode: 'default', before: [], after: [] },
+    });
+    expect((await call(`${at}/reminder-emails`, staff)).body).toEqual({
+      entries: [],
+    });
   });
 
   it('limits staff to their branch and to work that is theirs', async () => {

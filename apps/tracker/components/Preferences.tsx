@@ -14,8 +14,10 @@ import {
   Lightbulb,
   Download,
   CheckCircle2,
+  Mail,
 } from 'lucide-react'
 import { Modal } from './Kit'
+import { EmailDefaultsForm } from './ReminderEmails'
 import { enabled } from '../lib/features'
 import { spaces } from '../lib/seed'
 import type { Workspace } from '../lib/types'
@@ -23,7 +25,7 @@ import type { Entry } from '../lib/tracker'
 import './public.css'
 
 type Theme = 'light' | 'dark' | 'system'
-type Page = 'Profile' | 'Connections' | 'Help'
+type Page = 'Profile' | 'Reminders' | 'Connections' | 'Help'
 type Prefs = {
   workspace: Workspace
   close: () => void
@@ -34,6 +36,7 @@ type Prefs = {
 }
 const pages = [
   ['Profile', UserRound],
+  ['Reminders', Mail],
   ['Connections', Blocks],
   ['Help', HelpCircle],
 ] as const
@@ -184,6 +187,7 @@ export function Preferences({ workspace, close, notify, section = 'Profile', row
           </footer>
         </form>
       )}
+      {page === 'Reminders' && <EmailDefaultsForm notify={notify} />}
       {page === 'Help' && <Help open={go ? visit : undefined} />}
       {page === 'Connections' && <Connections entries={active} open={go ? visit : undefined} />}
     </Modal>

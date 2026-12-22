@@ -17,10 +17,12 @@ import { CollectionsModule } from './collections/collections.module.js';
 import { LinksModule } from './links/links.module.js';
 import { LinksController } from './links/links.controller.js';
 import { WorkspacesModule } from './workspaces/index.js';
+import { mail } from './mail.js';
 
 @Module({
   imports: [
     PrismaModule,
+    mail,
     AuthModule.forRoot({
       auth,
     }),

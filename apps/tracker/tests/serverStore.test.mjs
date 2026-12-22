@@ -46,6 +46,8 @@ function fakeApi({ team = false } = {}) {
   const templates = new Map()
   const ledgers = new Map()
   const favorites = new Set()
+  const emailChoices = new Map()
+  let emailDefaults = { enabled: false, before: [7, 1, 0], after: [1], sending: false }
   const calls = []
   let n = 0
   const nextId = () => '00000000-0000-4000-8000-' + String(++n).padStart(12, '0')
@@ -77,6 +79,10 @@ function fakeApi({ team = false } = {}) {
     }
     if (path === 'workspaces')
       return { body: { entries: [{ id: W, name: 'Personal', kind: 'personal' }, ...(team ? [org] : [])] } }
+    if (path === 'me/reminder-emails') {
+      if (method === 'PUT') emailDefaults = { ...init.body, sending: false }
+      return { body: emailDefaults }
+    }
     if (path === 'invitations/accept') {
       team = true
       return { body: org }
@@ -84,6 +90,15 @@ function fakeApi({ team = false } = {}) {
     const url = new URL('http://x/' + path)
     const parts = url.pathname.split('/').filter(Boolean)
     const ws = parts[1]
+    if (parts[2] === 'reminder-emails') {
+      if (method === 'GET')
+        return { body: { entries: [...emailChoices.values()].filter((c) => c.ws === ws).map(({ ws: _, ...c }) => c) } }
+      const key = parts[3] + ':' + parts[4]
+      if (!find(parts[4])) throw new ApiError('Gone', 404)
+      if (init.body.mode === 'default') emailChoices.delete(key)
+      else emailChoices.set(key, { ws, target: { kind: parts[3], id: parts[4] }, ...init.body })
+      return { body: init.body }
+    }
     if (parts[2] === 'collections') {
       if (parts.length === 3 && method === 'GET')
         return { body: { entries: [...groups.values()].filter((g) => g.ws === ws) } }
@@ -356,7 +371,7 @@ function fakeApi({ team = false } = {}) {
     }
     throw new Error('unexpected ' + method + ' ' + path)
   }
-  const api = { call, calls, tools, plans, records, templates, ledgers, favorites, members, invitations, org, groups }
+  const api = { call, calls, tools, plans, records, templates, ledgers, favorites, members, invitations, org, groups, emailChoices }
   return api
 }
 
@@ -1052,4 +1067,33 @@ test('saves collections and which items are in them, and loads them back', async
   await store.save(state)
   assert.equal(api.groups.size, 0)
   assert.equal(api.tools.size, 2)
+})
+
+test('keeps email reminder choices on the server', async () => {
+  const api = fakeApi()
+  const store = serverStore(api.call)
+  let state = await store.load(seed)
+  const seats = plan()
+  const target = { id: seats.id, kind: 'subscription', workspace: 'personal' }
+  // Unsaved items have no reminder on the server yet.
+  await assert.rejects(store.reminders.choice(target), /Save this item first/)
+  state = withEntries(state, [seats])
+  await store.save(state)
+  const serverId = [...api.plans.keys()][0]
+
+  assert.deepEqual(await store.reminders.defaults(), {
+    enabled: false,
+    before: [7, 1, 0],
+    after: [1],
+    sending: false,
+  })
+  await store.reminders.saveDefaults({ enabled: true, before: [3], after: [] })
+  assert.equal((await store.reminders.defaults()).enabled, true)
+
+  assert.deepEqual(await store.reminders.choice(target), { mode: 'default', before: [], after: [] })
+  await store.reminders.choose(target, { mode: 'custom', before: [14, 0], after: [2] })
+  assert.deepEqual(await store.reminders.choice(target), { mode: 'custom', before: [14, 0], after: [2] })
+  assert.ok(api.calls.some((c) => c.path === 'workspaces/' + W + '/reminder-emails/subscription/' + serverId))
+  await store.reminders.choose(target, { mode: 'default', before: [], after: [] })
+  assert.equal(api.emailChoices.size, 0)
 })
