@@ -13,7 +13,7 @@ Take the first unfinished item after confirming it still applies. One PR at a ti
 - [ ] Collections, shares and attachments under `/api/v2`. **owner** (schema)
 - [ ] Expense register and import. **owner** (schema)
 - [x] Templates, records and revisions under `/api/v2`, with assignees and handover of open work when a member leaves, is removed or becomes a viewer (2026-12-21).
-- [ ] Record approvals (submit, return, approve) under `/api/v2`.
+- [x] Record approvals (submit, return, approve, reopen) under `/api/v2` (2026-12-22). The tracker's team approvals switch on with the team workspace.
 - [x] Template field types, conditions and calculations match the tracker's template editor (2026-12-21).
 - [x] Records in Trash and favourites, template archive and featured fields under `/api/v2` (2026-12-21).
 - [x] Record follow-ups, departments, related items and template keys under `/api/v2` (2026-12-21).

@@ -4,6 +4,7 @@ import { PrismaService } from '../prisma/index.js';
 import {
   Prisma,
   RecordStatus,
+  ReviewState,
   TargetKind,
   WorkspaceRole,
 } from '../generated/prisma/client.js';
@@ -20,6 +21,8 @@ import {
   PAGE_DEFAULT,
   type RecordInput,
   type RecordListQuery,
+  type ReviewInput,
+  type ReviewStateName,
   type TemplateCreateInput,
   type TemplateInput,
   type TemplateListQuery,
@@ -38,8 +41,21 @@ import { WorkspacesService } from './workspaces.service.js';
 type TemplateRow = Prisma.WorkspaceTemplateGetPayload<object>;
 type VersionRow = Prisma.WorkspaceTemplateVersionGetPayload<object>;
 type RecordRow = Prisma.WorkspaceRecordGetPayload<{
-  include: { handovers: true };
+  include: { handovers: true; reviews: true };
 }>;
+
+export const reviewToDb: Record<ReviewStateName, ReviewState> = {
+  Open: ReviewState.OPEN,
+  Submitted: ReviewState.SUBMITTED,
+  Returned: ReviewState.RETURNED,
+  Approved: ReviewState.APPROVED,
+};
+export const reviewFromDb: Record<ReviewState, ReviewStateName> = {
+  OPEN: 'Open',
+  SUBMITTED: 'Submitted',
+  RETURNED: 'Returned',
+  APPROVED: 'Approved',
+};
 
 export function templateBody(template: TemplateRow, version: VersionRow) {
   return {
@@ -87,11 +103,22 @@ export function recordBody(record: RecordRow) {
       reason: handover.reason,
       at: handover.createdAt.toISOString(),
     })),
+    review: reviewFromDb[record.review],
+    reviews: record.reviews.map((review) => ({
+      state: reviewFromDb[review.state],
+      note: review.note,
+      byUserId: review.byUserId,
+      revision: review.revision,
+      at: review.createdAt.toISOString(),
+    })),
   };
 }
 
 const withHandovers = {
   handovers: {
+    orderBy: [{ createdAt: 'asc' as const }, { id: 'asc' as const }],
+  },
+  reviews: {
     orderBy: [{ createdAt: 'asc' as const }, { id: 'asc' as const }],
   },
 };
@@ -173,6 +200,18 @@ function inputSnapshot(
       : null,
     assigneeId,
   };
+}
+
+// The part of a record an approval signs: everything except follow-up
+// progress, completed rounds and who holds it.
+function signed(saved: Prisma.InputJsonValue) {
+  const {
+    progress: _progress,
+    occurrences: _occurrences,
+    assigneeId: _assignee,
+    ...rest
+  } = saved as Record<string, unknown>;
+  return rest;
 }
 
 const rawInput = (input: RecordInput): Checked => ({
@@ -731,6 +770,7 @@ export class RecordsService {
       const ids = marked.map(({ targetId }) => targetId);
       filters.push({ id: query.favorite ? { in: ids } : { notIn: ids } });
     }
+    if (query.review) filters.push({ review: reviewToDb[query.review] });
     if (query.category) filters.push({ category: query.category });
     if (query.department) filters.push({ department: query.department });
     if (query.templateId) filters.push({ templateId: query.templateId });
@@ -759,6 +799,7 @@ export class RecordsService {
       archived,
       assignee,
       favorite,
+      review,
     } = query;
     const scope = digest([
       'records',
@@ -773,6 +814,7 @@ export class RecordsService {
         archived,
         assignee,
         favorite,
+        review,
         sort,
       },
     ]).slice(0, 24);
@@ -933,7 +975,25 @@ export class RecordsService {
         input.assigneeId === undefined ? current.assigneeId : input.assigneeId;
       if (assigneeId !== current.assigneeId)
         await this.checkAssignee(tx, workspaceId, userId, role, assigneeId);
+      if (current.review === ReviewState.SUBMITTED)
+        throw new Problem(
+          409,
+          'RECORD_SUBMITTED',
+          'This record is waiting for approval. A supervisor must return it before it changes.',
+        );
       const checked = await this.pinned(tx, workspaceId, input);
+      // An approved record keeps what was signed; only its follow-up
+      // progress and completed rounds move on.
+      if (
+        current.review === ReviewState.APPROVED &&
+        digest(signed(snapshot(current, current.assigneeId))) !==
+          digest(signed(inputSnapshot(input, checked, current.assigneeId)))
+      )
+        throw new Problem(
+          409,
+          'RECORD_APPROVED',
+          'This record is approved. A supervisor must reopen it before its content changes.',
+        );
       const { count } = await tx.workspaceRecord.updateMany({
         where: { id: recordId, workspaceId, revision: expectedRevision },
         data: {
@@ -962,6 +1022,120 @@ export class RecordsService {
           },
         });
       await recordActivity(tx, workspaceId, userId, 'record.updated', {
+        kind: 'record',
+        id: recordId,
+      });
+    });
+    return this.getRecord(workspaceId, userId, recordId);
+  }
+
+  // Moves a record through approval. Staff submit what they may edit;
+  // supervisors approve, return (with a note) or reopen an approved record.
+  async reviewRecord(
+    workspaceId: string,
+    userId: string,
+    recordId: string,
+    expectedRevision: number,
+    input: ReviewInput,
+  ) {
+    const note = input.note?.trim() ?? '';
+    await this.prisma.$transaction(async (tx) => {
+      const role = await this.workspaces.role(workspaceId, userId);
+      const current = await tx.workspaceRecord.findFirst({
+        where: { id: recordId, workspaceId },
+      });
+      if (!current) throw unavailable();
+      if (role === WorkspaceRole.VIEWER) throw new Problem(403);
+      const changed = () =>
+        new Problem(
+          409,
+          'REVIEW_CHANGED',
+          'This review has already changed. Reload to see the latest.',
+        );
+      if (input.action === 'Submit') {
+        if (
+          role === WorkspaceRole.STAFF &&
+          current.assigneeId &&
+          current.assigneeId !== userId
+        )
+          throw new Problem(
+            403,
+            'ASSIGNED_ELSEWHERE',
+            'This record is assigned to someone else.',
+          );
+        if (current.status !== RecordStatus.COMPLETE)
+          throw new Problem(
+            409,
+            'RECORD_INCOMPLETE',
+            'Complete this record before submitting it.',
+          );
+        if (
+          current.review === ReviewState.SUBMITTED ||
+          current.review === ReviewState.APPROVED
+        )
+          throw changed();
+      } else {
+        if (role !== WorkspaceRole.SUPERVISOR) throw new Problem(403);
+        const from =
+          input.action === 'Reopen'
+            ? ReviewState.APPROVED
+            : ReviewState.SUBMITTED;
+        if (current.review !== from) throw changed();
+        if (input.action !== 'Approve' && !note)
+          throw new Problem(
+            422,
+            'VALIDATION_FAILED',
+            'Describe the changes needed.',
+            [{ pointer: '/note', code: 'required' }],
+          );
+      }
+      if (current.revision !== expectedRevision) throw new Problem(412);
+      const state =
+        input.action === 'Submit'
+          ? ReviewState.SUBMITTED
+          : input.action === 'Approve'
+            ? ReviewState.APPROVED
+            : ReviewState.RETURNED;
+      // Staff who submit an unassigned record take it, as in the tracker.
+      const takes =
+        input.action === 'Submit' &&
+        role === WorkspaceRole.STAFF &&
+        !current.assigneeId;
+      const assigneeId = takes ? userId : current.assigneeId;
+      const { count } = await tx.workspaceRecord.updateMany({
+        where: { id: recordId, workspaceId, revision: expectedRevision },
+        data: { review: state, assigneeId, revision: { increment: 1 } },
+      });
+      if (!count) throw new Problem(412);
+      const revision = expectedRevision + 1;
+      await tx.workspaceRecordRevision.create({
+        data: {
+          recordId,
+          revision,
+          actorId: userId,
+          snapshot: snapshot(current, assigneeId),
+        },
+      });
+      await tx.workspaceRecordReview.create({
+        data: { recordId, state, note, byUserId: userId, revision },
+      });
+      if (takes)
+        await tx.workspaceRecordHandover.create({
+          data: {
+            recordId,
+            fromUserId: null,
+            toUserId: userId,
+            byUserId: userId,
+            reason: 'Submitted',
+          },
+        });
+      const verb = {
+        Submit: 'submitted',
+        Approve: 'approved',
+        Return: 'returned',
+        Reopen: 'reopened',
+      }[input.action];
+      await recordActivity(tx, workspaceId, userId, `record.${verb}`, {
         kind: 'record',
         id: recordId,
       });

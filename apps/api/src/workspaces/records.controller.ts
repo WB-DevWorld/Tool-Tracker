@@ -23,6 +23,7 @@ import {
   PageQuery,
   RecordInput,
   RecordListQuery,
+  ReviewInput,
   TemplateArchiveInput,
   TemplateCreateInput,
   TemplateInput,
@@ -227,6 +228,28 @@ export class RecordsController {
     @Res({ passthrough: true }) response: Response,
   ) {
     const record = await this.records.updateRecord(
+      workspaceId,
+      session.user.id,
+      recordId,
+      revision(ifMatch),
+      input,
+    );
+    etag(response, record.revision);
+    return recordBody(record);
+  }
+
+  @Post('records/:recordId/reviews')
+  @HttpCode(200)
+  @Header('Cache-Control', 'private, no-store')
+  async review(
+    @Session() session: UserSession,
+    @Param('workspaceId', uuid) workspaceId: string,
+    @Param('recordId', uuid) recordId: string,
+    @Headers('if-match') ifMatch: string | undefined,
+    @Body(body) input: ReviewInput,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const record = await this.records.reviewRecord(
       workspaceId,
       session.user.id,
       recordId,
