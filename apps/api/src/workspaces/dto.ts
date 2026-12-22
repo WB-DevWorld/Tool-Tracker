@@ -1,6 +1,7 @@
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
+  ArrayUnique,
   ArrayMinSize,
   IsArray,
   IsBoolean,
@@ -858,4 +859,37 @@ export class ShareInput {
   @IsOptional()
   @IsUUID(4)
   token!: string | null;
+}
+
+// Email reminder days: before the due date (0 is the day itself), at most 5,
+// and after it, at most 3 (the owner's rule), up to 90 days either way.
+class ReminderDays {
+  @IsArray()
+  @ArrayMaxSize(5)
+  @ArrayUnique()
+  @IsInt({ each: true })
+  @Min(0, { each: true })
+  @Max(90, { each: true })
+  before!: number[];
+
+  @IsArray()
+  @ArrayMaxSize(3)
+  @ArrayUnique()
+  @IsInt({ each: true })
+  @Min(1, { each: true })
+  @Max(90, { each: true })
+  after!: number[];
+}
+
+export class ReminderDefaultsInput extends ReminderDays {
+  @IsBoolean()
+  enabled!: boolean;
+}
+
+export const REMINDER_MODES = ['default', 'off', 'custom'] as const;
+
+// One reminder's emails: the person's defaults, none, or these days.
+export class ReminderSettingInput extends ReminderDays {
+  @IsIn(REMINDER_MODES)
+  mode!: (typeof REMINDER_MODES)[number];
 }

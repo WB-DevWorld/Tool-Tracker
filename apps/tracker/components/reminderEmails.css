@@ -1,0 +1,72 @@
+.re-form,
+.re-days {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.re-days fieldset {
+  margin: 0;
+  padding: 0;
+  border: none;
+  min-width: 0;
+}
+.re-days legend {
+  padding: 0;
+  font-weight: 550;
+  font-size: 0.9rem;
+  margin-bottom: 8px;
+}
+.re-days legend small {
+  font-weight: 400;
+  color: var(--muted, inherit);
+}
+.re-days fieldset > div,
+.re-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.re-days .btn,
+.re-modes .btn {
+  min-height: 40px;
+  padding-inline: 12px;
+}
+.re-days .btn[aria-pressed='true'],
+.re-modes .btn[aria-checked='true'] {
+  color: var(--primary);
+  background: var(--bluewash);
+  border-color: var(--primary);
+}
+.re-switch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 550;
+}
+.re-note {
+  color: var(--muted, inherit);
+}
+.re-form footer {
+  display: flex;
+  justify-content: flex-end;
+}
+.re-choice {
+  display: grid;
+  gap: 12px;
+  margin-block: 10px;
+}
+.re-choice summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  cursor: pointer;
+  font-weight: 550;
+}
+.re-choice summary small {
+  font-weight: 400;
+  color: var(--muted, inherit);
+}
+.re-choice[open] > * + * {
+  margin-top: 10px;
+}

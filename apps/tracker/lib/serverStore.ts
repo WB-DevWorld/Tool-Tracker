@@ -3,6 +3,7 @@ import type { Catalog, Collection, Entry, Field, Payment, RecordItem, Subscripti
 import type { State, Workspace } from './types.ts'
 import type { Handover, Member, ReviewEvent, ReviewState, Role, TeamState } from './team.ts'
 import { expensePlan } from './obligations.ts'
+import type { EmailChoice, EmailDefaults, EmailTarget, ReminderEmails } from './reminderEmails.ts'
 
 // A Store backed by /api/v2. It loads the signed-in person's personal
 // workspace, and their team (the first organization workspace they belong
@@ -1253,6 +1254,37 @@ export function serverStore(call: Call = client()) {
     },
   }
 
-  return { mode: 'server' as const, load, save, team: teamApi }
+  // Email reminders: the person's defaults, and their choice for one
+  // reminder (a record or subscription that has reached the server).
+  const remote = (target: EmailTarget) => {
+    const ref = refs.get(target.id)
+    if (!ref) throw new Error('Save this item first, then choose its emails.')
+    return at('reminder-emails/' + target.kind + '/' + ref.id, target.workspace as Workspace)
+  }
+  const reminders: ReminderEmails = {
+    live: true,
+    async defaults() {
+      return (await call<EmailDefaults>('me/reminder-emails')).body
+    },
+    async saveDefaults(days) {
+      return (await call<EmailDefaults>('me/reminder-emails', { method: 'PUT', body: days })).body
+    },
+    async choice(target) {
+      remote(target)
+      const id = refs.get(target.id)!.id
+      const { body } = await call<{ entries: (EmailChoice & { target: { id: string } })[] }>(
+        at('reminder-emails', target.workspace as Workspace),
+      )
+      const found = body.entries.find((x) => x.target.id === id)
+      return found
+        ? { mode: found.mode, before: found.before ?? [], after: found.after ?? [] }
+        : { mode: 'default', before: [], after: [] }
+    },
+    async choose(target, choice) {
+      await call(remote(target), { method: 'PUT', body: choice })
+      return choice
+    },
+  }
+  return { mode: 'server' as const, load, save, team: teamApi, reminders }
 }
 export type TeamApi = ReturnType<typeof serverStore>['team']

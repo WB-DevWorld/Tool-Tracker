@@ -25,7 +25,7 @@ Take the first unfinished item after confirming it still applies. One PR at a ti
 - [x] Team workspace in the tracker's real-user builds, backed by the person's organization workspace: start or join a team, invitation links, access, branches, removal with handover, team items and approvals (2026-12-22). Invitations are links; email delivery waits for an email provider.
 - [x] Backup and restore in real-user builds (2026-12-22). Restoring on the server moves items missing from the backup to Trash and keeps payment and approval history, which can't be undone.
 - [x] Calendar, in-app reminders and reporting in real-user builds (2026-12-22): they read follow-ups that the server keeps (date, repeat, lead time, snooze), so nothing stays only in the browser.
-- [ ] Email reminders: each person chooses whether to get them, how many and on which days before and after the due date (at most 5 before and 3 after), per reminder with account-wide defaults. Waits on the owner's email provider.
+- [x] Email reminders (2026-12-22): each person turns them on and picks days (at most 5 before the due date and 3 after) for everything they are responsible for, and can choose no emails or other days for any one reminder. Sent over SMTP once `SMTP_HOST` and `MAIL_FROM` are set; off until then.
 - [ ] Retire `apps/web` once every capability is covered. **owner** (goes with the production plan)
 
 ## Completed 2026-12-17

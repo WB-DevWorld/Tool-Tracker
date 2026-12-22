@@ -16,6 +16,11 @@ import { PaymentsController } from './payments.controller.js';
 import { PaymentsService } from './payments.service.js';
 import { RecordPaymentsController } from './record-payments.controller.js';
 import { RecordPaymentsService } from './record-payments.service.js';
+import {
+  ReminderDefaultsController,
+  ReminderSettingsController,
+} from './reminder-emails.controller.js';
+import { ReminderEmailsService } from './reminder-emails.service.js';
 import { RecordsController } from './records.controller.js';
 import { RecordsService } from './records.service.js';
 import { SubscriptionsController } from './subscriptions.controller.js';
@@ -35,6 +40,8 @@ import { WorkspacesService } from './workspaces.service.js';
     RecordPaymentsController,
     CollectionsController,
     SharedCollectionsController,
+    ReminderDefaultsController,
+    ReminderSettingsController,
   ],
   providers: [
     WorkspacesService,
@@ -46,6 +53,7 @@ import { WorkspacesService } from './workspaces.service.js';
     RecordsService,
     RecordPaymentsService,
     CollectionsService,
+    ReminderEmailsService,
   ],
   exports: [WorkspacesService],
 })

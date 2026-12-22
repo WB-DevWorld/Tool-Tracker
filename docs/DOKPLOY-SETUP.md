@@ -47,6 +47,8 @@ Compatibility research used Dokploy source revision `42fe79c9c0a6c1559acad4945ed
 
 Fill each resource's environment from `deploy/dokploy/.env.example`. `POSTGRES_PASSWORD` and `BETTER_AUTH_SECRET` must be independent high-entropy secrets per environment. Use URL-safe database passwords or percent-encode the password segment in DATABASE_URL. `POSTGRES_DB` and `POSTGRES_USER` differ per environment. `WEB_ORIGIN` is that environment's HTTPS origin; API and Better Auth use the same public origin. Database host is `postgres`; browser API endpoint remains same-origin. Never paste real credentials into chat or source files.
 
+Email reminders are optional. They stay off until `SMTP_HOST` and `MAIL_FROM` are set; add `SMTP_PORT` (587 with STARTTLS, or 465), `SMTP_USER` and `SMTP_PASSWORD` from any SMTP provider. People's choices are saved either way, and emails start on the next hourly run after the API restarts with these settings.
+
 Add a domain for service `web`, container port `3000`, path `/`, HTTPS enabled. Example staging hostname: `staging.example.com` (example only, not provisioned). Configure DNS to the actual authorized server and wait for valid TLS. Do not add public domains/ports for API or PostgreSQL. Confirm only web reaches Traefik ingress; API/migrate/PostgreSQL must not share a cross-environment network. Confirm resource-scoped postgres_data volumes differ and remain unchanged on redeploy.
 
 Register GHCR credentials using a least-privilege read:packages credential if images are private. Verify the server can pull both exact image digests; never use latest for a deployment. Registry pull access is separate from Actions' publishing token.
