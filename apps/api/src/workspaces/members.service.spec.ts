@@ -37,7 +37,15 @@ describe('MembersService', () => {
     },
     workspaceActivity: { create: vi.fn() },
   };
-  const workspaces = { role: vi.fn() };
+  const workspaces = {
+    role: vi.fn(),
+    member: vi.fn(async (w: string, u: string) => ({
+      userId: u,
+      role:
+        ((await workspaces.role(w, u)) as string | undefined) ?? 'SUPERVISOR',
+      branch: null,
+    })),
+  };
   const service = new MembersService(
     prisma as unknown as PrismaService,
     workspaces as unknown as WorkspacesService,
@@ -73,7 +81,8 @@ describe('MembersService', () => {
     prisma.$queryRaw.mockResolvedValue([{ userId: 'u1' }]);
     prisma.workspaceMember.findUnique.mockResolvedValue({ role: 'SUPERVISOR' });
     expect(
-      (await problem(service.changeRole(W, 'u1', 'u1', 'Staff'))).code,
+      (await problem(service.changeRole(W, 'u1', 'u1', { role: 'Staff' })))
+        .code,
     ).toBe('LAST_SUPERVISOR');
     expect((await problem(service.remove(W, 'u1', 'u1'))).code).toBe(
       'LAST_SUPERVISOR',
@@ -89,7 +98,9 @@ describe('MembersService', () => {
     );
     workspaces.role.mockResolvedValue('STAFF');
     expect(
-      (await problem(service.changeRole(W, 'u2', 'u3', 'Viewer'))).getStatus(),
+      (
+        await problem(service.changeRole(W, 'u2', 'u3', { role: 'Viewer' }))
+      ).getStatus(),
     ).toBe(403);
   });
 

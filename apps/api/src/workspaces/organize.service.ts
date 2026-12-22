@@ -23,6 +23,7 @@ import {
 } from './paging.js';
 import { Problem } from './problem.js';
 import { snapshot } from './records.service.js';
+import { type Member, canSee, checkChange, seen } from './access.js';
 import { WorkspacesService } from './workspaces.service.js';
 
 @Injectable()
@@ -33,11 +34,12 @@ export class OrganizeService {
   ) {}
 
   private async exists(
+    member: Member,
     workspaceId: string,
     kind: TargetKind,
     id: string,
   ): Promise<boolean> {
-    const where = { id, workspaceId };
+    const where = { id, workspaceId, ...seen(member) };
     if (kind === TargetKind.TOOL)
       return !!(await this.prisma.workspaceTool.findFirst({
         where,
@@ -54,8 +56,25 @@ export class OrganizeService {
     }));
   }
 
+  // Entries a member outside their branch can't see, for the activity feed.
+  private async hidden(workspaceId: string, member: Member) {
+    if (member.role === WorkspaceRole.SUPERVISOR) return [];
+    const where = {
+      workspaceId,
+      NOT: seen(member),
+    };
+    const select = { id: true } as const;
+    const rows = await Promise.all([
+      this.prisma.workspaceTool.findMany({ where, select }),
+      this.prisma.workspaceSubscription.findMany({ where, select }),
+      this.prisma.workspaceRecord.findMany({ where, select }),
+    ]);
+    return rows.flat().map((row) => row.id);
+  }
+
   async activity(workspaceId: string, userId: string, query: PageQuery) {
-    await this.workspaces.role(workspaceId, userId);
+    const member = await this.workspaces.member(workspaceId, userId);
+    const hidden = await this.hidden(workspaceId, member);
     const limit = query.limit ?? PAGE_DEFAULT;
     const scope = digest(['activity', userId, workspaceId]).slice(0, 24);
     let after: Prisma.WorkspaceActivityWhereInput = {};
@@ -69,7 +88,13 @@ export class OrganizeService {
       };
     }
     const rows = await this.prisma.workspaceActivity.findMany({
-      where: { workspaceId, ...after },
+      where: {
+        workspaceId,
+        ...after,
+        ...(hidden.length
+          ? { OR: [{ targetId: null }, { targetId: { notIn: hidden } }] }
+          : {}),
+      },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: limit + 1,
     });
@@ -98,10 +123,10 @@ export class OrganizeService {
 
   // A personal mark. Any member who can see the item may mark it.
   async favorite(workspaceId: string, userId: string, input: FavoriteInput) {
-    await this.workspaces.role(workspaceId, userId);
+    const member = await this.workspaces.member(workspaceId, userId);
     const targetKind = kindToDb[input.target.kind];
     const targetId = input.target.id;
-    if (!(await this.exists(workspaceId, targetKind, targetId)))
+    if (!(await this.exists(member, workspaceId, targetKind, targetId)))
       throw unavailable();
     const key = { workspaceId, userId, targetKind, targetId };
     if (input.favorite)
@@ -152,18 +177,20 @@ export class OrganizeService {
     idempotencyKey: string,
     input: ArchiveInput,
   ) {
-    const role = await this.workspaces.editor(workspaceId, userId);
-    const seen = new Set<string>();
+    const member = await this.workspaces.member(workspaceId, userId);
+    if (member.role === WorkspaceRole.VIEWER) throw new Problem(403);
+    const role = member.role;
+    const listed = new Set<string>();
     for (const [index, target] of input.targets.entries()) {
       const key = `${target.kind}:${target.id.toLowerCase()}`;
-      if (seen.has(key))
+      if (listed.has(key))
         throw new Problem(
           422,
           'VALIDATION_FAILED',
           'Some fields need attention.',
           [{ pointer: `/targets/${index}`, code: 'duplicate' }],
         );
-      seen.add(key);
+      listed.add(key);
     }
     const requestHash = digest([
       'archive',
@@ -206,6 +233,19 @@ export class OrganizeService {
             archivedAt: archive ? null : { not: null },
           };
           const data = { archivedAt, revision: { increment: 1 } };
+          // Out of the member's branch is unknown; someone else's is theirs.
+          const placement = {
+            where: { id: target.id, workspaceId },
+            select: { branch: true, assigneeId: true },
+          };
+          const placed =
+            target.kind === 'tool'
+              ? await tx.workspaceTool.findFirst(placement)
+              : target.kind === 'subscription'
+                ? await tx.workspaceSubscription.findFirst(placement)
+                : await tx.workspaceRecord.findFirst(placement);
+          if (placed && !canSee(member, placed)) throw unavailable();
+          if (placed) checkChange(member, placed);
           if (target.kind === 'record')
             await this.recordArchived(tx, userId, role, target.id, where);
           const { count } =

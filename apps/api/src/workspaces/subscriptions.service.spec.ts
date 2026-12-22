@@ -48,6 +48,8 @@ const row = {
   baseAmount: null,
   departments: [] as string[],
   archivedAt: null,
+  assigneeId: null,
+  branch: null,
   createdById: 'u1',
   idempotencyKey: S,
   requestHash: '',
@@ -102,7 +104,19 @@ describe('SubscriptionsService', () => {
       updateMany: vi.fn(),
     },
   };
-  const workspaces = { role: vi.fn(), editor: vi.fn() };
+  const workspaces = {
+    role: vi.fn(),
+    editor: vi.fn(),
+    // The member's role is whatever editor() or role() is set to return.
+    member: vi.fn(async (w: string, u: string) => ({
+      userId: u,
+      role:
+        ((await workspaces.editor(w, u)) as string | undefined) ??
+        ((await workspaces.role(w, u)) as string | undefined) ??
+        'SUPERVISOR',
+      branch: null,
+    })),
+  };
   const service = new SubscriptionsService(
     prisma as unknown as PrismaService,
     workspaces as unknown as WorkspacesService,

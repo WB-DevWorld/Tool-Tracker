@@ -28,6 +28,8 @@ const row = {
   access: 'SUBSCRIPTION',
   status: 'ACTIVE',
   archivedAt: null,
+  assigneeId: null,
+  branch: null,
   createdById: 'u1',
   idempotencyKey: K,
   requestHash: '',
@@ -107,6 +109,8 @@ describe('WorkspacesService', () => {
       createdAt: '2026-12-17T00:00:00.000Z',
       access: 'Subscription',
       status: 'Active',
+      assigneeId: null,
+      branch: null,
     });
   });
 

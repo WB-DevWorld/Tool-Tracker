@@ -24,6 +24,7 @@ import {
   encodeCursor,
   unavailable,
 } from './paging.js';
+import { canSee } from './access.js';
 import { recordActivity } from './activity.js';
 import { Problem, type ProblemField } from './problem.js';
 import { nextDue } from './schedule.js';
@@ -247,8 +248,9 @@ export class PaymentsService {
     subscriptionId: string,
     query: PageQuery,
   ) {
-    await this.workspaces.role(workspaceId, userId);
-    await this.subscription(workspaceId, subscriptionId);
+    const member = await this.workspaces.member(workspaceId, userId);
+    if (!canSee(member, await this.subscription(workspaceId, subscriptionId)))
+      throw unavailable();
     const limit = query.limit ?? PAGE_DEFAULT;
     const scope = digest(['payments', userId, subscriptionId]).slice(0, 24);
     const rows = await this.prisma.subscriptionPayment.findMany({
@@ -270,8 +272,9 @@ export class PaymentsService {
     subscriptionId: string,
     query: PageQuery,
   ) {
-    await this.workspaces.role(workspaceId, userId);
-    await this.subscription(workspaceId, subscriptionId);
+    const member = await this.workspaces.member(workspaceId, userId);
+    if (!canSee(member, await this.subscription(workspaceId, subscriptionId)))
+      throw unavailable();
     const limit = query.limit ?? PAGE_DEFAULT;
     const scope = digest(['renewals', userId, subscriptionId]).slice(0, 24);
     const rows = await this.prisma.subscriptionRenewal.findMany({

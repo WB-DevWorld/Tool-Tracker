@@ -11,7 +11,7 @@ import {
 } from '../generated/prisma/client.js';
 
 import { recordActivity } from './activity.js';
-import type { RoleName, WorkspaceInput } from './dto.js';
+import type { MemberInput, RoleName, WorkspaceInput } from './dto.js';
 import { unavailable } from './paging.js';
 import { Problem } from './problem.js';
 import { assignable, releaseAssignments } from './records.service.js';
@@ -150,6 +150,8 @@ export class MembersService {
           name: person?.name ?? 'Former user',
           ...(showEmail && person ? { email: person.email } : {}),
           role: roleFromDb[row.role],
+          ...(row.branch ? { branch: row.branch } : {}),
+          ...(row.department ? { department: row.department } : {}),
           joinedAt: row.createdAt.toISOString(),
           isYou: row.userId === userId,
         };
@@ -172,8 +174,9 @@ export class MembersService {
     workspaceId: string,
     userId: string,
     memberId: string,
-    role: RoleName,
+    input: MemberInput,
   ) {
+    const role = input.role;
     await this.supervisor(workspaceId, userId);
     await this.organization(workspaceId);
     return this.prisma.$transaction(async (tx) => {
@@ -182,6 +185,33 @@ export class MembersService {
         where: { workspaceId_userId: { workspaceId, userId: memberId } },
       });
       if (!member) throw unavailable();
+      if (input.branch) {
+        const workspace = await tx.workspace.findUniqueOrThrow({
+          where: { id: workspaceId },
+          select: { branches: true },
+        });
+        if (!workspace.branches.includes(input.branch))
+          throw new Problem(
+            422,
+            'VALIDATION_FAILED',
+            'Some fields need attention.',
+            [{ pointer: '/branch', code: 'unknownBranch' }],
+          );
+      }
+      if (input.branch !== undefined || input.department !== undefined)
+        await tx.workspaceMember.update({
+          where: { workspaceId_userId: { workspaceId, userId: memberId } },
+          data: {
+            ...(input.branch !== undefined ? { branch: input.branch } : {}),
+            ...(input.department !== undefined
+              ? { department: input.department }
+              : {}),
+          },
+        });
+      if (!role) {
+        await recordActivity(tx, workspaceId, userId, 'member.updated');
+        return { userId: memberId, role: roleFromDb[member.role] };
+      }
       if (
         role !== 'Supervisor' &&
         supervisors.length === 1 &&
@@ -203,6 +233,42 @@ export class MembersService {
         );
       await recordActivity(tx, workspaceId, userId, 'member.role_changed');
       return { userId: memberId, role };
+    });
+  }
+
+  // A supervisor names the workspace's branches. A branch still used by a
+  // member or an entry can't be removed.
+  async setBranches(workspaceId: string, userId: string, branches: string[]) {
+    await this.supervisor(workspaceId, userId);
+    await this.organization(workspaceId);
+    const next = [...new Set(branches)];
+    return this.prisma.$transaction(async (tx) => {
+      const current = await tx.workspace.findUniqueOrThrow({
+        where: { id: workspaceId },
+        select: { branches: true },
+      });
+      const gone = current.branches.filter((b) => !next.includes(b));
+      if (gone.length) {
+        const where = { workspaceId, branch: { in: gone } };
+        const used = await Promise.all([
+          tx.workspaceMember.count({ where }),
+          tx.workspaceTool.count({ where }),
+          tx.workspaceSubscription.count({ where }),
+          tx.workspaceRecord.count({ where }),
+        ]);
+        if (used.some(Boolean))
+          throw new Problem(
+            409,
+            'BRANCH_IN_USE',
+            'Move members and items out of a branch before removing it.',
+          );
+      }
+      await tx.workspace.update({
+        where: { id: workspaceId },
+        data: { branches: next },
+      });
+      await recordActivity(tx, workspaceId, userId, 'workspace.branches');
+      return { branches: next };
     });
   }
 

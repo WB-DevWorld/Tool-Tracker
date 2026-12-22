@@ -3541,6 +3541,228 @@ describe('compiled API against disposable PostgreSQL', () => {
     ).toBe('NOT_PAYABLE');
   });
 
+  it('limits staff to their branch and to work that is theirs', async () => {
+    const users: string[] = [];
+    for (const [name, ip] of [
+      ['Branch Lead', '192.0.2.101'],
+      ['Branch Staff', '192.0.2.102'],
+    ]) {
+      cookie = '';
+      const response = await post(
+        'sign-up/email',
+        {
+          email: `${name.replace(' ', '-').toLowerCase()}-${crypto.randomUUID()}@example.com`,
+          password,
+          name,
+        },
+        ip,
+      );
+      expect(response.ok).toBe(true);
+      users.push(cookie);
+    }
+    const [lead, staff] = users;
+    const call = async (
+      path: string,
+      actor: string,
+      init: { method?: string; body?: object; ifMatch?: string } = {},
+    ) => {
+      const response = await fetch(`${base}/api/v2${path}`, {
+        method: init.method ?? 'GET',
+        headers: {
+          origin: base,
+          cookie: actor,
+          ...(init.body ? { 'content-type': 'application/json' } : {}),
+          ...(init.method === 'POST'
+            ? { 'idempotency-key': crypto.randomUUID() }
+            : {}),
+          ...(init.ifMatch ? { 'if-match': init.ifMatch } : {}),
+        },
+        body: init.body ? JSON.stringify(init.body) : undefined,
+      });
+      const text = await response.text();
+      return {
+        status: response.status,
+        etag: response.headers.get('etag') ?? '',
+        body: (text ? JSON.parse(text) : {}) as Record<string, unknown>,
+      };
+    };
+    const workspace = await call('/workspaces', lead, {
+      method: 'POST',
+      body: { name: 'Branches Ltd' },
+    });
+    const at = `/workspaces/${String(workspace.body.id)}`;
+    expect(
+      (
+        await call(`${at}/branches`, lead, {
+          method: 'PUT',
+          body: { branches: ['Osu', 'Kumasi'] },
+        })
+      ).body,
+    ).toEqual({ branches: ['Osu', 'Kumasi'] });
+    const invitation = await call(`${at}/invitations`, lead, {
+      method: 'POST',
+      body: { role: 'Staff' },
+    });
+    await call('/invitations/accept', staff, {
+      method: 'POST',
+      body: { token: invitation.body.token },
+    });
+    const people = (await call(`${at}/members`, lead)).body.entries as {
+      userId: string;
+      isYou: boolean;
+    }[];
+    const leadId = people.find((p) => p.isYou)!.userId;
+    const staffId = people.find((p) => !p.isYou)!.userId;
+    expect(
+      (
+        await call(`${at}/members/${staffId}`, lead, {
+          method: 'PATCH',
+          body: { branch: 'Accra' },
+        })
+      ).status,
+    ).toBe(422);
+    expect(
+      (
+        await call(`${at}/members/${staffId}`, lead, {
+          method: 'PATCH',
+          body: { branch: 'Osu', department: 'Operations' },
+        })
+      ).status,
+    ).toBe(200);
+    const mine = (await call('/workspaces', staff)).body.entries as {
+      id: string;
+      branches: string[];
+      you: object;
+    }[];
+    expect(mine.find((w) => w.id === workspace.body.id)).toMatchObject({
+      branches: ['Osu', 'Kumasi'],
+      you: { role: 'Staff', branch: 'Osu', department: 'Operations' },
+    });
+
+    const tool = (name: string, extra: object = {}) => ({
+      name,
+      category: 'Ops',
+      access: 'Free',
+      status: 'Active',
+      ...extra,
+    });
+    const kumasi = await call(`${at}/tools`, lead, {
+      method: 'POST',
+      body: tool('Kumasi scanner', { branch: 'Kumasi' }),
+    });
+    const osu = await call(`${at}/tools`, lead, {
+      method: 'POST',
+      body: tool('Osu printer', { branch: 'Osu', assigneeId: leadId }),
+    });
+    await call(`${at}/tools`, lead, {
+      method: 'POST',
+      body: tool('Shared drive'),
+    });
+    expect(osu.body).toMatchObject({ branch: 'Osu', assigneeId: leadId });
+
+    // Staff see their branch and unbranched items only.
+    const names = async () =>
+      ((await call(`${at}/tools`, staff)).body.entries as { name: string }[])
+        .map((t) => t.name)
+        .sort();
+    expect(await names()).toEqual(['Osu printer', 'Shared drive']);
+    expect(
+      (await call(`${at}/tools/${String(kumasi.body.id)}`, staff)).status,
+    ).toBe(404);
+    expect(
+      (
+        await call(`${at}/favorites`, staff, {
+          method: 'PUT',
+          body: {
+            target: { kind: 'tool', id: kumasi.body.id },
+            favorite: true,
+          },
+        })
+      ).status,
+    ).toBe(404);
+    const overview = await call(`${at}/overview`, staff);
+    expect(overview.body).toMatchObject({ tools: 2 });
+
+    // Staff work only in their branch, and not on someone else's item.
+    expect(
+      (
+        await call(`${at}/tools`, staff, {
+          method: 'POST',
+          body: tool('Kumasi van', { branch: 'Kumasi' }),
+        })
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await call(`${at}/tools`, staff, {
+          method: 'POST',
+          body: tool('Someone else', { assigneeId: leadId }),
+        })
+      ).status,
+    ).toBe(403);
+    const own = await call(`${at}/tools`, staff, {
+      method: 'POST',
+      body: tool('Osu tablet', { branch: 'Osu', assigneeId: staffId }),
+    });
+    expect(own.status).toBe(201);
+    expect(
+      (
+        await call(`${at}/tools/${String(osu.body.id)}`, staff, {
+          method: 'PUT',
+          body: tool('Osu printer 2'),
+          ifMatch: osu.etag,
+        })
+      ).body.code,
+    ).toBe('ASSIGNED_ELSEWHERE');
+
+    // Records follow the same rule.
+    const template = await call(`${at}/templates`, lead, {
+      method: 'POST',
+      body: {
+        name: 'Note',
+        fields: [{ id: 'note', label: 'Note', kind: 'text', required: false }],
+      },
+    });
+    const note = (branch: string | null) => ({
+      name: `Note ${branch ?? 'none'}`,
+      category: 'Ops',
+      templateId: template.body.id,
+      templateVersion: 1,
+      status: 'Draft',
+      values: { note: 'x' },
+      branch,
+    });
+    const hidden = await call(`${at}/records`, lead, {
+      method: 'POST',
+      body: note('Kumasi'),
+    });
+    await call(`${at}/records`, lead, { method: 'POST', body: note(null) });
+    expect(
+      ((await call(`${at}/records`, staff)).body.entries as unknown[]).length,
+    ).toBe(1);
+    expect(
+      (await call(`${at}/records/${String(hidden.body.id)}`, staff)).status,
+    ).toBe(404);
+
+    // A branch in use stays until it is empty.
+    expect(
+      (
+        await call(`${at}/branches`, lead, {
+          method: 'PUT',
+          body: { branches: ['Kumasi'] },
+        })
+      ).body.code,
+    ).toBe('BRANCH_IN_USE');
+    expect(
+      (
+        await call(`${at}/branches`, staff, {
+          method: 'PUT',
+          body: { branches: ['Osu', 'Kumasi', 'Tema'] },
+        })
+      ).status,
+    ).toBe(403);
+  });
+
   it('seeds all CETECH departments and default categories idempotently', async () => {
     const prisma = new PrismaClient({
       adapter: new PrismaPg({

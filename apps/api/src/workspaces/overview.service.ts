@@ -4,12 +4,14 @@ import { PrismaService } from '../prisma/index.js';
 import {
   BillingCycle,
   Prisma,
+  WorkspaceRole,
   SubscriptionStatus,
 } from '../generated/prisma/client.js';
 
 import type { OverviewQuery } from './dto.js';
 import { Problem } from './problem.js';
 import { calendarDate, currencyDigits } from './subscriptions.service.js';
+import { seen } from './access.js';
 import { WorkspacesService } from './workspaces.service.js';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -61,7 +63,14 @@ export class OverviewService {
   ) {}
 
   async overview(workspaceId: string, userId: string, query: OverviewQuery) {
-    await this.workspaces.role(workspaceId, userId);
+    const member = await this.workspaces.member(workspaceId, userId);
+    // Staff and viewers count only what they can see.
+    const inBranch =
+      member.role === WorkspaceRole.SUPERVISOR
+        ? Prisma.empty
+        : member.branch
+          ? Prisma.sql`AND (s.branch IS NULL OR s.branch = ${member.branch})`
+          : Prisma.sql`AND s.branch IS NULL`;
     const workspace = await this.prisma.workspace.findUniqueOrThrow({
       where: { id: workspaceId },
       select: { timeZone: true },
@@ -81,7 +90,7 @@ export class OverviewService {
       Date.UTC(until.getUTCFullYear(), until.getUTCMonth() - 11, 1),
     );
 
-    const live = { workspaceId, archivedAt: null };
+    const live = { workspaceId, archivedAt: null, ...seen(member) };
     const active = { ...live, status: SubscriptionStatus.ACTIVE };
     const [tools, subscriptions, agreements, overdue, dueSoon, actuals] =
       await this.prisma.$transaction(
@@ -106,6 +115,7 @@ export class OverviewService {
             FROM subscription_payments p
             JOIN workspace_subscriptions s ON s.id = p."subscriptionId"
             WHERE s."workspaceId" = ${workspaceId}::uuid
+              ${inBranch}
               AND p.date BETWEEN ${from}::date AND ${until}::date
             GROUP BY p.currency, period
             ORDER BY period, p.currency
