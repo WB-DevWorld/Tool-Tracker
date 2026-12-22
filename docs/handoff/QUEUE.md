@@ -21,7 +21,7 @@ Take the first unfinished item after confirming it still applies. One PR at a ti
 - [x] Connect the tracker's Records and Templates views to `/api/v2` in real-user builds (2026-12-21). Expense payments and record approvals stay demo-only until their APIs land.
 - [x] Branches, member branch and department, and assignees on tools and subscriptions under `/api/v2`. Staff and viewers see only their branch and unbranched items, and staff change only unassigned items and their own (2026-12-22).
 - [x] Team workspace in the tracker's real-user builds, backed by the person's organization workspace: start or join a team, invitation links, access, branches, removal with handover, team items and approvals (2026-12-22). Invitations are links; email delivery waits for an email provider.
-- [ ] Backup and restore in real-user builds.
+- [x] Backup and restore in real-user builds (2026-12-22). Restoring on the server moves items missing from the backup to Trash and keeps payment and approval history, which can't be undone.
 - [ ] Calendar, reminders and reporting.
 - [ ] Retire `apps/web` once every capability is covered.
 

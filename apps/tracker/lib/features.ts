@@ -29,7 +29,7 @@ export function features(name = process.env.NEXT_PUBLIC_TRACKER_STORE) {
     connections: demo,
     collections: demo,
     teamWorkspace: true,
-    backup: demo,
+    backup: true,
     view: (key: string) => demo || LIVE_VIEWS.includes(key),
     kind: (kind: string) => demo || LIVE_KINDS.includes(kind),
   }
