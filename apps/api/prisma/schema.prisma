@@ -712,6 +712,8 @@ model WorkspaceCollection {
   name           String                    @db.VarChar(60)
   color          String                    @db.VarChar(16)
   listed         Boolean                   @default(false)
+  // A read-only link to the collection's tool names and categories.
+  shareToken     String?                   @unique @db.Uuid
   revision       Int                       @default(1)
   createdById    String
   idempotencyKey String                    @db.Uuid

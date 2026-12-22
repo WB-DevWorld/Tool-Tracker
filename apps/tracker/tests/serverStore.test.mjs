@@ -93,6 +93,11 @@ function fakeApi({ team = false } = {}) {
         return { body: g }
       }
       const g = groups.get(parts[3])
+      if (parts[4] === 'share') {
+        if (init.body.token) g.shareToken = init.body.token
+        else delete g.shareToken
+        return { body: g }
+      }
       if (parts[4] === 'items') {
         const { target, included } = init.body
         g.items = g.items.filter((i) => i.id !== target.id)
@@ -1028,6 +1033,19 @@ test('saves collections and which items are in them, and loads them back', async
     fresh.catalog.entries.filter((e) => e.collections.length).map((e) => e.name),
     ['Slack'],
   )
+
+  // A read-only link uses the page's token, and can be turned off.
+  const link = crypto.randomUUID()
+  state = withEntries(state, state.catalog.entries)
+  state.catalog.collections = [{ ...renamed, shared: true, shareId: link }]
+  await store.save(state)
+  assert.equal(made.shareToken, link)
+  const shared = (await serverStore(api.call).load(seed)).catalog.collections[0]
+  assert.deepEqual([shared.shared, shared.shareId], [true, link])
+  state = withEntries(state, state.catalog.entries)
+  state.catalog.collections = [renamed]
+  await store.save(state)
+  assert.equal(made.shareToken, undefined)
 
   state = withEntries(state, [a, b])
   state.catalog.collections = []

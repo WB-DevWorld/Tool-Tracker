@@ -11,7 +11,8 @@ Take the first unfinished item after confirming it still applies. One PR at a ti
 - [ ] Server store in `apps/tracker` (`lib/store.ts`) backed by `/api/v2`, switchable per feature.
 - [ ] Sign-in in `apps/tracker` through the existing Better Auth endpoints. Needs a server build or reverse proxy instead of the static export.
 - [x] Collections under `/api/v2`, on in real-user builds (2026-12-22): only the owner (a supervisor) creates, changes and deletes them; a listed collection lets members add tools they can work on and take back their own.
-- [ ] Read-only share links for collections under `/api/v2`. Attachments can keep file details, but the files themselves wait on the owner's DonLoft setup.
+- [x] Read-only share links for collections under `/api/v2`, on in real-user builds (2026-12-22).
+- [ ] Attachments and file shares: they can keep file details, but the files themselves wait on the owner's DonLoft setup.
 - [x] Expense payments on records under `/api/v2`, with the tracker's Expenses view on in real-user builds (2026-12-22). Payment history keeps the subscription ledger's rules; each line moves the record's follow-up.
 - [x] Expense import: CSV rows become ordinary expense records, so it needs no new tables. It is on in real-user builds (2026-12-22).
 - [x] Templates, records and revisions under `/api/v2`, with assignees and handover of open work when a member leaves, is removed or becomes a viewer (2026-12-21).

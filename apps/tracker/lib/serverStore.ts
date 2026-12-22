@@ -132,6 +132,7 @@ type ServerInvitation = {
 type ServerCollection = {
   id: string
   key?: string
+  shareToken?: string
   name: string
   color: string
   listed: boolean
@@ -529,7 +530,7 @@ function scope(hasTeam: () => boolean) {
       .concat([[state.catalog?.team ?? null]])
       .concat(
         [...keptCollections(state).values()]
-          .map((g) => [g.id, collectionInput(g), contributions(g)])
+          .map((g) => [g.id, collectionInput(g), contributions(g), shareOf(g)])
           .sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
       )
   return {
@@ -548,6 +549,8 @@ function scope(hasTeam: () => boolean) {
 export function collectionInput(g: Collection) {
   return { name: g.name.trim(), color: g.color, listed: !!g.listed }
 }
+// The collection's read-only link, or null.
+const shareOf = (g: Collection) => (g.shared && g.shareId ? g.shareId : null)
 const contributions = (g: Collection) =>
   (g.contributions ?? []).map((c) => c.tool + ':' + c.by).sort()
 
@@ -561,6 +564,7 @@ export function collectionEntry(g: ServerCollection, localId: string, w: Workspa
     name: g.name,
     color: g.color,
     ...(g.listed ? { listed: true } : {}),
+    ...(g.shareToken ? { shared: true, shareId: g.shareToken } : {}),
     ...(by.length ? { contributions: by.map((i) => ({ tool: id(i.id), by: i.contributedBy! })) } : {}),
   }
 }
@@ -727,20 +731,13 @@ export function serverStore(call: Call = client()) {
       ...[...keptTemplates(base).values()].filter((t) => !known.has(t.id)),
       ...fromServer,
     ]
-    // Share links stay in the browser until sharing reaches the server.
-    const shares = new Map([...keptCollections(base).values()].map((g) => [g.id, g]))
     const catalog: Catalog = {
       ...base.catalog!,
       entries: [...others(base), ...loaded.flatMap((x) => x.entries)],
       templates,
       collections: [
         ...otherCollections(base),
-        ...loaded.flatMap((x) =>
-          x.collections.map((g) => {
-            const old = shares.get(g.id)
-            return old?.shared ? { ...g, shared: true, shareId: old.shareId } : g
-          }),
-        ),
+        ...loaded.flatMap((x) => x.collections),
       ],
     }
     if (teamState) catalog.team = teamState
@@ -1179,6 +1176,8 @@ export function serverStore(call: Call = client()) {
         })
         collectionRefs.set(id, { id: body.id, revision: body.revision })
         collectionLocal.set(body.id, id)
+        if (shareOf(g)) await share(g)
+        continue
       } else if (!old || !same(collectionInput(old), collectionInput(g))) {
         const { body } = await call<ServerCollection>(at('collections/' + ref.id, g.workspace), {
           method: 'PUT',
@@ -1187,7 +1186,17 @@ export function serverStore(call: Call = client()) {
         })
         ref.revision = body.revision
       }
+      if (old && shareOf(old) !== shareOf(g)) await share(g)
     }
+  }
+  // Links use the page's own token (a random UUID), so the link it shows is
+  // the one that works.
+  async function share(g: Collection) {
+    const token = shareOf(g)
+    await call(at('collections/' + collectionRefs.get(g.id)!.id + '/share', g.workspace), {
+      method: 'PUT',
+      body: { token: token && UUID.test(token) ? token : token ? crypto.randomUUID() : null },
+    })
   }
 
   // Team membership. Each call changes the server at once; load again to
