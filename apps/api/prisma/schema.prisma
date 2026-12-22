@@ -593,6 +593,7 @@ model WorkspaceRecord {
   revisions WorkspaceRecordRevision[]
   handovers WorkspaceRecordHandover[]
   reviews   WorkspaceRecordReview[]
+  payments  WorkspaceRecordPayment[]
 
   @@unique([workspaceId, createdById, idempotencyKey])
   @@index([workspaceId, updatedAt, id])
@@ -644,4 +645,40 @@ model WorkspaceRecordReview {
 
   @@index([recordId, createdAt])
   @@map("workspace_record_reviews")
+}
+
+// One line of an expense record's payment ledger. The rules are a
+// subscription's (ledger.ts); the schedule they move is the record's
+// follow-up (expenses.ts).
+model WorkspaceRecordPayment {
+  id             String                  @id @default(uuid()) @db.Uuid
+  recordId       String                  @db.Uuid
+  record         WorkspaceRecord         @relation(fields: [recordId], references: [id], onDelete: Cascade)
+  actorId        String
+  date           DateTime                @db.Date
+  amount         Decimal                 @db.Decimal(20, 6)
+  currency       String                  @db.Char(3)
+  note           String                  @default("") @db.VarChar(4000)
+  reversesId     String?                 @unique @db.Uuid
+  reverses       WorkspaceRecordPayment? @relation("RecordReversal", fields: [reversesId], references: [id], onDelete: Cascade)
+  reversedBy     WorkspaceRecordPayment? @relation("RecordReversal")
+  reason         String?                 @db.VarChar(160)
+  sequence       Int
+  action         LedgerAction            @default(PAYMENT)
+  dueOn          DateTime?               @db.Date
+  actualAmount   Decimal?                @db.Decimal(20, 6)
+  waivedAmount   Decimal?                @db.Decimal(20, 6)
+  movedTo        DateTime?               @db.Date
+  billBase       Decimal?                @db.Decimal(20, 6)
+  billRate       Decimal?                @db.Decimal(7, 2)
+  cycleAtEntry   BillingCycle?
+  originalAnchor Int?
+  idempotencyKey String                  @db.Uuid
+  requestHash    String                  @db.Char(64)
+  createdAt      DateTime                @default(now())
+
+  @@unique([recordId, actorId, idempotencyKey])
+  @@unique([recordId, sequence])
+  @@index([recordId, createdAt, id])
+  @@map("workspace_record_payments")
 }

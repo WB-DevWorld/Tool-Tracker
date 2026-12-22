@@ -3292,6 +3292,255 @@ describe('compiled API against disposable PostgreSQL', () => {
     ).toMatchObject({ review: 'Returned' });
   });
 
+  it('records expense payments against a record and moves its due date', async () => {
+    const users: string[] = [];
+    for (const [name, ip] of [
+      ['Payer', '192.0.2.91'],
+      ['Viewer', '192.0.2.92'],
+    ]) {
+      cookie = '';
+      const response = await post(
+        'sign-up/email',
+        {
+          email: `${name.toLowerCase()}-${crypto.randomUUID()}@example.com`,
+          password,
+          name,
+        },
+        ip,
+      );
+      expect(response.ok).toBe(true);
+      users.push(cookie);
+    }
+    const [payer, viewer] = users;
+    const call = async (
+      path: string,
+      actor: string,
+      init: {
+        method?: string;
+        body?: object;
+        ifMatch?: string;
+        key?: string;
+      } = {},
+    ) => {
+      const response = await fetch(`${base}/api/v2${path}`, {
+        method: init.method ?? 'GET',
+        headers: {
+          origin: base,
+          cookie: actor,
+          ...(init.body ? { 'content-type': 'application/json' } : {}),
+          ...(init.method === 'POST'
+            ? { 'idempotency-key': init.key ?? crypto.randomUUID() }
+            : {}),
+          ...(init.ifMatch ? { 'if-match': init.ifMatch } : {}),
+        },
+        body: init.body ? JSON.stringify(init.body) : undefined,
+      });
+      const text = await response.text();
+      return {
+        status: response.status,
+        etag: response.headers.get('etag') ?? '',
+        body: (text ? JSON.parse(text) : {}) as Record<string, unknown>,
+      };
+    };
+    const workspace = await call('/workspaces', payer, {
+      method: 'POST',
+      body: { name: 'Expense Desk', timeZone: 'UTC' },
+    });
+    const at = `/workspaces/${String(workspace.body.id)}`;
+    const invitation = await call(`${at}/invitations`, payer, {
+      method: 'POST',
+      body: { role: 'Viewer' },
+    });
+    await call('/invitations/accept', viewer, {
+      method: 'POST',
+      body: { token: invitation.body.token },
+    });
+    const template = await call(`${at}/templates`, payer, {
+      method: 'POST',
+      body: {
+        key: 'team-recurring',
+        name: 'Recurring expense',
+        fields: [
+          {
+            id: 'currency',
+            label: 'Currency',
+            kind: 'choice',
+            options: ['GHS', 'USD'],
+            required: true,
+          },
+          {
+            id: 'basis',
+            label: 'Amount type',
+            kind: 'choice',
+            options: ['Exact', 'Estimate'],
+            required: true,
+          },
+          { id: 'amount', label: 'Amount', kind: 'number', required: false },
+          {
+            id: 'due',
+            label: 'Due date',
+            kind: 'date',
+            required: false,
+            due: true,
+          },
+        ],
+      },
+    });
+    expect(template.status).toBe(201);
+    const input = (values: object = {}, overrides: object = {}) => ({
+      name: 'Office internet',
+      category: 'Utilities',
+      templateId: template.body.id,
+      templateVersion: 1,
+      status: 'Complete',
+      values: {
+        currency: 'GHS',
+        basis: 'Exact',
+        amount: '100.00',
+        due: '2027-01-31',
+        ...values,
+      },
+      ...overrides,
+    });
+    const created = await call(`${at}/records`, payer, {
+      method: 'POST',
+      body: input(),
+    });
+    expect(created.body).toMatchObject({ ledger: null });
+    const recordAt = `${at}/records/${String(created.body.id)}`;
+    const today = new Date().toISOString().slice(0, 10);
+    const settle = (
+      actor: string,
+      ifMatch: string,
+      body: object,
+      key?: string,
+    ) =>
+      call(`${recordAt}/settlements`, actor, {
+        method: 'POST',
+        body: { date: today, ...body },
+        ifMatch,
+        key,
+      });
+
+    // Viewers can't log payments; a stale revision is refused.
+    expect(
+      (await settle(viewer, created.etag, { amount: '40.00' })).status,
+    ).toBe(403);
+    expect((await settle(payer, '"999"', { amount: '40.00' })).status).toBe(
+      412,
+    );
+
+    // A part payment keeps the period open and is safe to retry.
+    const key = crypto.randomUUID();
+    const part = await settle(payer, created.etag, { amount: '40.00' }, key);
+    expect(part.status).toBe(201);
+    expect(part.body).toMatchObject({
+      action: 'Payment',
+      amount: { amount: '40.00', currency: 'GHS' },
+      dueOn: '2027-01-31',
+      sequence: 1,
+    });
+    expect(part.body.movedTo).toBeUndefined();
+    const replay = await settle(payer, created.etag, { amount: '40.00' }, key);
+    expect(replay.body.id).toBe(part.body.id);
+    let record = await call(recordAt, payer);
+    expect(record.body).toMatchObject({
+      revision: 2,
+      ledger: { entries: 1, renewal: '2027-01-31' },
+      followUp: { source: 'due', date: '2027-01-31', closed: false },
+    });
+
+    // While part paid, the currency and the schedule stay.
+    expect(
+      (
+        await call(recordAt, payer, {
+          method: 'PUT',
+          body: input({ currency: 'USD' }),
+          ifMatch: record.etag,
+        })
+      ).body.code,
+    ).toBe('LEDGER_RULE');
+    expect(
+      (
+        await call(recordAt, payer, {
+          method: 'PUT',
+          body: input(
+            {},
+            {
+              followUp: {
+                ...(record.body.followUp as object),
+                date: '2027-02-15',
+              },
+            },
+          ),
+          ifMatch: record.etag,
+        })
+      ).body.code,
+    ).toBe('LEDGER_RULE');
+
+    // More than is owed is refused; the rest closes the period and moves the
+    // due date on a month.
+    expect(
+      (await settle(payer, record.etag, { amount: '70.00' })).body.code,
+    ).toBe('EXCEEDS_BALANCE');
+    const rest = await settle(payer, record.etag, { amount: '60.00' });
+    expect(rest.body).toMatchObject({ movedTo: '2027-02-28', sequence: 2 });
+    record = await call(recordAt, payer);
+    expect(record.body).toMatchObject({
+      values: { due: '2027-02-28' },
+      followUp: { date: '2027-02-28', closed: false, anchor: 31 },
+      ledger: { entries: 2, renewal: '2027-02-28' },
+    });
+
+    // Only the latest line can be reversed, and reversing it returns the
+    // due date to the period it paid.
+    const reverse = (paymentId: unknown, ifMatch: string) =>
+      call(`${recordAt}/payments/${String(paymentId)}/reversals`, payer, {
+        method: 'POST',
+        body: { date: today, reason: 'Entered twice' },
+        ifMatch,
+      });
+    expect((await reverse(part.body.id, record.etag)).body.code).toBe(
+      'NOT_LATEST',
+    );
+    const undone = await reverse(rest.body.id, record.etag);
+    expect(undone.status).toBe(201);
+    expect(undone.body).toMatchObject({
+      action: 'Reversal',
+      reversesId: rest.body.id,
+      note: 'Entered twice',
+    });
+    record = await call(recordAt, payer);
+    expect(record.body).toMatchObject({
+      values: { due: '2027-01-31' },
+      followUp: { date: '2027-01-31' },
+      ledger: { entries: 3, renewal: '2027-01-31' },
+    });
+    const history = await call(`${recordAt}/payments`, viewer);
+    expect(
+      (history.body.entries as { action: string }[]).map((e) => e.action),
+    ).toEqual(['Reversal', 'Payment', 'Payment']);
+
+    // A draft isn't a bill yet.
+    const draft = await call(`${at}/records`, payer, {
+      method: 'POST',
+      body: input({}, { status: 'Draft' }),
+    });
+    expect(
+      (
+        await call(
+          `${at}/records/${String(draft.body.id)}/settlements`,
+          payer,
+          {
+            method: 'POST',
+            body: { date: today, amount: '10.00' },
+            ifMatch: draft.etag,
+          },
+        )
+      ).body.code,
+    ).toBe('NOT_PAYABLE');
+  });
+
   it('seeds all CETECH departments and default categories idempotently', async () => {
     const prisma = new PrismaClient({
       adapter: new PrismaPg({

@@ -10,6 +10,7 @@ const LIVE_VIEWS = [
   'subscriptions',
   'records',
   'templates',
+  'expenses',
   'renewals',
   'calendar',
   'insights',

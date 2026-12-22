@@ -12,6 +12,7 @@ import {
 import { client, ApiError } from '../lib/api.ts'
 import { advance } from '../lib/tracker.ts'
 import { reverseEntry, settle } from '../lib/finance.ts'
+import { applyExpenseLedger, expensePlan } from '../lib/obligations.ts'
 
 const W = '11111111-1111-4111-8111-111111111111'
 const seed = () => ({
@@ -148,6 +149,63 @@ function fakeApi() {
       ledger.push(row)
       return { body: row }
     }
+    // An expense record's ledger moves its follow-up, as the server does.
+    if (parts[2] === 'records' && parts[4] === 'payments' && method === 'GET')
+      return { body: { entries: [...(ledgers.get(parts[3]) ?? [])].reverse() } }
+    if (parts[2] === 'records' && parts.length > 4 && method === 'POST') {
+      const r = records.get(parts[3])
+      if (r.revision !== init.revision) throw new ApiError('stale', 412)
+      const ledger = ledgers.get(r.id) ?? []
+      ledgers.set(r.id, ledger)
+      const money = (amount) => ({ amount: Number(amount).toFixed(2), currency: r.values.currency })
+      const s = r.followUp ?? { source: 'due', date: r.values.due, lead: 7, repeat: 'Monthly' }
+      const anchor = s.anchor ?? Number(s.date.slice(-2))
+      let line
+      let date = s.date
+      if (parts[4] === 'settlements') {
+        const b = init.body
+        const paid = ledger
+          .filter((l) => l.dueOn === s.date && l.action === 'Payment' && !l.movedTo && !l.reversed)
+          .reduce((sum, l) => sum + Number(l.amount.amount), 0)
+        const bill = Number(b.actual ?? r.values.amount)
+        const movedTo =
+          b.waive || Number(b.amount) + paid === bill
+            ? advance({ renewal: s.date, cycle: 'Monthly', anchorDay: anchor })
+            : undefined
+        line = {
+          action: b.waive ? 'Waiver' : 'Payment',
+          date: b.date,
+          amount: money(b.amount),
+          actual: money(bill),
+          dueOn: s.date,
+          cycleAtEntry: 'Monthly',
+          originalAnchor: anchor,
+          ...(movedTo ? { movedTo } : {}),
+        }
+        if (movedTo) date = movedTo
+        r.followUp = { ...s, date, closed: false, anchor }
+      } else {
+        const target = ledger.find((l) => l.id === parts[5])
+        target.reversed = true
+        date = target.dueOn
+        line = {
+          action: 'Reversal',
+          date: init.body.date,
+          amount: target.amount,
+          reversesId: target.id,
+          dueOn: target.dueOn,
+          note: init.body.reason,
+        }
+        r.followUp = { ...s, date, closed: false, anchor }
+      }
+      r.values = { ...r.values, due: date }
+      r.revision += 1
+      const row = { id: nextId(), createdAt: new Date().toISOString(), sequence: ledger.length + 1, ...line }
+      ledger.push(row)
+      r.ledger = { entries: ledger.length, renewal: line.movedTo ?? line.dueOn }
+      return { body: row }
+    }
+    if (rows && parts.length === 4 && method === 'GET') return { body: rows.get(parts[3]), revision: rows.get(parts[3]).revision }
     if (rows && parts.length === 3 && method === 'GET') {
       const archived = url.searchParams.get('archived') === 'true'
       const fav = url.searchParams.get('favorite') === 'true'
@@ -625,6 +683,68 @@ test('publishes template edits, keeps record-only forms off the list, and archiv
   )
   const record = fresh.catalog.entries.find((x) => x.kind === 'record')
   assert.deepEqual([record.template.version, record.template.localOnly], [3, true])
+})
+
+test('pays an expense record on the server and loads its ledger back', async () => {
+  const api = fakeApi()
+  const store = serverStore(api.call)
+  let state = await store.load(seed)
+  const form = {
+    id: 'personal-recurring',
+    workspace: 'personal',
+    name: 'Recurring expense',
+    version: 1,
+    fields: [
+      { id: 'currency', label: 'Currency', kind: 'choice', options: ['GHS', 'USD'], required: true },
+      { id: 'basis', label: 'Amount type', kind: 'choice', options: ['Exact', 'Estimate'], required: true },
+      { id: 'amount', label: 'Amount', kind: 'number' },
+      { id: 'due', label: 'Due date', kind: 'date', due: true },
+    ],
+  }
+  let bill = {
+    ...visit(form),
+    name: 'Office internet',
+    status: 'Complete',
+    values: { currency: 'GHS', basis: 'Exact', amount: '100', due: '2026-10-31' },
+  }
+  delete bill.schedule
+  delete bill.occurrences
+  state = withCatalog(state, [bill], [form])
+  await store.save(state)
+  const [stored] = api.records.values()
+  const pay = async (change) => {
+    bill = applyExpenseLedger(bill, change(expensePlan(bill)))
+    state = withCatalog(state, [bill], [form])
+    const puts = api.calls.filter((c) => c.method === 'PUT').length
+    await store.save(state)
+    // The server moves the follow-up itself, so no edit follows the payment.
+    assert.equal(api.calls.filter((c) => c.method === 'PUT').length, puts)
+  }
+
+  await pay((l) => settle(l, { date: '2026-11-01', amount: 40 }))
+  assert.equal(stored.followUp.date, '2026-10-31')
+  await pay((l) => settle(l, { date: '2026-11-02', amount: 60 }))
+  assert.deepEqual([stored.followUp.date, stored.followUp.closed, stored.values.due], ['2026-11-30', false, '2026-11-30'])
+  await pay((l) => reverseEntry(l, l.payments.at(-1).id, 'Entered twice'))
+  assert.equal(stored.followUp.date, '2026-10-31')
+  const ledger = api.ledgers.get(stored.id)
+  assert.equal(ledger.at(-1).reversesId, ledger[1].id)
+  assert.match(api.calls.filter((c) => c.method === 'POST').at(-1).path, /records\/.+\/payments\/.+\/reversals$/)
+
+  // Another device sees the same bill and history.
+  const copy = (await serverStore(api.call).load(seed)).catalog.entries.find((x) => x.kind === 'record')
+  assert.deepEqual(
+    copy.expenseLedger.payments.map((p) => [p.action, p.amount]),
+    [
+      ['Payment', 40],
+      ['Payment', 60],
+      ['Reversal', -60],
+    ],
+  )
+  assert.equal(copy.expenseLedger.renewal, '2026-10-31')
+  assert.equal(copy.expenseLedger.cost, 100)
+  // Reloading this device changes nothing.
+  assert.equal(await store.load(seed), state)
 })
 
 test('refuses record parts the server does not keep yet', async () => {

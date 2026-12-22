@@ -100,8 +100,8 @@ export function expensePlan(row: RecordItem): Subscription {
     payments: previous?.payments ?? [],
   }
 }
-// Expense payments are not on the server yet, so real-user builds do not
-// offer them (lib/features.ts).
+// Payments need the Expenses view, which a build may leave off
+// (lib/features.ts).
 export function canPayExpense(row: RecordItem) {
   return (
     enabled.view('expenses') &&
