@@ -15,6 +15,9 @@ import { reverseEntry, settle } from '../lib/finance.ts'
 import { applyExpenseLedger, expensePlan } from '../lib/obligations.ts'
 
 const W = '11111111-1111-4111-8111-111111111111'
+const T = '22222222-2222-4222-8222-222222222222'
+const ME = 'user-me'
+const AMA = 'user-ama'
 const seed = () => ({
   items: [],
   events: [],
@@ -23,7 +26,19 @@ const seed = () => ({
 })
 
 // A tiny in-memory stand-in for the v2 tools and subscriptions API.
-function fakeApi() {
+function fakeApi({ team = false } = {}) {
+  const org = {
+    id: T,
+    name: 'Studio',
+    kind: 'organization',
+    branches: ['Osu', 'Kumasi'],
+    you: { role: 'Supervisor' },
+  }
+  const members = [
+    { userId: ME, name: 'Jo Lead', email: 'jo@example.com', role: 'Supervisor', isYou: true },
+    { userId: AMA, name: 'Ama Mensah', role: 'Staff', branch: 'Osu', department: 'Ops', isYou: false },
+  ]
+  const invitations = []
   const tools = new Map()
   const plans = new Map()
   const records = new Map()
@@ -54,9 +69,56 @@ function fakeApi() {
   const call = async (path, init = {}) => {
     calls.push({ path, ...init })
     const method = init.method ?? 'GET'
-    if (path === 'workspaces') return { body: { entries: [{ id: W, kind: 'personal' }] } }
+    if (path === 'workspaces' && method === 'POST') {
+      team = true
+      org.name = init.body.name
+      return { body: org }
+    }
+    if (path === 'workspaces')
+      return { body: { entries: [{ id: W, name: 'Personal', kind: 'personal' }, ...(team ? [org] : [])] } }
+    if (path === 'invitations/accept') {
+      team = true
+      return { body: org }
+    }
     const url = new URL('http://x/' + path)
     const parts = url.pathname.split('/').filter(Boolean)
+    const ws = parts[1]
+    if (parts[2] === 'members' && method === 'GET') return { body: { entries: members } }
+    if (parts[2] === 'members' && method === 'PATCH') {
+      Object.assign(members.find((m) => m.userId === parts[3]), init.body)
+      return { body: {} }
+    }
+    if (parts[2] === 'members' && method === 'DELETE') {
+      members.splice(members.findIndex((m) => m.userId === parts[3]), 1)
+      const handTo = url.searchParams.get('handTo')
+      for (const row of [...tools.values(), ...plans.values(), ...records.values()])
+        if (row.assigneeId === parts[3]) Object.assign(row, { assigneeId: handTo, revision: row.revision + 1 })
+      return { body: undefined }
+    }
+    if (parts[2] === 'invitations' && method === 'GET') return { body: { entries: invitations } }
+    if (parts[2] === 'invitations' && method === 'POST') {
+      const made = { id: nextId(), ...init.body, token: 'token-' + n }
+      invitations.push(made)
+      return { body: made }
+    }
+    if (parts[2] === 'invitations' && method === 'DELETE') {
+      invitations.splice(invitations.findIndex((i) => i.id === parts[3]), 1)
+      return { body: undefined }
+    }
+    if (parts[2] === 'activity')
+      return { body: { entries: [{ id: 'a1', createdAt: new Date(0).toISOString(), actorId: ME, action: 'invitation.created' }] } }
+    if (parts[2] === 'branches') {
+      org.branches = init.body.branches
+      return { body: init.body }
+    }
+    if (parts[2] === 'records' && parts[4] === 'reviews') {
+      const r = records.get(parts[3])
+      if (r.revision !== init.revision) throw new ApiError('stale', 412)
+      const state = { Submit: 'Submitted', Approve: 'Approved', Return: 'Returned', Reopen: 'Returned' }[init.body.action]
+      r.reviews = [...(r.reviews ?? []), { state, note: init.body.note ?? '', byUserId: ME, revision: r.revision + 1, at: new Date().toISOString() }]
+      r.revision += 1
+      return { body: r }
+    }
     const rows = table(parts[2])
     if (parts[2] === 'templates') {
       if (parts.length === 3 && method === 'GET') {
@@ -64,16 +126,17 @@ function fakeApi() {
         return {
           body: {
             entries: [...templates.values()]
-              .filter((t) => !t.recordOnly && !!t.archivedAt === archived)
+              .filter((t) => t.ws === ws && !t.recordOnly && !!t.archivedAt === archived)
               .map((t) => form(t)),
           },
         }
       }
       if (parts.length === 3 && method === 'POST') {
         const { key, recordOnly, ...version } = init.body
-        if (key && [...templates.values()].some((t) => t.key === key)) throw new ApiError('taken', 409)
+        if (key && [...templates.values()].some((t) => t.ws === ws && t.key === key)) throw new ApiError('taken', 409)
         const t = {
           id: nextId(),
+          ws,
           key,
           revision: 1,
           version: 1,
@@ -212,7 +275,7 @@ function fakeApi() {
       return {
         body: {
           entries: [...rows.values()].filter(
-            (t) => !!t.archivedAt === archived && (!fav || favorites.has(t.id)),
+            (t) => t.ws === ws && !!t.archivedAt === archived && (!fav || favorites.has(t.id)),
           ),
         },
       }
@@ -227,6 +290,7 @@ function fakeApi() {
         updatedAt: now,
         archivedAt: null,
         departments: [],
+        ws,
         ...init.body,
       }
       if (parts[2] === 'subscriptions') row.anchorDay = Number(row.renewal.slice(-2))
@@ -263,7 +327,7 @@ function fakeApi() {
     }
     throw new Error('unexpected ' + method + ' ' + path)
   }
-  return { call, calls, tools, plans, records, templates, ledgers, favorites }
+  return { call, calls, tools, plans, records, templates, ledgers, favorites, members, invitations, org }
 }
 
 const tool = (over = {}) => ({
@@ -756,7 +820,154 @@ test('refuses record parts the server does not keep yet', async () => {
     store.save(
       withCatalog(state, [visit(form, { reviews: [{ state: 'Submitted', at: 1, by: 'Ama', note: '' }] })], [form]),
     ),
-    (e) => e instanceof NotYetAvailable && /approvals/.test(e.message),
+    (e) => e instanceof NotYetAvailable && /team records/.test(e.message),
   )
   assert.equal(api.records.size, 0)
+})
+
+test('loads the team workspace with its members, and saves team items by branch and assignee', async () => {
+  const api = fakeApi({ team: true })
+  api.invitations.push({ id: 'i1', role: 'Viewer', name: 'Kofi', branch: 'Kumasi' })
+  const store = serverStore(api.call)
+  let state = await store.load(seed)
+  const team = state.catalog.team
+  assert.equal(team.name, 'Studio')
+  assert.equal(team.current, ME)
+  assert.deepEqual(team.branches, ['Osu', 'Kumasi'])
+  assert.deepEqual(
+    team.members.map((m) => [m.id, m.name, m.role, m.branch, m.state]),
+    [
+      [ME, 'Jo Lead', 'Supervisor', '', 'Active'],
+      [AMA, 'Ama Mensah', 'Staff', 'Osu', 'Active'],
+      ['invite:i1', 'Kofi', 'Viewer', 'Kumasi', 'Invited'],
+    ],
+  )
+  assert.deepEqual(team.activity.map((a) => a.message), ['Jo Lead created an invitation link'])
+
+  const mine = tool({ name: 'Notes' })
+  const shared = tool({ workspace: 'team', name: 'Printer', branch: 'Osu', assignee: 'Ama Mensah' })
+  state = withEntries(state, [mine, shared])
+  await store.save(state)
+  const rows = [...api.tools.values()]
+  assert.deepEqual(
+    rows.map((r) => [r.ws, r.name, r.branch ?? null, r.assigneeId ?? null]),
+    [
+      [W, 'Notes', null, null],
+      [T, 'Printer', 'Osu', AMA],
+    ],
+  )
+  // Members are not part of a saved State.
+  await assert.rejects(
+    store.save({ ...state, revision: state.revision + 1, catalog: { ...state.catalog, team: { ...team, current: AMA } } }),
+    (e) => e instanceof NotYetAvailable,
+  )
+  // An assignee who left can't be given new work.
+  await assert.rejects(
+    store.save(withEntries(state, [mine, { ...shared, assignee: 'Someone Gone' }])),
+    /no longer on the team/,
+  )
+
+  const fresh = await serverStore(api.call).load(seed)
+  const printer = fresh.catalog.entries.find((e) => e.name === 'Printer')
+  assert.deepEqual([printer.workspace, printer.branch, printer.assignee], ['team', 'Osu', 'Ama Mensah'])
+  assert.equal(fresh.catalog.entries.find((e) => e.name === 'Notes').workspace, 'personal')
+})
+
+test('sends each approval step for a team record and loads the history with names', async () => {
+  const api = fakeApi({ team: true })
+  const store = serverStore(api.call)
+  let state = await store.load(seed)
+  const form = serviceForm({ id: 'team-service', workspace: 'team' })
+  const row = visit(form, { workspace: 'team', status: 'Complete', branch: 'Osu' })
+  state = withCatalog(state, [row], [form])
+  await store.save(state)
+  const [made] = api.templates.values()
+  assert.deepEqual([made.ws, made.key], [T, 'team-service'])
+  const submitted = { ...row, reviews: [{ state: 'Submitted', at: 1, by: 'Jo Lead', note: '' }] }
+  state = withCatalog(state, [submitted], [form])
+  await store.save(state)
+  const approved = {
+    ...submitted,
+    reviews: [...submitted.reviews, { state: 'Approved', at: 2, by: 'Jo Lead', note: '' }],
+  }
+  state = withCatalog(state, [approved], [form])
+  await store.save(state)
+  const reopened = {
+    ...approved,
+    reviews: [...approved.reviews, { state: 'Returned', at: 3, by: 'Jo Lead', note: 'Fix the date' }],
+  }
+  state = withCatalog(state, [reopened], [form])
+  await store.save(state)
+  const sent = api.calls.filter((c) => c.path.endsWith('/reviews')).map((c) => [c.body.action, c.body.note])
+  assert.deepEqual(sent, [
+    ['Submit', undefined],
+    ['Approve', undefined],
+    ['Reopen', 'Fix the date'],
+  ])
+  const fresh = await serverStore(api.call).load(seed)
+  const loaded = fresh.catalog.entries.find((e) => e.kind === 'record')
+  assert.deepEqual(
+    loaded.reviews.map((r) => [r.state, r.by, r.note, r.branch]),
+    [
+      ['Submitted', 'Jo Lead', '', 'Osu'],
+      ['Approved', 'Jo Lead', '', 'Osu'],
+      ['Returned', 'Jo Lead', 'Fix the date', 'Osu'],
+    ],
+  )
+})
+
+test('starts or joins a team, invites by link, and removes a member with a handover', async () => {
+  const api = fakeApi()
+  const store = serverStore(api.call)
+  let state = await store.load(seed)
+  assert.equal(state.catalog.team, undefined)
+  // Team items wait until there is a team.
+  await assert.rejects(
+    store.save(withEntries(state, [tool({ workspace: 'team' })])),
+    (e) => e instanceof NotYetAvailable && /Create or join a team/.test(e.message),
+  )
+  await assert.rejects(store.team.invite({ name: 'A', email: '', role: 'Staff', branch: '', department: '' }), /Create or join/)
+  await store.team.create('Studio North')
+  state = await store.load(seed)
+  assert.equal(state.catalog.team.name, 'Studio North')
+
+  const token = await store.team.invite({ name: 'Kofi', email: '', role: 'Staff', branch: 'Osu', department: 'Ops' })
+  assert.match(token, /^token-/)
+  assert.deepEqual(api.invitations.at(-1), { id: api.invitations.at(-1).id, role: 'Staff', name: 'Kofi', branch: 'Osu', department: 'Ops', token })
+  state = await store.load(seed)
+  const invited = state.catalog.team.members.find((m) => m.state === 'Invited')
+  await store.team.cancelInvite(invited.id)
+  assert.equal(api.invitations.length, 0)
+
+  await store.team.setBranches(['Osu', 'Kumasi', 'Tema'])
+  await store.team.changeAccess(AMA, { role: 'Viewer', branch: '', department: 'Finance' })
+  assert.deepEqual(
+    api.calls.filter((c) => c.method === 'PATCH').map((c) => c.body),
+    [{ role: 'Viewer', branch: null, department: 'Finance' }],
+  )
+  state = await store.load(seed)
+  assert.deepEqual(state.catalog.team.branches, ['Osu', 'Kumasi', 'Tema'])
+
+  state = withEntries(state, [tool({ workspace: 'team', name: 'Van', assignee: 'Ama Mensah' })])
+  await store.save(state)
+  await store.team.remove(AMA, ME)
+  assert.match(api.calls.at(-1).path, /members\/user-ama\?handTo=user-me$/)
+  state = await store.load(seed)
+  assert.equal(state.catalog.entries.find((e) => e.name === 'Van').assignee, 'Jo Lead')
+  await assert.rejects(store.team.remove('invite:x'), /not joined/)
+})
+
+test('staff keep an unpublished team form with their record instead of publishing it', async () => {
+  const api = fakeApi({ team: true })
+  api.org.you = { role: 'Staff', branch: 'Osu' }
+  const store = serverStore(api.call)
+  let state = await store.load(seed)
+  const form = serviceForm({ id: 'team-service', workspace: 'team' })
+  state = withCatalog(state, [visit(form, { workspace: 'team', branch: 'Osu' })], [form])
+  await store.save(state)
+  const sent = api.calls.find((c) => c.method === 'POST' && c.path.endsWith('/templates'))
+  assert.equal(sent.body.recordOnly, true)
+  assert.equal('key' in sent.body, false)
+  // Staff see no invitations or history; those calls are for supervisors.
+  assert.equal(api.calls.some((c) => /invitations|activity/.test(c.path)), false)
 })

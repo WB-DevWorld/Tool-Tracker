@@ -1,5 +1,5 @@
 import { loadState, saveState } from './model.ts'
-import { serverStore } from './serverStore.ts'
+import { serverStore, type TeamApi } from './serverStore.ts'
 import type { State } from './types.ts'
 
 // Where the workspace state lives. The page talks only to a Store, so a
@@ -13,6 +13,8 @@ export type Store = {
   load(seed: () => State): Promise<State>
   // Write next only when it is exactly one revision ahead of the stored state.
   save(next: State): Promise<void>
+  // Team membership, where the store keeps it on a server.
+  team?: TeamApi
 }
 
 export const browserStore: Store = { mode: 'browser', load: loadState, save: saveState }

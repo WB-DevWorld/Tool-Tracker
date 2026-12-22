@@ -17,6 +17,7 @@ const LIVE_VIEWS = [
   'favorites',
   'bin',
   'search',
+  'team',
 ]
 const LIVE_KINDS = ['tool', 'subscription', 'record']
 
@@ -27,7 +28,7 @@ export function features(name = process.env.NEXT_PUBLIC_TRACKER_STORE) {
     files: demo,
     connections: demo,
     collections: demo,
-    teamWorkspace: demo,
+    teamWorkspace: true,
     backup: demo,
     view: (key: string) => demo || LIVE_VIEWS.includes(key),
     kind: (kind: string) => demo || LIVE_KINDS.includes(kind),

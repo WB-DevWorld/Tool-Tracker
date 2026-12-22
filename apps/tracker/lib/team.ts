@@ -14,6 +14,8 @@ export type Member = {
   state: 'Active' | 'Invited' | 'Revoked'
 }
 export type TeamState = {
+  // The organization's name, for a team kept on the server.
+  name?: string
   current: string
   members: Member[]
   branches: string[]

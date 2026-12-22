@@ -3599,14 +3599,50 @@ describe('compiled API against disposable PostgreSQL', () => {
         })
       ).body,
     ).toEqual({ branches: ['Osu', 'Kumasi'] });
+    expect(
+      (
+        await call(`${at}/invitations`, lead, {
+          method: 'POST',
+          body: { role: 'Staff', branch: 'Accra' },
+        })
+      ).status,
+    ).toBe(422);
     const invitation = await call(`${at}/invitations`, lead, {
       method: 'POST',
-      body: { role: 'Staff' },
+      body: {
+        role: 'Staff',
+        name: 'Branch Staff',
+        email: 'Staff@Example.com',
+        branch: 'Kumasi',
+        department: 'Finance',
+      },
     });
+    expect((await call(`${at}/invitations`, lead)).body.entries).toMatchObject([
+      {
+        name: 'Branch Staff',
+        email: 'staff@example.com',
+        branch: 'Kumasi',
+        department: 'Finance',
+      },
+    ]);
+    // A branch with a pending invitation stays.
+    expect(
+      (
+        await call(`${at}/branches`, lead, {
+          method: 'PUT',
+          body: { branches: ['Osu'] },
+        })
+      ).status,
+    ).toBe(409);
     await call('/invitations/accept', staff, {
       method: 'POST',
       body: { token: invitation.body.token },
     });
+    expect(
+      (
+        (await call('/workspaces', staff)).body.entries as { id: string }[]
+      ).find((w) => w.id === workspace.body.id),
+    ).toMatchObject({ you: { branch: 'Kumasi', department: 'Finance' } });
     const people = (await call(`${at}/members`, lead)).body.entries as {
       userId: string;
       isYou: boolean;
@@ -3761,6 +3797,18 @@ describe('compiled API against disposable PostgreSQL', () => {
         })
       ).status,
     ).toBe(403);
+
+    // A leaver's tools go to the member who takes over.
+    expect(
+      (
+        await call(`${at}/members/${staffId}?handTo=${leadId}`, lead, {
+          method: 'DELETE',
+        })
+      ).status,
+    ).toBe(204);
+    expect(
+      (await call(`${at}/tools/${String(own.body.id)}`, lead)).body,
+    ).toMatchObject({ assigneeId: leadId, branch: 'Osu' });
   });
 
   it('seeds all CETECH departments and default categories idempotently', async () => {

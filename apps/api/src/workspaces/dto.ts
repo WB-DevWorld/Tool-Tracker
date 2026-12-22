@@ -4,6 +4,7 @@ import {
   ArrayMinSize,
   IsArray,
   IsBoolean,
+  IsEmail,
   IsDefined,
   IsIn,
   IsInt,
@@ -507,6 +508,36 @@ export class WorkspaceInput {
 export class RoleInput {
   @IsIn(ROLES)
   role!: RoleName;
+}
+
+// An invitation link: the role it grants, and optionally who it is meant
+// for and the branch and department they start in.
+export class InvitationInput extends RoleInput {
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(80)
+  name?: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsEmail()
+  @MaxLength(254)
+  email?: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(80)
+  branch?: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(160)
+  department?: string;
 }
 
 // Any of a member's role, branch and department. Null clears the branch or

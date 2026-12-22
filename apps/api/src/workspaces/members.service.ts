@@ -11,7 +11,12 @@ import {
 } from '../generated/prisma/client.js';
 
 import { recordActivity } from './activity.js';
-import type { MemberInput, RoleName, WorkspaceInput } from './dto.js';
+import type {
+  InvitationInput,
+  MemberInput,
+  RoleName,
+  WorkspaceInput,
+} from './dto.js';
 import { unavailable } from './paging.js';
 import { Problem } from './problem.js';
 import { assignable, releaseAssignments } from './records.service.js';
@@ -55,6 +60,44 @@ export function workspaceBody(workspace: {
       workspace.kind === WorkspaceKind.PERSONAL ? 'personal' : 'organization',
     timeZone: workspace.timeZone,
     defaultCurrency: workspace.defaultCurrency,
+  };
+}
+
+async function knownBranch(
+  tx: Prisma.TransactionClient,
+  workspaceId: string,
+  branch: string | null | undefined,
+) {
+  if (!branch) return;
+  const workspace = await tx.workspace.findUniqueOrThrow({
+    where: { id: workspaceId },
+    select: { branches: true },
+  });
+  if (!workspace.branches.includes(branch))
+    throw new Problem(422, 'VALIDATION_FAILED', 'Some fields need attention.', [
+      { pointer: '/branch', code: 'unknownBranch' },
+    ]);
+}
+
+function invitationBody(row: {
+  id: string;
+  role: WorkspaceRole;
+  name: string;
+  email: string | null;
+  branch: string | null;
+  department: string | null;
+  createdAt: Date;
+  expiresAt: Date;
+}) {
+  return {
+    id: row.id,
+    role: roleFromDb[row.role],
+    ...(row.name ? { name: row.name } : {}),
+    ...(row.email ? { email: row.email } : {}),
+    ...(row.branch ? { branch: row.branch } : {}),
+    ...(row.department ? { department: row.department } : {}),
+    createdAt: row.createdAt.toISOString(),
+    expiresAt: row.expiresAt.toISOString(),
   };
 }
 
@@ -185,19 +228,7 @@ export class MembersService {
         where: { workspaceId_userId: { workspaceId, userId: memberId } },
       });
       if (!member) throw unavailable();
-      if (input.branch) {
-        const workspace = await tx.workspace.findUniqueOrThrow({
-          where: { id: workspaceId },
-          select: { branches: true },
-        });
-        if (!workspace.branches.includes(input.branch))
-          throw new Problem(
-            422,
-            'VALIDATION_FAILED',
-            'Some fields need attention.',
-            [{ pointer: '/branch', code: 'unknownBranch' }],
-          );
-      }
+      await knownBranch(tx, workspaceId, input.branch);
       if (input.branch !== undefined || input.department !== undefined)
         await tx.workspaceMember.update({
           where: { workspaceId_userId: { workspaceId, userId: memberId } },
@@ -255,6 +286,14 @@ export class MembersService {
           tx.workspaceTool.count({ where }),
           tx.workspaceSubscription.count({ where }),
           tx.workspaceRecord.count({ where }),
+          tx.workspaceInvitation.count({
+            where: {
+              ...where,
+              acceptedAt: null,
+              revokedAt: null,
+              expiresAt: { gt: new Date() },
+            },
+          }),
         ]);
         if (used.some(Boolean))
           throw new Problem(
@@ -323,7 +362,8 @@ export class MembersService {
     });
   }
 
-  async invite(workspaceId: string, userId: string, role: RoleName) {
+  async invite(workspaceId: string, userId: string, input: InvitationInput) {
+    const role = input.role;
     await this.supervisor(workspaceId, userId);
     await this.organization(workspaceId);
     const token = randomBytes(32).toString('base64url');
@@ -331,10 +371,15 @@ export class MembersService {
       Date.now() + INVITATION_DAYS * 24 * 60 * 60 * 1000,
     );
     const invitation = await this.prisma.$transaction(async (tx) => {
+      await knownBranch(tx, workspaceId, input.branch);
       const row = await tx.workspaceInvitation.create({
         data: {
           workspaceId,
           role: roleToDb[role],
+          name: input.name ?? '',
+          email: input.email?.toLowerCase() ?? null,
+          branch: input.branch ?? null,
+          department: input.department ?? null,
           tokenHash: hash(token),
           createdById: userId,
           expiresAt,
@@ -344,9 +389,7 @@ export class MembersService {
       return row;
     });
     return {
-      id: invitation.id,
-      role,
-      expiresAt: expiresAt.toISOString(),
+      ...invitationBody(invitation),
       // Shown once. Share it privately; anyone signed in who has it can join.
       token,
     };
@@ -365,12 +408,7 @@ export class MembersService {
       take: 200,
     });
     return {
-      entries: rows.map((row) => ({
-        id: row.id,
-        role: roleFromDb[row.role],
-        createdAt: row.createdAt.toISOString(),
-        expiresAt: row.expiresAt.toISOString(),
-      })),
+      entries: rows.map(invitationBody),
     };
   }
 
@@ -422,6 +460,8 @@ export class MembersService {
             workspaceId: invitation.workspaceId,
             userId,
             role: invitation.role,
+            branch: invitation.branch,
+            department: invitation.department,
           },
         });
         await recordActivity(
