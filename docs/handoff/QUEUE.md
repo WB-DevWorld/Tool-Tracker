@@ -4,12 +4,12 @@ Take the first unfinished item after confirming it still applies. One PR at a ti
 
 ## Now
 
-- [ ] Package `apps/tracker` for staging alongside the existing stack. **owner** (deployment configuration, needs a staging server)
+- [x] Package `apps/tracker` for staging alongside the existing stack (2026-12-21): staging serves the tracker and its API, and deploys the staging branch once CI passes.
 
 ## Next
 
-- [ ] Server store in `apps/tracker` (`lib/store.ts`) backed by `/api/v2`, switchable per feature.
-- [ ] Sign-in in `apps/tracker` through the existing Better Auth endpoints. Needs a server build or reverse proxy instead of the static export.
+- [x] Server store in `apps/tracker` (`lib/serverStore.ts`) backed by `/api/v2`, switched on per feature in `lib/features.ts`.
+- [x] Sign-in in `apps/tracker` through the existing Better Auth endpoints, behind the tracker's reverse proxy. Moving to AccessLobby sign-in waits on a registered staging client (see `docs/identity`).
 - [x] Collections under `/api/v2`, on in real-user builds (2026-12-22): only the owner (a supervisor) creates, changes and deletes them; a listed collection lets members add tools they can work on and take back their own.
 - [x] Read-only share links for collections under `/api/v2`, on in real-user builds (2026-12-22).
 - [ ] Attachments and file shares: they can keep file details, but the files themselves wait on the owner's DonLoft setup.
@@ -24,8 +24,9 @@ Take the first unfinished item after confirming it still applies. One PR at a ti
 - [x] Branches, member branch and department, and assignees on tools and subscriptions under `/api/v2`. Staff and viewers see only their branch and unbranched items, and staff change only unassigned items and their own (2026-12-22).
 - [x] Team workspace in the tracker's real-user builds, backed by the person's organization workspace: start or join a team, invitation links, access, branches, removal with handover, team items and approvals (2026-12-22). Invitations are links; email delivery waits for an email provider.
 - [x] Backup and restore in real-user builds (2026-12-22). Restoring on the server moves items missing from the backup to Trash and keeps payment and approval history, which can't be undone.
-- [ ] Calendar, reminders and reporting.
-- [ ] Retire `apps/web` once every capability is covered.
+- [x] Calendar, in-app reminders and reporting in real-user builds (2026-12-22): they read follow-ups that the server keeps (date, repeat, lead time, snooze), so nothing stays only in the browser.
+- [ ] Email reminders: each person chooses whether to get them, how many and on which days before and after the due date (at most 5 before and 3 after), per reminder with account-wide defaults. Waits on the owner's email provider.
+- [ ] Retire `apps/web` once every capability is covered. **owner** (goes with the production plan)
 
 ## Completed 2026-12-17
 
