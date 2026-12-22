@@ -192,8 +192,41 @@ function csv(rows: Entry[], title: string) {
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 30000)
 }
+type Preview = { name: string; tools: { name: string; category: string }[] }
+// Real-user builds read the link from the server, so it works for anyone,
+// signed in or not.
+function useSharedCollection(token: string) {
+  const [state, set] = useState<{ loading: boolean; safe?: Preview }>({ loading: true })
+  useEffect(() => {
+    let live = true
+    fetch('/api/v2/shared-collections/' + encodeURIComponent(token), { credentials: 'omit' })
+      .then((r) => (r.ok ? (r.json() as Promise<Preview>) : undefined))
+      .catch(() => undefined)
+      .then((safe) => live && set({ loading: false, safe }))
+    return () => {
+      live = false
+    }
+  }, [token])
+  return state
+}
 export function CollectionPreview({ catalog, token }: { catalog: Catalog; token: string }) {
-  const safe = collectionPublic(catalog, token)
+  return enabled.demo ? (
+    <PreviewBody safe={collectionPublic(catalog, token)} local />
+  ) : (
+    <ServerPreview token={token} />
+  )
+}
+function ServerPreview({ token }: { token: string }) {
+  const { loading, safe } = useSharedCollection(token)
+  return loading ? (
+    <main className="recipient" aria-busy>
+      <p>Loading…</p>
+    </main>
+  ) : (
+    <PreviewBody safe={safe} />
+  )
+}
+function PreviewBody({ safe, local = false }: { safe?: Preview; local?: boolean }) {
   return (
     <main className="recipient">
       <header>
@@ -205,8 +238,11 @@ export function CollectionPreview({ catalog, token }: { catalog: Catalog; token:
       <h1>{safe?.name || 'Collection unavailable'}</h1>
       <p>
         {safe
-          ? 'Read-only preview · Tool names and categories only. This local link works in the original browser.'
-          : 'This link was revoked or created in another browser.'}
+          ? 'Read-only preview · Tool names and categories only.' +
+            (local ? ' This local link works in the original browser.' : '')
+          : local
+            ? 'This link was revoked or created in another browser.'
+            : 'This link was revoked or does not exist.'}
       </p>
       {safe?.tools.map((x, i) => (
         <div className="metric" key={i}>
@@ -1778,7 +1814,7 @@ export default function Tracker({
                 <>
                 <label className="row share-toggle">
                   <input type="checkbox" name="shared" defaultChecked={c?.shared} />
-                  Enable local read-only link
+                  {enabled.demo ? 'Enable local read-only link' : 'Enable read-only link'}
                 </label>
                 <small>
                   Only tool names and categories appear in the preview. Clearing this box revokes the
@@ -1787,7 +1823,7 @@ export default function Tracker({
                 {c?.shared && (
                   <div className="share-links">
                     <a className="text-btn" href={'#/collection-preview/' + c.shareId}>
-                      Open local link
+                      {enabled.demo ? 'Open local link' : 'Open link'}
                     </a>
                     <button
                       type="button"
@@ -1795,7 +1831,7 @@ export default function Tracker({
                       onClick={() =>
                         navigator.clipboard
                           ?.writeText(new URL('#/collection-preview/' + c.shareId, location.href).href)
-                          .then(() => notify('Local link copied'))
+                          .then(() => notify(enabled.demo ? 'Local link copied' : 'Link copied'))
                           .catch(() => warn('Open the link and copy its address.'))
                       }
                     >
@@ -1827,7 +1863,7 @@ export default function Tracker({
             )}
             {manager && dlg.kind === 'Delete collection' && c && (
               <>
-                <p>Remove {c.name} and revoke its local link? All items will stay in your workspace.</p>
+                <p>Remove {c.name} and revoke its {enabled.demo ? 'local ' : ''}link? All items will stay in your workspace.</p>
                 <footer>
                   <button className="btn" onClick={close}>
                     Cancel

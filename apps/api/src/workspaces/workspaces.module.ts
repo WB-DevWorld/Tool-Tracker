@@ -2,7 +2,10 @@ import { Module } from '@nestjs/common';
 
 import { PrismaModule } from '../prisma/index.js';
 
-import { CollectionsController } from './collections.controller.js';
+import {
+  CollectionsController,
+  SharedCollectionsController,
+} from './collections.controller.js';
 import { CollectionsService } from './collections.service.js';
 import { MembersController } from './members.controller.js';
 import { MembersService } from './members.service.js';
@@ -31,6 +34,7 @@ import { WorkspacesService } from './workspaces.service.js';
     RecordsController,
     RecordPaymentsController,
     CollectionsController,
+    SharedCollectionsController,
   ],
   providers: [
     WorkspacesService,

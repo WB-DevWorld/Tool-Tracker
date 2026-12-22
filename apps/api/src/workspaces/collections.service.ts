@@ -9,7 +9,11 @@ import {
 
 import { kindFromDb, kindToDb, recordActivity } from './activity.js';
 import { type Member, checkChange, seen } from './access.js';
-import type { CollectionInput, CollectionItemInput } from './dto.js';
+import type {
+  CollectionInput,
+  CollectionItemInput,
+  ShareInput,
+} from './dto.js';
 import { unavailable } from './paging.js';
 import { Problem } from './problem.js';
 import { WorkspacesService } from './workspaces.service.js';
@@ -77,6 +81,10 @@ export class CollectionsService {
       name: row.name,
       color: row.color,
       listed: row.listed,
+      // Only those who manage the collection see its link.
+      ...(member.role === WorkspaceRole.SUPERVISOR && row.shareToken
+        ? { shareToken: row.shareToken }
+        : {}),
       revision: row.revision,
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
@@ -228,6 +236,50 @@ export class CollectionsService {
       if (!count) throw new Problem(412);
       await recordActivity(tx, workspaceId, userId, 'collection.deleted');
     });
+  }
+
+  // Turns the read-only link on or off. A new token replaces the old one.
+  async share(
+    workspaceId: string,
+    userId: string,
+    collectionId: string,
+    input: ShareInput,
+  ) {
+    await this.owner(workspaceId, userId);
+    await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.workspaceCollection.updateMany({
+        where: { id: collectionId, workspaceId },
+        data: { shareToken: input.token ?? null },
+      });
+      if (!count) throw unavailable();
+      await recordActivity(
+        tx,
+        workspaceId,
+        userId,
+        input.token ? 'collection.shared' : 'collection.unshared',
+      );
+    });
+    return this.get(workspaceId, userId, collectionId);
+  }
+
+  // What anyone with the link sees: the collection's name and its live
+  // tools' names and categories, nothing else.
+  async shared(token: string) {
+    const row = await this.prisma.workspaceCollection.findUnique({
+      where: { shareToken: token },
+      include: { items: { where: { targetKind: TargetKind.TOOL } } },
+    });
+    if (!row) throw unavailable();
+    const tools = await this.prisma.workspaceTool.findMany({
+      where: {
+        workspaceId: row.workspaceId,
+        id: { in: row.items.map((i) => i.targetId) },
+        archivedAt: null,
+      },
+      select: { name: true, category: true },
+      orderBy: { name: 'asc' },
+    });
+    return { name: row.name, tools };
   }
 
   async setItem(

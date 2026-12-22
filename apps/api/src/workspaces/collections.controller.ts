@@ -18,7 +18,9 @@ import { Session } from '@thallesp/nestjs-better-auth';
 import type { UserSession } from '@thallesp/nestjs-better-auth';
 
 import { CollectionsService } from './collections.service.js';
-import { CollectionInput, CollectionItemInput } from './dto.js';
+import { AllowAnonymous } from '@thallesp/nestjs-better-auth';
+
+import { CollectionInput, CollectionItemInput, ShareInput } from './dto.js';
 import { body, etag, idempotencyKey, revision, uuid } from './pipes.js';
 import { ProblemFilter } from './problem.js';
 
@@ -111,6 +113,22 @@ export class CollectionsController {
     );
   }
 
+  @Put(':collectionId/share')
+  @Header('Cache-Control', 'private, no-store')
+  share(
+    @Session() session: UserSession,
+    @Param('workspaceId', uuid) workspaceId: string,
+    @Param('collectionId', uuid) collectionId: string,
+    @Body(body) input: ShareInput,
+  ) {
+    return this.collections.share(
+      workspaceId,
+      session.user.id,
+      collectionId,
+      input,
+    );
+  }
+
   @Put(':collectionId/items')
   @HttpCode(204)
   @Header('Cache-Control', 'private, no-store')
@@ -126,5 +144,21 @@ export class CollectionsController {
       collectionId,
       input,
     );
+  }
+}
+
+// A collection's read-only link. Anyone with the link may read it, signed in
+// or not; unknown and revoked links look the same.
+@Controller('api/v2/shared-collections')
+@UseFilters(ProblemFilter)
+@AllowAnonymous()
+export class SharedCollectionsController {
+  constructor(private readonly collections: CollectionsService) {}
+
+  @Get(':token')
+  @Header('Cache-Control', 'no-store')
+  @Header('Referrer-Policy', 'no-referrer')
+  read(@Param('token', uuid) token: string) {
+    return this.collections.shared(token);
   }
 }

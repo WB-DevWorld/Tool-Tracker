@@ -851,3 +851,11 @@ export class CollectionItemInput {
   @IsBoolean()
   included!: boolean;
 }
+
+// Turns a collection's read-only link on (with the token the page chose)
+// or off (null).
+export class ShareInput {
+  @IsOptional()
+  @IsUUID(4)
+  token!: string | null;
+}

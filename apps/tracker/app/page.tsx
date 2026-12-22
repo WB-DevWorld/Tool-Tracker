@@ -20,6 +20,8 @@ import { X, WifiOff, RefreshCw } from 'lucide-react'
 const SCOPE = 'tt03-workspace'
 const store = selectStore(process.env.NEXT_PUBLIC_TRACKER_STORE)
 const accounts = accountsEnabled()
+// Pages that open without signing in.
+const PUBLIC = ['s', 'collection-preview']
 function route() {
   return location.hash.slice(2).split('/')
 }
@@ -86,7 +88,7 @@ export default function Home() {
         sessionStorage.setItem('tt03-signed-out', 'yes')
       }
       go(
-        sessionStorage.getItem('tt03-signed-out') && !['s', 'collection-preview'].includes(path[0])
+        sessionStorage.getItem('tt03-signed-out') && !PUBLIC.includes(path[0])
           ? ['welcome']
           : path,
       )
@@ -104,7 +106,8 @@ export default function Home() {
           // load again after sign-in.
           sessionStorage.setItem('tt03-signed-out', 'yes')
           setData((old) => old ?? accountData())
-          go(['welcome'])
+          // A public link stays open for someone who isn't signed in.
+          if (!PUBLIC.includes(route()[0])) go(['welcome'])
         })
     }
     reload.current = () => load(true)
@@ -124,6 +127,7 @@ export default function Home() {
         .then((account) => {
           if (account) return
           sessionStorage.setItem('tt03-signed-out', 'yes')
+          if (PUBLIC.includes(route()[0])) return
           if (route()[0] !== 'welcome') location.hash = '/welcome'
           else go(['welcome'])
         })

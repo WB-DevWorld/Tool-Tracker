@@ -1028,7 +1028,7 @@ function CollectionSheet({
         {enabled.sharing && group.shared && shareUrl && manage && (
           <div className="tm-line">
             <a className="text-btn" href={shareUrl}>
-              Preview local link
+              {enabled.demo ? 'Preview local link' : 'Preview link'}
             </a>
             {manage && (
               <button
@@ -1047,12 +1047,12 @@ function CollectionSheet({
           (!ask ? (
             <button className="btn" disabled={busy} onClick={() => confirm(true)}>
               <Link2 />
-              Create local link
+              {enabled.demo ? 'Create local link' : 'Create read-only link'}
             </button>
           ) : (
             <div className="tm-confirm">
               <p>
-                Anyone using this browser with the link can see the collection’s tool names and
+                {enabled.demo ? 'Anyone using this browser with the link' : 'Anyone with the link, signed in or not,'} can see the collection’s tool names and
                 categories, including future additions.
               </p>
               <div className="tm-actions">
@@ -1065,7 +1065,7 @@ function CollectionSheet({
                   onClick={() =>
                     run(
                       () => changeCollection(catalog, group.id, 'Share'),
-                      'Created local link',
+                      enabled.demo ? 'Created local link' : 'Created read-only link',
                       () => confirm(false),
                     )
                   }
@@ -1146,7 +1146,7 @@ function CollectionSheet({
               <small>
                 Share “{chosen.name}” and its category with{' '}
                 {group.listed ? 'the team' : 'this collection'}
-                {group.shared ? ' and anyone using the local link' : ''}. Withdrawing keeps the source
+                {group.shared ? (enabled.demo ? ' and anyone using the local link' : ' and anyone with the link') : ''}. Withdrawing keeps the source
                 tool in your workspace.
               </small>
             )}

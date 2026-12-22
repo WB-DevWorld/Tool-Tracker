@@ -30,8 +30,8 @@ export function features(name = process.env.NEXT_PUBLIC_TRACKER_STORE) {
     files: demo,
     connections: demo,
     collections: true,
-    // Read-only links for collections; they reach the server next.
-    sharing: demo,
+    // Read-only links for collections.
+    sharing: true,
     teamWorkspace: true,
     backup: true,
     view: (key: string) => demo || LIVE_VIEWS.includes(key),

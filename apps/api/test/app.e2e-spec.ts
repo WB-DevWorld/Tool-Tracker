@@ -3727,6 +3727,44 @@ describe('compiled API against disposable PostgreSQL', () => {
       ).status,
     ).toBe(204);
 
+    // A read-only link shows live tool names and categories to anyone.
+    const token = crypto.randomUUID();
+    expect(
+      (
+        await call(`${group}/share`, staff, {
+          method: 'PUT',
+          body: { token },
+        })
+      ).status,
+    ).toBe(403);
+    expect(
+      (await call(`${group}/share`, lead, { method: 'PUT', body: { token } }))
+        .body.shareToken,
+    ).toBe(token);
+    expect((await call(group, staff)).body.shareToken).toBeUndefined();
+    const anonymous = async (t: string) => {
+      const response = await fetch(`${base}/api/v2/shared-collections/${t}`);
+      return {
+        status: response.status,
+        body: (await response.json()) as object,
+      };
+    };
+    expect(await anonymous(token)).toEqual({
+      status: 200,
+      body: {
+        name: 'Store operations',
+        tools: [
+          { name: 'Kumasi scanner', category: 'Ops' },
+          { name: 'Shared drive', category: 'Ops' },
+        ],
+      },
+    });
+    await call(`${group}/share`, lead, {
+      method: 'PUT',
+      body: { token: null },
+    });
+    expect((await anonymous(token)).status).toBe(404);
+
     // Deleting a collection leaves its items in the workspace.
     expect(
       (await call(group, staff, { method: 'DELETE', ifMatch: listed.etag }))
