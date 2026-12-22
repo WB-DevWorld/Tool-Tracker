@@ -1508,6 +1508,20 @@
             "description": "me, none (the supervisor queue) or a member's user ID."
           },
           {
+            "name": "review",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "Open",
+                "Submitted",
+                "Returned",
+                "Approved"
+              ]
+            },
+            "in": "query",
+            "required": false
+          },
+          {
             "name": "cursor",
             "schema": {
               "type": "string"
@@ -1882,6 +1896,135 @@
             "description": "Quoted current revision of the target resource or parent aggregate from the last read, e.g. \"5\"."
           }
         ]
+      }
+    },
+    "/api/v2/workspaces/{workspaceId}/records/{recordId}/reviews": {
+      "post": {
+        "tags": [
+          "Records"
+        ],
+        "operationId": "reviewRecord",
+        "summary": "Submit a complete record for approval (staff: unassigned or their own), or approve, return or reopen it (supervisors). Return and Reopen need a note. A submitted record cannot change; an approved one keeps its signed content and only its progress and completed rounds move on.",
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Record"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Current strong item revision."
+              },
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "private, no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/P400"
+          },
+          "401": {
+            "$ref": "#/components/responses/P401"
+          },
+          "403": {
+            "$ref": "#/components/responses/P403"
+          },
+          "404": {
+            "$ref": "#/components/responses/P404"
+          },
+          "409": {
+            "$ref": "#/components/responses/P409"
+          },
+          "412": {
+            "$ref": "#/components/responses/P412"
+          },
+          "413": {
+            "$ref": "#/components/responses/P413"
+          },
+          "422": {
+            "$ref": "#/components/responses/P422"
+          },
+          "428": {
+            "$ref": "#/components/responses/P428"
+          },
+          "429": {
+            "$ref": "#/components/responses/P429"
+          },
+          "503": {
+            "$ref": "#/components/responses/P503"
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "recordId",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "If-Match",
+            "schema": {
+              "type": "string",
+              "pattern": "^\"[0-9]+\"$"
+            },
+            "in": "header",
+            "required": true,
+            "description": "Quoted current revision of the target resource or parent aggregate from the last read, e.g. \"5\"."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "Submit",
+                      "Approve",
+                      "Return",
+                      "Reopen"
+                    ]
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 2000
+                  }
+                },
+                "required": [
+                  "action"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
       }
     },
     "/api/v2/workspaces/{workspaceId}/collections": {
@@ -6483,6 +6626,21 @@
             "items": {
               "$ref": "#/components/schemas/Handover"
             }
+          },
+          "review": {
+            "type": "string",
+            "enum": [
+              "Open",
+              "Submitted",
+              "Returned",
+              "Approved"
+            ]
+          },
+          "reviews": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReviewEvent"
+            }
           }
         },
         "required": [
@@ -6502,7 +6660,9 @@
           "followUp",
           "progress",
           "occurrences",
-          "related"
+          "related",
+          "review",
+          "reviews"
         ],
         "additionalProperties": false
       },
@@ -7468,6 +7628,43 @@
         "required": [
           "name",
           "fields"
+        ],
+        "additionalProperties": false
+      },
+      "ReviewEvent": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "Submitted",
+              "Returned",
+              "Approved"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "byUserId": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The record revision whose snapshot this decision applies to."
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "state",
+          "note",
+          "byUserId",
+          "revision",
+          "at"
         ],
         "additionalProperties": false
       }

@@ -580,6 +580,11 @@ export class RecordListQuery extends PageQuery {
   @IsIn([true, false])
   favorite?: boolean;
 
+  // The approval queue: for example review=Submitted.
+  @IsOptional()
+  @IsIn(['Open', 'Submitted', 'Returned', 'Approved'])
+  review?: 'Open' | 'Submitted' | 'Returned' | 'Approved';
+
   @IsOptional()
   @IsIn(SORT)
   sort?: (typeof SORT)[number];
@@ -673,6 +678,32 @@ export class RecordInput {
   @MinLength(1)
   @MaxLength(200)
   assigneeId?: string | null;
+}
+
+export const REVIEW_ACTIONS = [
+  'Submit',
+  'Approve',
+  'Return',
+  'Reopen',
+] as const;
+export const REVIEW_STATES = [
+  'Open',
+  'Submitted',
+  'Returned',
+  'Approved',
+] as const;
+export type ReviewStateName = (typeof REVIEW_STATES)[number];
+
+export class ReviewInput {
+  @IsIn(REVIEW_ACTIONS)
+  action!: (typeof REVIEW_ACTIONS)[number];
+
+  // Required to return or reopen a record: what needs to change.
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(2000)
+  note?: string;
 }
 
 export class MemberRemovalQuery {

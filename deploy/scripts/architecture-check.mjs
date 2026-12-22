@@ -30,6 +30,7 @@ const ownership = {
   WorkspaceRecord: 'workspaces',
   WorkspaceRecordRevision: 'workspaces',
   WorkspaceRecordHandover: 'workspaces',
+  WorkspaceRecordReview: 'workspaces',
   User: 'auth',
   Session: 'auth',
   Account: 'auth',

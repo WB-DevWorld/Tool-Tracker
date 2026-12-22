@@ -3116,6 +3116,182 @@ describe('compiled API against disposable PostgreSQL', () => {
     ).toBe(409);
   });
 
+  it('moves records through approval and keeps what was signed', async () => {
+    const users: string[] = [];
+    for (const [name, ip] of [
+      ['Lead', '192.0.2.81'],
+      ['Kofi', '192.0.2.82'],
+    ]) {
+      cookie = '';
+      const response = await post(
+        'sign-up/email',
+        {
+          email: `${name.toLowerCase()}-${crypto.randomUUID()}@example.com`,
+          password,
+          name,
+        },
+        ip,
+      );
+      expect(response.ok).toBe(true);
+      users.push(cookie);
+    }
+    const [lead, kofi] = users;
+    const call = async (
+      path: string,
+      actor: string,
+      init: { method?: string; body?: object; ifMatch?: string } = {},
+    ) => {
+      const response = await fetch(`${base}/api/v2${path}`, {
+        method: init.method ?? 'GET',
+        headers: {
+          origin: base,
+          cookie: actor,
+          ...(init.body ? { 'content-type': 'application/json' } : {}),
+          ...(init.method === 'POST'
+            ? { 'idempotency-key': crypto.randomUUID() }
+            : {}),
+          ...(init.ifMatch ? { 'if-match': init.ifMatch } : {}),
+        },
+        body: init.body ? JSON.stringify(init.body) : undefined,
+      });
+      const text = await response.text();
+      return {
+        status: response.status,
+        etag: response.headers.get('etag') ?? '',
+        body: (text ? JSON.parse(text) : {}) as Record<string, unknown>,
+      };
+    };
+    const workspace = await call('/workspaces', lead, {
+      method: 'POST',
+      body: { name: 'Review Desk', timeZone: 'Africa/Accra' },
+    });
+    const at = `/workspaces/${String(workspace.body.id)}`;
+    const invitation = await call(`${at}/invitations`, lead, {
+      method: 'POST',
+      body: { role: 'Staff' },
+    });
+    await call('/invitations/accept', kofi, {
+      method: 'POST',
+      body: { token: invitation.body.token },
+    });
+    const template = await call(`${at}/templates`, lead, {
+      method: 'POST',
+      body: {
+        name: 'Inspection',
+        fields: [
+          { id: 'result', label: 'Result', kind: 'text', required: true },
+        ],
+      },
+    });
+    const input = (overrides: object = {}) => ({
+      name: 'Boiler inspection',
+      category: 'Safety',
+      templateId: template.body.id,
+      templateVersion: 1,
+      status: 'Draft',
+      values: { result: 'Passed' },
+      ...overrides,
+    });
+    const created = await call(`${at}/records`, lead, {
+      method: 'POST',
+      body: input(),
+    });
+    expect(created.body).toMatchObject({ review: 'Open', reviews: [] });
+    const recordAt = `${at}/records/${String(created.body.id)}`;
+    const review = (actor: string, ifMatch: string, body: object) =>
+      call(`${recordAt}/reviews`, actor, { method: 'POST', body, ifMatch });
+
+    // Only a complete record can be submitted; staff take an unassigned one.
+    expect(
+      (await review(kofi, created.etag, { action: 'Submit' })).body.code,
+    ).toBe('RECORD_INCOMPLETE');
+    const complete = await call(recordAt, lead, {
+      method: 'PUT',
+      body: input({ status: 'Complete' }),
+      ifMatch: created.etag,
+    });
+    const submitted = await review(kofi, complete.etag, { action: 'Submit' });
+    expect(submitted.status).toBe(200);
+    expect(submitted.body).toMatchObject({ review: 'Submitted' });
+    expect(submitted.body.assigneeId).toEqual(expect.any(String));
+
+    // Nothing changes while it waits, and staff cannot decide.
+    expect(
+      (
+        await call(recordAt, kofi, {
+          method: 'PUT',
+          body: input({ status: 'Complete', name: 'Changed' }),
+          ifMatch: submitted.etag,
+        })
+      ).body.code,
+    ).toBe('RECORD_SUBMITTED');
+    expect(
+      (await review(kofi, submitted.etag, { action: 'Approve' })).status,
+    ).toBe(403);
+    expect(
+      (await review(lead, submitted.etag, { action: 'Return' })).status,
+    ).toBe(422);
+    const returned = await review(lead, submitted.etag, {
+      action: 'Return',
+      note: 'Add the gauge reading.',
+    });
+    expect(returned.body).toMatchObject({ review: 'Returned' });
+    const fixed = await call(recordAt, kofi, {
+      method: 'PUT',
+      body: input({
+        status: 'Complete',
+        values: { result: 'Passed at 2 bar' },
+      }),
+      ifMatch: returned.etag,
+    });
+    expect(fixed.status).toBe(200);
+    const again = await review(kofi, fixed.etag, { action: 'Submit' });
+    const approved = await review(lead, again.etag, { action: 'Approve' });
+    expect(approved.body).toMatchObject({ review: 'Approved' });
+    expect(
+      (approved.body.reviews as { state: string; revision: number }[]).map(
+        (entry) => entry.state,
+      ),
+    ).toEqual(['Submitted', 'Returned', 'Submitted', 'Approved']);
+    expect(
+      (await call(`${at}/records?review=Approved`, lead)).body.entries,
+    ).toHaveLength(1);
+
+    // An approved record keeps its signed content; progress may move on.
+    expect(
+      (
+        await call(recordAt, kofi, {
+          method: 'PUT',
+          body: input({ status: 'Complete', values: { result: 'Failed' } }),
+          ifMatch: approved.etag,
+        })
+      ).body.code,
+    ).toBe('RECORD_APPROVED');
+    const progressed = await call(recordAt, kofi, {
+      method: 'PUT',
+      body: input({
+        status: 'Complete',
+        values: { result: 'Passed at 2 bar' },
+        progress: {
+          source: 'manual',
+          date: '2027-06-30',
+          repeat: 'Once',
+          lead: 7,
+        },
+      }),
+      ifMatch: approved.etag,
+    });
+    expect(progressed.status).toBe(200);
+    expect(
+      (
+        await review(lead, progressed.etag, {
+          action: 'Reopen',
+          note: 'Recheck.',
+        })
+      ).body,
+    ).toMatchObject({ review: 'Returned' });
+  });
+
   it('seeds all CETECH departments and default categories idempotently', async () => {
     const prisma = new PrismaClient({
       adapter: new PrismaPg({

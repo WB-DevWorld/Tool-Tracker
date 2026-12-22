@@ -280,17 +280,23 @@ export function templateEntry(t: ServerTemplate, id: string): Template {
   }
 }
 
-// Group rows carry a row id on the server; the tracker keeps plain rows.
+// The tracker keeps a row's id inside the row as _rowId; the server keeps
+// it beside the row's values. Rows without a UUID get a new one.
 export function valuesInput(values: Values) {
   const out: Record<string, unknown> = {}
   for (const [key, value] of Object.entries(values))
-    out[key] = Array.isArray(value) ? value.map((row) => ({ rowId: crypto.randomUUID(), values: row })) : value
+    out[key] = Array.isArray(value)
+      ? value.map(({ _rowId, ...row }) => ({
+          rowId: typeof _rowId === 'string' && UUID.test(_rowId) ? _rowId : crypto.randomUUID(),
+          values: row,
+        }))
+      : value
   return out
 }
 export function valuesEntry(values: ServerRecord['values']): Values {
   const out: Values = {}
   for (const [key, value] of Object.entries(values))
-    out[key] = Array.isArray(value) ? value.map((row) => row.values) : value
+    out[key] = Array.isArray(value) ? value.map((row) => ({ _rowId: row.rowId, ...row.values })) : value
   return out
 }
 

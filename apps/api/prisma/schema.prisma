@@ -542,6 +542,15 @@ enum RecordStatus {
   COMPLETE
 }
 
+// Where a record is in its approval: Open (never submitted), Submitted
+// (waiting for a supervisor), Returned (changes asked) or Approved.
+enum ReviewState {
+  OPEN
+  SUBMITTED
+  RETURNED
+  APPROVED
+}
+
 // One filled-in form. Values are validated against the pinned template version.
 model WorkspaceRecord {
   id              String            @id @default(uuid()) @db.Uuid
@@ -578,12 +587,17 @@ model WorkspaceRecord {
   createdAt       DateTime          @default(now())
   updatedAt       DateTime          @updatedAt
 
+  // The latest review decision, kept here so the approval queue is one query.
+  review          ReviewState       @default(OPEN)
+
   revisions WorkspaceRecordRevision[]
   handovers WorkspaceRecordHandover[]
+  reviews   WorkspaceRecordReview[]
 
   @@unique([workspaceId, createdById, idempotencyKey])
   @@index([workspaceId, updatedAt, id])
   @@index([workspaceId, assigneeId])
+  @@index([workspaceId, review])
   @@map("workspace_records")
 }
 
@@ -614,4 +628,20 @@ model WorkspaceRecordHandover {
 
   @@index([recordId, createdAt])
   @@map("workspace_record_handovers")
+}
+
+// Append-only approval history. A submission names the record revision
+// whose snapshot was submitted, so later edits cannot change what was signed.
+model WorkspaceRecordReview {
+  id        String          @id @default(uuid()) @db.Uuid
+  recordId  String          @db.Uuid
+  record    WorkspaceRecord @relation(fields: [recordId], references: [id], onDelete: Cascade)
+  state     ReviewState
+  note      String          @default("") @db.VarChar(2000)
+  byUserId  String
+  revision  Int
+  createdAt DateTime        @default(now())
+
+  @@index([recordId, createdAt])
+  @@map("workspace_record_reviews")
 }
