@@ -39,6 +39,7 @@ function fakeApi({ team = false } = {}) {
     { userId: AMA, name: 'Ama Mensah', role: 'Staff', branch: 'Osu', department: 'Ops', isYou: false },
   ]
   const invitations = []
+  const groups = new Map()
   const tools = new Map()
   const plans = new Map()
   const records = new Map()
@@ -83,6 +84,29 @@ function fakeApi({ team = false } = {}) {
     const url = new URL('http://x/' + path)
     const parts = url.pathname.split('/').filter(Boolean)
     const ws = parts[1]
+    if (parts[2] === 'collections') {
+      if (parts.length === 3 && method === 'GET')
+        return { body: { entries: [...groups.values()].filter((g) => g.ws === ws) } }
+      if (parts.length === 3 && method === 'POST') {
+        const g = { id: nextId(), key: init.key, ws, revision: 1, items: [], listed: false, ...init.body }
+        groups.set(g.id, g)
+        return { body: g }
+      }
+      const g = groups.get(parts[3])
+      if (parts[4] === 'items') {
+        const { target, included } = init.body
+        g.items = g.items.filter((i) => i.id !== target.id)
+        if (included) g.items.push({ kind: target.kind, id: target.id, ...(api.asStaff ? { contributedBy: ME } : {}) })
+        return { body: undefined }
+      }
+      if (g.revision !== init.revision) throw new ApiError('stale', 412)
+      if (method === 'DELETE') {
+        groups.delete(g.id)
+        return { body: undefined }
+      }
+      Object.assign(g, init.body, { revision: g.revision + 1 })
+      return { body: g }
+    }
     if (parts[2] === 'members' && method === 'GET') return { body: { entries: members } }
     if (parts[2] === 'members' && method === 'PATCH') {
       Object.assign(members.find((m) => m.userId === parts[3]), init.body)
@@ -327,7 +351,8 @@ function fakeApi({ team = false } = {}) {
     }
     throw new Error('unexpected ' + method + ' ' + path)
   }
-  return { call, calls, tools, plans, records, templates, ledgers, favorites, members, invitations, org }
+  const api = { call, calls, tools, plans, records, templates, ledgers, favorites, members, invitations, org, groups }
+  return api
 }
 
 const tool = (over = {}) => ({
@@ -970,4 +995,43 @@ test('staff keep an unpublished team form with their record instead of publishin
   assert.equal('key' in sent.body, false)
   // Staff see no invitations or history; those calls are for supervisors.
   assert.equal(api.calls.some((c) => /invitations|activity/.test(c.path)), false)
+})
+
+test('saves collections and which items are in them, and loads them back', async () => {
+  const api = fakeApi()
+  const store = serverStore(api.call)
+  let state = await store.load(seed)
+  const a = tool({ name: 'Figma' })
+  const b = tool({ name: 'Slack' })
+  const group = { id: crypto.randomUUID(), workspace: 'personal', name: 'Design', color: '#2089fc' }
+  state = {
+    ...withEntries(state, [{ ...a, collections: [group.id] }, b]),
+  }
+  state.catalog.collections = [group]
+  await store.save(state)
+  const [made] = api.groups.values()
+  assert.deepEqual([made.name, made.color, made.listed], ['Design', '#2089fc', false])
+  const serverA = [...api.tools.values()].find((t) => t.name === 'Figma').id
+  assert.deepEqual(made.items, [{ kind: 'tool', id: serverA }])
+
+  // Rename, move an item, then delete the collection; the items stay.
+  const renamed = { ...group, name: 'Design tools' }
+  state = withEntries(state, [{ ...a, collections: [] }, { ...b, collections: [group.id] }])
+  state.catalog.collections = [renamed]
+  await store.save(state)
+  assert.equal(made.name, 'Design tools')
+  assert.deepEqual(made.items.map((i) => i.id), [[...api.tools.values()].find((t) => t.name === 'Slack').id])
+
+  const fresh = await serverStore(api.call).load(seed)
+  assert.deepEqual(fresh.catalog.collections.map((g) => [g.id, g.name, g.workspace]), [[group.id, 'Design tools', 'personal']])
+  assert.deepEqual(
+    fresh.catalog.entries.filter((e) => e.collections.length).map((e) => e.name),
+    ['Slack'],
+  )
+
+  state = withEntries(state, [a, b])
+  state.catalog.collections = []
+  await store.save(state)
+  assert.equal(api.groups.size, 0)
+  assert.equal(api.tools.size, 2)
 })

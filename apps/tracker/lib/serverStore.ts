@@ -1,5 +1,5 @@
 import { client, type Call } from './api.ts'
-import type { Catalog, Entry, Field, Payment, RecordItem, Subscription, Template, Tool, Values } from './tracker.ts'
+import type { Catalog, Collection, Entry, Field, Payment, RecordItem, Subscription, Template, Tool, Values } from './tracker.ts'
 import type { State, Workspace } from './types.ts'
 import type { Handover, Member, ReviewEvent, ReviewState, Role, TeamState } from './team.ts'
 import { expensePlan } from './obligations.ts'
@@ -128,6 +128,15 @@ type ServerInvitation = {
   branch?: string
   department?: string
   token?: string
+}
+type ServerCollection = {
+  id: string
+  key?: string
+  name: string
+  color: string
+  listed: boolean
+  revision: number
+  items: { kind: Entry['kind']; id: string; contributedBy?: string }[]
 }
 type ServerActivity = { id: string; createdAt: string; actorId: string; action: string }
 type Page<T> = { entries: T[]; nextCursor?: string }
@@ -490,6 +499,9 @@ function scope(hasTeam: () => boolean) {
   const keptTemplates = (state: State) =>
     new Map((state.catalog?.templates ?? []).filter(kept).map((t) => [t.id, t]))
   const otherTemplates = (state: State) => (state.catalog?.templates ?? []).filter((t) => !kept(t))
+  const keptCollections = (state: State) =>
+    new Map((state.catalog?.collections ?? []).filter(kept).map((g) => [g.id, g]))
+  const otherCollections = (state: State) => (state.catalog?.collections ?? []).filter((g) => !kept(g))
   // What the server keeps for each entry; local-only details such as the
   // modified time do not count as a change.
   const fingerprint = (state: State): unknown[][] =>
@@ -506,6 +518,7 @@ function scope(hasTeam: () => boolean) {
         !!x.favorite,
         placement(x),
         x.kind === 'record' ? (x.reviews ?? []).map((r) => r.state) : [],
+        [...x.collections].sort(),
       ] as unknown[])
       .sort((a, b) => String(a[0]).localeCompare(String(b[0])))
       .concat(
@@ -514,7 +527,42 @@ function scope(hasTeam: () => boolean) {
           .sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
       )
       .concat([[state.catalog?.team ?? null]])
-  return { kept, entries, others, keptTemplates, otherTemplates, fingerprint }
+      .concat(
+        [...keptCollections(state).values()]
+          .map((g) => [g.id, collectionInput(g), contributions(g)])
+          .sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
+      )
+  return {
+    kept,
+    entries,
+    others,
+    keptTemplates,
+    otherTemplates,
+    keptCollections,
+    otherCollections,
+    fingerprint,
+  }
+}
+
+// What the server keeps for a collection.
+export function collectionInput(g: Collection) {
+  return { name: g.name.trim(), color: g.color, listed: !!g.listed }
+}
+const contributions = (g: Collection) =>
+  (g.contributions ?? []).map((c) => c.tool + ':' + c.by).sort()
+
+// A collection as the tracker keeps it. `id` maps a server item id to the
+// id the page uses.
+export function collectionEntry(g: ServerCollection, localId: string, w: Workspace, id: (x: string) => string): Collection {
+  const by = g.items.filter((i) => i.contributedBy)
+  return {
+    id: localId,
+    workspace: w,
+    name: g.name,
+    color: g.color,
+    ...(g.listed ? { listed: true } : {}),
+    ...(by.length ? { contributions: by.map((i) => ({ tool: id(i.id), by: i.contributedBy! })) } : {}),
+  }
 }
 
 export function serverStore(call: Call = client()) {
@@ -537,7 +585,11 @@ export function serverStore(call: Call = client()) {
   // assigns work by name.
   const names = new Map<string, string>()
   const people = new Map<string, string>()
-  const { entries, others, keptTemplates, otherTemplates, fingerprint } = scope(() => !!team)
+  const { entries, others, keptTemplates, otherTemplates, keptCollections, otherCollections, fingerprint } =
+    scope(() => !!team)
+  // Tracker collection id → server collection and revision.
+  const collectionRefs = new Map<string, Ref>()
+  const collectionLocal = new Map<string, string>()
 
   async function all<T>(path: string) {
     const rows: T[] = []
@@ -648,7 +700,17 @@ export function serverStore(call: Call = client()) {
     if (personal.id !== workspace || organization?.id !== team?.id) {
       workspace = personal.id
       last = undefined
-      for (const map of [refs, local, paymentIds, localPayment, templateRefs, templateLocal, versions])
+      for (const map of [
+        refs,
+        local,
+        paymentIds,
+        localPayment,
+        templateRefs,
+        templateLocal,
+        versions,
+        collectionRefs,
+        collectionLocal,
+      ])
         map.clear()
     }
     team = organization
@@ -665,10 +727,21 @@ export function serverStore(call: Call = client()) {
       ...[...keptTemplates(base).values()].filter((t) => !known.has(t.id)),
       ...fromServer,
     ]
+    // Share links stay in the browser until sharing reaches the server.
+    const shares = new Map([...keptCollections(base).values()].map((g) => [g.id, g]))
     const catalog: Catalog = {
       ...base.catalog!,
       entries: [...others(base), ...loaded.flatMap((x) => x.entries)],
       templates,
+      collections: [
+        ...otherCollections(base),
+        ...loaded.flatMap((x) =>
+          x.collections.map((g) => {
+            const old = shares.get(g.id)
+            return old?.shared ? { ...g, shared: true, shareId: old.shareId } : g
+          }),
+        ),
+      ],
     }
     if (teamState) catalog.team = teamState
     else delete catalog.team
@@ -677,12 +750,13 @@ export function serverStore(call: Call = client()) {
 
   // One workspace's templates and items.
   async function fetchSpace(w: Workspace) {
-    const [tools, plans, records, live, shelved] = await Promise.all([
+    const [tools, plans, records, live, shelved, groups] = await Promise.all([
       both<ServerTool>('tools', w),
       both<ServerSubscription>('subscriptions', w),
       both<ServerRecord>('records', w),
       all<ServerTemplate>(at('templates', w)),
       all<ServerTemplate>(at('templates?archived=true', w)),
+      call<Page<ServerCollection>>(at('collections', w)).then((r) => r.body.entries),
     ])
     const histories = await Promise.all(
       plans.rows.map((s) => all<ServerPayment>(at('subscriptions/' + s.id + '/payments', w))),
@@ -747,7 +821,18 @@ export function serverStore(call: Call = client()) {
       const row = place(recordEntry(r, id, records.favorites.has(r.id), template, relatedId), r, w)
       loaded.push(withLedger(row, r.ledger?.renewal, ledger(recordHistories[i])))
     })
-    return { templates, entries: loaded }
+    // Collections, and which of them each item is in.
+    const itemId = (id: string) => local.get(id) ?? id
+    const memberOf = new Map<string, string[]>()
+    const collections = groups.map((g) => {
+      const id = collectionLocal.get(g.id) ?? g.key ?? g.id
+      collectionRefs.set(id, { id: g.id, revision: g.revision })
+      collectionLocal.set(g.id, id)
+      for (const item of g.items) memberOf.set(itemId(item.id), [...(memberOf.get(itemId(item.id)) ?? []), id])
+      return collectionEntry(g, id, w, itemId)
+    })
+    const entries = loaded.map((x) => (memberOf.has(x.id) ? { ...x, collections: memberOf.get(x.id)! } : x))
+    return { templates, entries, collections }
   }
 
   async function load(seed: () => State): Promise<State> {
@@ -1009,7 +1094,7 @@ export function serverStore(call: Call = client()) {
       throw new NotYetAvailable('Create or join a team under Team before adding team items.')
     if (
       !same(others(next), others(last)) ||
-      !same(next.catalog?.collections, last.catalog?.collections) ||
+      !same(otherCollections(next), otherCollections(last)) ||
       !same(otherTemplates(next), otherTemplates(last))
     )
       throw new NotYetAvailable('This part of Tool Tracker is not available in your account yet.')
@@ -1030,6 +1115,9 @@ export function serverStore(call: Call = client()) {
     await saveTemplates(last, next)
     saved = { ...saved, catalog: { ...saved.catalog!, templates: next.catalog?.templates ?? [] } }
     last = saved
+    const groupsBefore = keptCollections(last)
+    const groupsAfter = keptCollections(next)
+    await saveCollections(groupsBefore, groupsAfter)
     for (const [id, entry] of before) {
       if (after.has(id)) continue
       if (!entry.deleted) throw new NotYetAvailable('Move the item to Trash before deleting it.')
@@ -1054,7 +1142,52 @@ export function serverStore(call: Call = client()) {
       await saveEntry(old, entry)
       keep(id, entry)
     }
+    // Memberships, once every item and collection has a server id.
+    for (const [id, entry] of after) {
+      const was = new Set(before.get(id)?.collections ?? [])
+      const now = new Set(entry.collections)
+      for (const g of new Set([...was, ...now])) {
+        if (was.has(g) === now.has(g) || !groupsAfter.has(g)) continue
+        const group = collectionRefs.get(g)
+        const ref = refs.get(id)
+        if (!group || !ref) continue
+        await call(at('collections/' + group.id + '/items', entry.workspace), {
+          method: 'PUT',
+          body: { target: { kind: entry.kind, id: ref.id }, included: now.has(g) },
+        })
+      }
+    }
+    for (const [id, g] of groupsBefore) {
+      if (groupsAfter.has(id)) continue
+      const ref = collectionRefs.get(id)
+      if (ref) await call(at('collections/' + ref.id, g.workspace), { method: 'DELETE', revision: ref.revision })
+      collectionRefs.delete(id)
+    }
     last = next
+  }
+
+  // New and changed collections. Deleting one waits until its items are saved.
+  async function saveCollections(before: Map<string, Collection>, after: Map<string, Collection>) {
+    for (const [id, g] of after) {
+      const old = before.get(id)
+      const ref = collectionRefs.get(id)
+      if (!ref) {
+        const { body } = await call<ServerCollection>(at('collections', g.workspace), {
+          method: 'POST',
+          key: UUID.test(id) ? id : crypto.randomUUID(),
+          body: collectionInput(g),
+        })
+        collectionRefs.set(id, { id: body.id, revision: body.revision })
+        collectionLocal.set(body.id, id)
+      } else if (!old || !same(collectionInput(old), collectionInput(g))) {
+        const { body } = await call<ServerCollection>(at('collections/' + ref.id, g.workspace), {
+          method: 'PUT',
+          revision: ref.revision,
+          body: collectionInput(g),
+        })
+        ref.revision = body.revision
+      }
+    }
   }
 
   // Team membership. Each call changes the server at once; load again to

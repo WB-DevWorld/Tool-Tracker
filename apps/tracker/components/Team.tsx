@@ -43,6 +43,7 @@ import { Revisions } from './Revisions'
 import { reviewTimeline } from '../lib/revisions'
 import type { Item } from '../lib/types'
 import type { TeamApi } from '../lib/serverStore'
+import { enabled } from '../lib/features'
 import './team.css'
 
 type Props = {
@@ -1024,7 +1025,7 @@ function CollectionSheet({
             List in team Explore
           </label>
         )}
-        {group.shared && shareUrl && manage && (
+        {enabled.sharing && group.shared && shareUrl && manage && (
           <div className="tm-line">
             <a className="text-btn" href={shareUrl}>
               Preview local link
@@ -1041,6 +1042,7 @@ function CollectionSheet({
           </div>
         )}
         {manage &&
+          enabled.sharing &&
           !group.shared &&
           (!ask ? (
             <button className="btn" disabled={busy} onClick={() => confirm(true)}>
