@@ -823,3 +823,31 @@ export class MemberRemovalQuery {
   @MaxLength(200)
   handTo?: string;
 }
+
+// ---- Collections ----
+
+export class CollectionInput {
+  @Transform(trim)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(60)
+  name!: string;
+
+  @IsString()
+  @Matches(/^#[0-9a-fA-F]{3,8}$/)
+  color!: string;
+
+  @IsOptional()
+  @IsBoolean()
+  listed?: boolean;
+}
+
+export class CollectionItemInput {
+  @IsDefined()
+  @ValidateNested()
+  @Type(() => TargetInput)
+  target!: TargetInput;
+
+  @IsBoolean()
+  included!: boolean;
+}

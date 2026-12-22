@@ -3541,6 +3541,204 @@ describe('compiled API against disposable PostgreSQL', () => {
     ).toBe('NOT_PAYABLE');
   });
 
+  it('keeps collections to the owner, with contributions once listed', async () => {
+    const users: string[] = [];
+    for (const [name, ip] of [
+      ['Collection Lead', '192.0.2.111'],
+      ['Collection Staff', '192.0.2.112'],
+    ]) {
+      cookie = '';
+      const response = await post(
+        'sign-up/email',
+        {
+          email: `${name.replace(' ', '-').toLowerCase()}-${crypto.randomUUID()}@example.com`,
+          password,
+          name,
+        },
+        ip,
+      );
+      expect(response.ok).toBe(true);
+      users.push(cookie);
+    }
+    const [lead, staff] = users;
+    const call = async (
+      path: string,
+      actor: string,
+      init: { method?: string; body?: object; ifMatch?: string } = {},
+    ) => {
+      const response = await fetch(`${base}/api/v2${path}`, {
+        method: init.method ?? 'GET',
+        headers: {
+          origin: base,
+          cookie: actor,
+          ...(init.body ? { 'content-type': 'application/json' } : {}),
+          ...(init.method === 'POST'
+            ? { 'idempotency-key': crypto.randomUUID() }
+            : {}),
+          ...(init.ifMatch ? { 'if-match': init.ifMatch } : {}),
+        },
+        body: init.body ? JSON.stringify(init.body) : undefined,
+      });
+      const text = await response.text();
+      return {
+        status: response.status,
+        etag: response.headers.get('etag') ?? '',
+        body: (text ? JSON.parse(text) : {}) as Record<string, unknown>,
+      };
+    };
+    const workspace = await call('/workspaces', lead, {
+      method: 'POST',
+      body: { name: 'Collections Ltd' },
+    });
+    const at = `/workspaces/${String(workspace.body.id)}`;
+    await call(`${at}/branches`, lead, {
+      method: 'PUT',
+      body: { branches: ['Osu', 'Kumasi'] },
+    });
+    const invitation = await call(`${at}/invitations`, lead, {
+      method: 'POST',
+      body: { role: 'Staff', branch: 'Osu' },
+    });
+    await call('/invitations/accept', staff, {
+      method: 'POST',
+      body: { token: invitation.body.token },
+    });
+    const tool = async (name: string, extra: object = {}) =>
+      (
+        await call(`${at}/tools`, lead, {
+          method: 'POST',
+          body: {
+            name,
+            category: 'Ops',
+            access: 'Free',
+            status: 'Active',
+            ...extra,
+          },
+        })
+      ).body.id as string;
+    const shared = await tool('Shared drive');
+    const kumasi = await tool('Kumasi scanner', { branch: 'Kumasi' });
+    const mine = (
+      await call(`${at}/tools`, staff, {
+        method: 'POST',
+        body: {
+          name: 'Osu tablet',
+          category: 'Ops',
+          access: 'Free',
+          status: 'Active',
+          branch: 'Osu',
+        },
+      })
+    ).body.id as string;
+
+    // Only the owner (a supervisor) creates collections; names are unique.
+    expect(
+      (
+        await call(`${at}/collections`, staff, {
+          method: 'POST',
+          body: { name: 'Mine', color: '#2089fc' },
+        })
+      ).status,
+    ).toBe(403);
+    const made = await call(`${at}/collections`, lead, {
+      method: 'POST',
+      body: { name: 'Store ops', color: '#2089fc' },
+    });
+    expect(made.status).toBe(201);
+    expect(made.etag).toBe('"1"');
+    const group = `${at}/collections/${String(made.body.id)}`;
+    expect(
+      (
+        await call(`${at}/collections`, lead, {
+          method: 'POST',
+          body: { name: 'STORE OPS', color: '#2089fc' },
+        })
+      ).body.code,
+    ).toBe('NAME_TAKEN');
+    for (const id of [shared, kumasi])
+      expect(
+        (
+          await call(`${group}/items`, lead, {
+            method: 'PUT',
+            body: { target: { kind: 'tool', id }, included: true },
+          })
+        ).status,
+      ).toBe(204);
+
+    // An unlisted collection is the owner's alone.
+    expect((await call(`${at}/collections`, staff)).body.entries).toEqual([]);
+    expect((await call(group, staff)).status).toBe(404);
+    const listed = await call(group, lead, {
+      method: 'PUT',
+      body: { name: 'Store operations', color: '#9374f8', listed: true },
+      ifMatch: made.etag,
+    });
+    expect(listed.body).toMatchObject({ revision: 2, listed: true });
+    expect(
+      (
+        await call(group, lead, {
+          method: 'PUT',
+          body: { name: 'Stale', color: '#9374f8' },
+          ifMatch: made.etag,
+        })
+      ).status,
+    ).toBe(412);
+
+    // Once listed, staff see it with only the items in their reach, add a
+    // tool they work on, and take back only their own.
+    const seen = await call(group, staff);
+    expect(seen.body.items).toEqual([{ kind: 'tool', id: shared }]);
+    expect(
+      (
+        await call(`${group}/items`, staff, {
+          method: 'PUT',
+          body: { target: { kind: 'tool', id: mine }, included: true },
+        })
+      ).status,
+    ).toBe(204);
+    expect(
+      (
+        await call(`${group}/items`, staff, {
+          method: 'PUT',
+          body: { target: { kind: 'tool', id: shared }, included: false },
+        })
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await call(`${group}/items`, staff, {
+          method: 'PUT',
+          body: { target: { kind: 'tool', id: kumasi }, included: true },
+        })
+      ).status,
+    ).toBe(404);
+    const after = await call(group, lead);
+    expect(after.body.items).toEqual([
+      { kind: 'tool', id: shared },
+      { kind: 'tool', id: kumasi },
+      { kind: 'tool', id: mine, contributedBy: expect.any(String) },
+    ]);
+    expect(
+      (
+        await call(`${group}/items`, staff, {
+          method: 'PUT',
+          body: { target: { kind: 'tool', id: mine }, included: false },
+        })
+      ).status,
+    ).toBe(204);
+
+    // Deleting a collection leaves its items in the workspace.
+    expect(
+      (await call(group, staff, { method: 'DELETE', ifMatch: listed.etag }))
+        .status,
+    ).toBe(403);
+    expect(
+      (await call(group, lead, { method: 'DELETE', ifMatch: listed.etag }))
+        .status,
+    ).toBe(204);
+    expect((await call(`${at}/tools/${shared}`, lead)).status).toBe(200);
+  });
+
   it('limits staff to their branch and to work that is theirs', async () => {
     const users: string[] = [];
     for (const [name, ip] of [

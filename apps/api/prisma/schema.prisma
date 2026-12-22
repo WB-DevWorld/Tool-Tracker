@@ -236,6 +236,7 @@ model Workspace {
   invitations   WorkspaceInvitation[]
   templates     WorkspaceTemplate[]
   records       WorkspaceRecord[]
+  collections   WorkspaceCollection[]
 
   @@map("workspaces")
 }
@@ -698,4 +699,41 @@ model WorkspaceRecordPayment {
   @@unique([recordId, sequence])
   @@index([recordId, createdAt, id])
   @@map("workspace_record_payments")
+}
+
+// A named group of a workspace's items. Supervisors (the owner of a personal
+// workspace) create, change and delete it. A listed collection is visible to
+// every member, and members who can work on a tool may add it; they remove
+// only what they added.
+model WorkspaceCollection {
+  id             String                    @id @default(uuid()) @db.Uuid
+  workspaceId    String                    @db.Uuid
+  workspace      Workspace                 @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  name           String                    @db.VarChar(60)
+  color          String                    @db.VarChar(16)
+  listed         Boolean                   @default(false)
+  revision       Int                       @default(1)
+  createdById    String
+  idempotencyKey String                    @db.Uuid
+  createdAt      DateTime                  @default(now())
+  updatedAt      DateTime                  @updatedAt
+  items          WorkspaceCollectionItem[]
+
+  @@unique([workspaceId, createdById, idempotencyKey])
+  @@index([workspaceId])
+  @@map("workspace_collections")
+}
+
+model WorkspaceCollectionItem {
+  collectionId  String              @db.Uuid
+  collection    WorkspaceCollection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  targetKind    TargetKind
+  targetId      String              @db.Uuid
+  // Who added it, when that was a member contribution rather than the owner.
+  contributedBy String?
+  createdAt     DateTime            @default(now())
+
+  @@id([collectionId, targetKind, targetId])
+  @@index([targetKind, targetId])
+  @@map("workspace_collection_items")
 }

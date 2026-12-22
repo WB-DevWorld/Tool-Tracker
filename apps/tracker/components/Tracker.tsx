@@ -1774,6 +1774,8 @@ export default function Tracker({
                     </label>
                   ))}
                 </div>
+                {enabled.sharing && (
+                <>
                 <label className="row share-toggle">
                   <input type="checkbox" name="shared" defaultChecked={c?.shared} />
                   Enable local read-only link
@@ -1800,6 +1802,8 @@ export default function Tracker({
                       Copy link
                     </button>
                   </div>
+                )}
+                </>
                 )}
                 <footer>
                   {c && (
