@@ -11,7 +11,8 @@ Take the first unfinished item after confirming it still applies. One PR at a ti
 - [ ] Server store in `apps/tracker` (`lib/store.ts`) backed by `/api/v2`, switchable per feature.
 - [ ] Sign-in in `apps/tracker` through the existing Better Auth endpoints. Needs a server build or reverse proxy instead of the static export.
 - [ ] Collections, shares and attachments under `/api/v2`. **owner** (schema)
-- [ ] Expense register and import. **owner** (schema)
+- [x] Expense payments on records under `/api/v2`, with the tracker's Expenses view on in real-user builds (2026-12-22). Payment history keeps the subscription ledger's rules; each line moves the record's follow-up.
+- [ ] Expense import. **owner** (schema)
 - [x] Templates, records and revisions under `/api/v2`, with assignees and handover of open work when a member leaves, is removed or becomes a viewer (2026-12-21).
 - [x] Record approvals (submit, return, approve, reopen) under `/api/v2` (2026-12-22). The tracker's team approvals switch on with the team workspace.
 - [x] Template field types, conditions and calculations match the tracker's template editor (2026-12-21).

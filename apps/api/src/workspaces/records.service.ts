@@ -10,9 +10,18 @@ import {
 } from '../generated/prisma/client.js';
 
 import { kindFromDb, kindToDb, recordActivity } from './activity.js';
+import {
+  billOf,
+  checkExpenseEdit,
+  ledgerRenewal,
+  recordLedger,
+  scheduleOf,
+} from './expenses.js';
 import { checkFollowUps } from './followups.js';
+import { ledgerSelect } from './payments.service.js';
 import {
   type Definition,
+  type Values,
   checkValues,
   parseDefinition,
   parseFeatured,
@@ -41,7 +50,11 @@ import { WorkspacesService } from './workspaces.service.js';
 type TemplateRow = Prisma.WorkspaceTemplateGetPayload<object>;
 type VersionRow = Prisma.WorkspaceTemplateVersionGetPayload<object>;
 type RecordRow = Prisma.WorkspaceRecordGetPayload<{
-  include: { handovers: true; reviews: true };
+  include: {
+    handovers: true;
+    reviews: true;
+    payments: { select: typeof ledgerSelect };
+  };
 }>;
 
 export const reviewToDb: Record<ReviewStateName, ReviewState> = {
@@ -103,6 +116,13 @@ export function recordBody(record: RecordRow) {
       reason: handover.reason,
       at: handover.createdAt.toISOString(),
     })),
+    // Where an expense record's payment history stands, when it has one.
+    ledger: record.payments.length
+      ? {
+          entries: record.payments.length,
+          renewal: ledgerRenewal(record.payments)?.toISOString().slice(0, 10),
+        }
+      : null,
     review: reviewFromDb[record.review],
     reviews: record.reviews.map((review) => ({
       state: reviewFromDb[review.state],
@@ -115,6 +135,7 @@ export function recordBody(record: RecordRow) {
 }
 
 const withHandovers = {
+  payments: { select: ledgerSelect },
   handovers: {
     orderBy: [{ createdAt: 'asc' as const }, { id: 'asc' as const }],
   },
@@ -982,6 +1003,7 @@ export class RecordsService {
           'This record is waiting for approval. A supervisor must return it before it changes.',
         );
       const checked = await this.pinned(tx, workspaceId, input);
+      await this.checkLedger(tx, current, input, checked);
       // An approved record keeps what was signed; only its follow-up
       // progress and completed rounds move on.
       if (
@@ -1027,6 +1049,45 @@ export class RecordsService {
       });
     });
     return this.getRecord(workspaceId, userId, recordId);
+  }
+
+  // Once an expense record has payments, an edit must keep the bill they
+  // were made against readable.
+  private async checkLedger(
+    tx: Prisma.TransactionClient,
+    current: Prisma.WorkspaceRecordGetPayload<object>,
+    input: RecordInput,
+    checked: Checked,
+  ) {
+    const entries = await recordLedger(tx, current.id);
+    if (!entries.length) return;
+    const workspace = await tx.workspace.findUniqueOrThrow({
+      where: { id: current.workspaceId },
+      select: { timeZone: true },
+    });
+    const { bill } = await billOf(tx, current, entries, workspace.timeZone);
+    const version = await tx.workspaceTemplateVersion.findFirstOrThrow({
+      where: { templateId: input.templateId, version: input.templateVersion },
+      select: { fields: true },
+    });
+    const definition = version.fields as Definition;
+    const status =
+      input.status === 'Complete' ? RecordStatus.COMPLETE : RecordStatus.DRAFT;
+    const next = {
+      ...current,
+      values: checked.values,
+      followUp: checked.followUp ?? null,
+      progress: checked.progress ?? null,
+      status,
+    } as Prisma.WorkspaceRecordGetPayload<object>;
+    const problem = checkExpenseEdit(
+      bill,
+      entries,
+      { definition, values: checked.values as Values, status },
+      scheduleOf(next, definition, false),
+      current.status,
+    );
+    if (problem) throw new Problem(409, 'LEDGER_RULE', problem);
   }
 
   // Moves a record through approval. Staff submit what they may edit;

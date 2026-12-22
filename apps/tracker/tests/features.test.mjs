@@ -22,6 +22,7 @@ test('real-user builds show only parts that save to the server', () => {
     'subscriptions',
     'records',
     'templates',
+    'expenses',
     'renewals',
     'calendar',
     'insights',
@@ -29,7 +30,7 @@ test('real-user builds show only parts that save to the server', () => {
     'bin',
   ])
     assert.equal(f.view(view), true)
-  for (const view of ['expenses', 'team', 'explore', 'files']) assert.equal(f.view(view), false, view)
+  for (const view of ['team', 'explore', 'files']) assert.equal(f.view(view), false, view)
   assert.equal(f.kind('tool'), true)
   assert.equal(f.kind('subscription'), true)
   assert.equal(f.kind('record'), true)

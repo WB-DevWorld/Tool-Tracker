@@ -38,6 +38,9 @@ export type Plan = {
   renewal: Date;
   cycle: BillingCycle;
   anchorDay: number;
+  // Where a settled period moves the schedule, when not one cycle on (an
+  // expense record's one-off, per-event and daily bills).
+  advance?: (due: Date) => Date;
 };
 
 const same = (a: Date | null, b: Date | null) =>
@@ -140,7 +143,9 @@ export function settle(
     );
   const closes = input.waive || input.amount.eq(left);
   const movedTo = closes
-    ? nextDue(plan.renewal, plan.cycle, plan.anchorDay)
+    ? plan.advance
+      ? plan.advance(plan.renewal)
+      : nextDue(plan.renewal, plan.cycle, plan.anchorDay)
     : null;
   return {
     action: input.waive ? LedgerAction.WAIVER : LedgerAction.PAYMENT,

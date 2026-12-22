@@ -1,6 +1,7 @@
 import { client, type Call } from './api.ts'
 import type { Entry, Field, Payment, RecordItem, Subscription, Template, Tool, Values } from './tracker.ts'
 import type { State } from './types.ts'
+import { expensePlan } from './obligations.ts'
 
 // A Store backed by /api/v2. It loads the signed-in person's personal
 // workspace and turns each saved State into the API calls for what
@@ -85,6 +86,8 @@ type ServerRecord = Row & {
   progress: RecordItem['progress'] | null
   occurrences: NonNullable<RecordItem['occurrences']>
   related: { kind: Entry['kind']; id: string } | null
+  // Where an expense record's payment history stands, when it has one.
+  ledger?: { entries: number; renewal?: string } | null
 }
 type Page<T> = { entries: T[]; nextCursor?: string }
 type Kept = Tool | Subscription | RecordItem
@@ -304,8 +307,15 @@ export function valuesEntry(values: ServerRecord['values']): Values {
 // rather than dropped.
 export function unsupportedRecord(x: RecordItem) {
   if (x.reviews?.length) return 'Record approvals are not available in your account yet.'
-  if (x.expenseLedger) return 'Expense payments are not available in your account yet.'
   return ''
+}
+
+// An expense record's ledger as the tracker keeps it: the bill worked out
+// from the record, with the server's payment history.
+export function withLedger(row: RecordItem, renewal: string | undefined, payments: Payment[]): RecordItem {
+  if (!payments.length) return row
+  const previous = { renewal: renewal ?? '', payments } as Subscription
+  return { ...row, expenseLedger: expensePlan({ ...row, expenseLedger: previous }) }
 }
 
 // What the server keeps for a record, with its template named the way the
@@ -358,7 +368,19 @@ export function recordEntry(
   }
 }
 
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+// Compares as JSON with object keys in order: the server's JSON columns do
+// not keep the order the page wrote them in.
+const sorted = (x: unknown): unknown =>
+  Array.isArray(x)
+    ? x.map(sorted)
+    : x && typeof x === 'object'
+      ? Object.fromEntries(
+          Object.entries(x)
+            .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+            .map(([k, v]) => [k, sorted(v)]),
+        )
+      : x
+const same = (a: unknown, b: unknown) => JSON.stringify(sorted(a)) === JSON.stringify(sorted(b))
 const kept = (x: Entry): x is Kept => x.workspace === 'personal'
 const entries = (state: State) => new Map((state.catalog?.entries ?? []).filter(kept).map((x) => [x.id, x]))
 const others = (state: State) => (state.catalog?.entries ?? []).filter((x) => !kept(x))
@@ -465,6 +487,11 @@ export function serverStore(call: Call = client()) {
     const histories = await Promise.all(
       plans.rows.map((s) => all<ServerPayment>(at('subscriptions/' + s.id + '/payments'))),
     )
+    const recordHistories = await Promise.all(
+      records.rows.map((r) =>
+        r.ledger?.entries ? all<ServerPayment>(at('records/' + r.id + '/payments')) : [],
+      ),
+    )
     // A template keeps the id the tracker gave it (its key), so starter
     // templates are found by name.
     const templateId = (t: ServerTemplate) => t.key ?? templateLocal.get(t.id) ?? t.id
@@ -515,15 +542,16 @@ export function serverStore(call: Call = client()) {
       const toolId = s.toolId ? (local.get(s.toolId) ?? s.toolId) : undefined
       loaded.push(subscriptionEntry(s, id, plans.favorites.has(s.id), toolId, ledger(histories[i])))
     })
-    for (const r of records.rows) {
+    records.rows.forEach((r, i) => {
       const id = local.get(r.id) ?? r.id
       refs.set(id, { id: r.id, revision: r.revision })
       const form = forms.get(r.templateId + '@' + r.templateVersion)!
       const template = templateEntry({ ...form, archivedAt: null }, templateId(form))
       versions.set(versionKey(template), form.version)
       const relatedId = r.related ? (local.get(r.related.id) ?? r.related.id) : undefined
-      loaded.push(recordEntry(r, id, records.favorites.has(r.id), template, relatedId))
-    }
+      const row = recordEntry(r, id, records.favorites.has(r.id), template, relatedId)
+      loaded.push(withLedger(row, r.ledger?.renewal, ledger(recordHistories[i])))
+    })
     return {
       ...base,
       catalog: { ...base.catalog!, entries: [...others(base), ...loaded], templates },
@@ -627,12 +655,12 @@ export function serverStore(call: Call = client()) {
   }
 
   // Sends the ledger lines added since `before`, in order. Each one moves
-  // the subscription's revision on by one.
-  async function sendPayments(ref: Ref, before: Subscription | undefined, after: Subscription) {
-    const known = new Set((before?.payments ?? []).map((p) => p.id))
-    const added = after.payments.filter((p) => !known.has(p.id))
+  // the subscription's or expense record's revision on by one.
+  async function sendPayments(ref: Ref, kind: 'subscriptions' | 'records', before: Payment[], after: Payment[]) {
+    const known = new Set(before.map((p) => p.id))
+    const added = after.filter((p) => !known.has(p.id))
     for (const p of added) {
-      const path = at('subscriptions/' + ref.id)
+      const path = at(kind + '/' + ref.id)
       const options = {
         method: 'POST',
         key: UUID.test(p.id) ? p.id : crypto.randomUUID(),
@@ -677,15 +705,32 @@ export function serverStore(call: Call = client()) {
       refs.set(after.id, ref)
       local.set(body.id, after.id)
       before = { ...after, payments: [], deleted: undefined, favorite: undefined } as Kept
-      if (after.kind === 'subscription') await sendPayments(ref, undefined, after)
+      if (after.kind === 'subscription') await sendPayments(ref, 'subscriptions', [], after.payments)
     } else {
       // Settlements and reversals move the schedule on the server, so read
       // the plan back before deciding whether its terms still differ.
       let current: unknown = before && plain(before)
-      if (after.kind === 'subscription' && (await sendPayments(ref, before as Subscription, after))) {
+      if (
+        after.kind === 'subscription' &&
+        (await sendPayments(ref, 'subscriptions', (before as Subscription | undefined)?.payments ?? [], after.payments))
+      ) {
         const { body } = await call<ServerSubscription>(at('subscriptions/' + ref.id))
         ref.revision = body.revision
         current = plain(subscriptionEntry(body, after.id, false, after.toolId, after.payments))
+      }
+      // An expense payment moves the record's follow-up on the server too.
+      if (
+        after.kind === 'record' &&
+        (await sendPayments(
+          ref,
+          'records',
+          (before as RecordItem | undefined)?.expenseLedger?.payments ?? [],
+          after.expenseLedger?.payments ?? [],
+        ))
+      ) {
+        const { body } = await call<ServerRecord>(at('records/' + ref.id))
+        ref.revision = body.revision
+        current = recordShape(recordEntry(body, after.id, false, after.template, after.relatedId))
       }
       if (!same(current, plain(after))) {
         const { body } = await call<Row>(at(kindPath(after) + '/' + ref.id), {

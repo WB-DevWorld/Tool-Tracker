@@ -4968,6 +4968,325 @@
         },
         "security": []
       }
+    },
+    "/api/v2/workspaces/{workspaceId}/records/{recordId}/payments": {
+      "get": {
+        "tags": [
+          "Records"
+        ],
+        "operationId": "listRecordPayments",
+        "summary": "An expense record's payments, waivers and reversals, newest first.",
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordPaymentPage"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "private, no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/P400"
+          },
+          "401": {
+            "$ref": "#/components/responses/P401"
+          },
+          "403": {
+            "$ref": "#/components/responses/P403"
+          },
+          "404": {
+            "$ref": "#/components/responses/P404"
+          },
+          "429": {
+            "$ref": "#/components/responses/P429"
+          },
+          "503": {
+            "$ref": "#/components/responses/P503"
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "recordId",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "cursor",
+            "schema": {
+              "type": "string"
+            },
+            "in": "query",
+            "required": false
+          },
+          {
+            "name": "limit",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 40
+            },
+            "in": "query",
+            "required": false
+          }
+        ]
+      }
+    },
+    "/api/v2/workspaces/{workspaceId}/records/{recordId}/settlements": {
+      "post": {
+        "tags": [
+          "Records"
+        ],
+        "operationId": "settleRecordPayment",
+        "summary": "Pay toward or waive an expense record's current bill. A settled period moves the record's follow-up on; a one-off bill closes.",
+        "responses": {
+          "201": {
+            "description": "Created.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordPayment"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "private, no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/P400"
+          },
+          "401": {
+            "$ref": "#/components/responses/P401"
+          },
+          "403": {
+            "$ref": "#/components/responses/P403"
+          },
+          "404": {
+            "$ref": "#/components/responses/P404"
+          },
+          "409": {
+            "$ref": "#/components/responses/P409"
+          },
+          "412": {
+            "$ref": "#/components/responses/P412"
+          },
+          "422": {
+            "$ref": "#/components/responses/P422"
+          },
+          "428": {
+            "$ref": "#/components/responses/P428"
+          },
+          "429": {
+            "$ref": "#/components/responses/P429"
+          },
+          "503": {
+            "$ref": "#/components/responses/P503"
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "recordId",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "Idempotency-Key",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "header",
+            "required": true,
+            "description": "Reuse only for an identical request in this workspace by this actor."
+          },
+          {
+            "name": "If-Match",
+            "schema": {
+              "type": "string",
+              "pattern": "^\"[0-9]+\"$"
+            },
+            "in": "header",
+            "required": true,
+            "description": "Quoted current revision of the target resource or parent aggregate from the last read, e.g. \"5\"."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Settlement"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/workspaces/{workspaceId}/records/{recordId}/payments/{paymentId}/reversals": {
+      "post": {
+        "tags": [
+          "Records"
+        ],
+        "operationId": "reverseRecordPayment",
+        "summary": "Reverse the latest entry and return the record's follow-up to the period it paid.",
+        "responses": {
+          "201": {
+            "description": "Created.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordPayment"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "private, no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/P400"
+          },
+          "401": {
+            "$ref": "#/components/responses/P401"
+          },
+          "403": {
+            "$ref": "#/components/responses/P403"
+          },
+          "404": {
+            "$ref": "#/components/responses/P404"
+          },
+          "409": {
+            "$ref": "#/components/responses/P409"
+          },
+          "412": {
+            "$ref": "#/components/responses/P412"
+          },
+          "422": {
+            "$ref": "#/components/responses/P422"
+          },
+          "428": {
+            "$ref": "#/components/responses/P428"
+          },
+          "429": {
+            "$ref": "#/components/responses/P429"
+          },
+          "503": {
+            "$ref": "#/components/responses/P503"
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "recordId",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "paymentId",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "Idempotency-Key",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "header",
+            "required": true,
+            "description": "Reuse only for an identical request in this workspace by this actor."
+          },
+          {
+            "name": "If-Match",
+            "schema": {
+              "type": "string",
+              "pattern": "^\"[0-9]+\"$"
+            },
+            "in": "header",
+            "required": true,
+            "description": "Quoted current revision of the target resource or parent aggregate from the last read, e.g. \"5\"."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Reversal"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -6641,6 +6960,31 @@
             "items": {
               "$ref": "#/components/schemas/ReviewEvent"
             }
+          },
+          "ledger": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "entries"
+                ],
+                "properties": {
+                  "entries": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "renewal": {
+                    "type": "string",
+                    "format": "date",
+                    "description": "Where an undated bill stands."
+                  }
+                }
+              }
+            ],
+            "description": "Present when an expense record has payment history."
           }
         },
         "required": [
@@ -7665,6 +8009,152 @@
           "byUserId",
           "revision",
           "at"
+        ],
+        "additionalProperties": false
+      },
+      "Settlement": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "date",
+          "amount"
+        ],
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^[0-9]+(\\.[0-9]{1,2})?$",
+            "description": "Zero with waive."
+          },
+          "actual": {
+            "type": "string",
+            "pattern": "^[0-9]+(\\.[0-9]{1,2})?$",
+            "description": "This period's bill, when the amount is not exact."
+          },
+          "billBase": {
+            "type": "string",
+            "pattern": "^[0-9]+(\\.[0-9]{1,2})?$",
+            "description": "For a percentage bill, the base it was worked out from."
+          },
+          "waive": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 4000,
+            "description": "Required to waive."
+          }
+        }
+      },
+      "RecordPayment": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "actorId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "amount": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 4000
+          },
+          "reversesId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "recordId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sequence": {
+            "type": "integer"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "Payment",
+              "Waiver",
+              "Reversal"
+            ]
+          },
+          "dueOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "actual": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "waived": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "movedTo": {
+            "type": "string",
+            "format": "date"
+          },
+          "billBase": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "billRate": {
+            "type": "string"
+          },
+          "cycleAtEntry": {
+            "type": "string",
+            "enum": [
+              "Weekly",
+              "Monthly",
+              "Quarterly",
+              "Yearly"
+            ]
+          },
+          "originalAnchor": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "recordId",
+          "createdAt",
+          "actorId",
+          "date",
+          "amount",
+          "sequence",
+          "action"
+        ],
+        "additionalProperties": false,
+        "description": "One line of an expense record's payment history. Nothing is charged or refunded."
+      },
+      "RecordPaymentPage": {
+        "type": "object",
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecordPayment"
+            }
+          },
+          "nextCursor": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "entries"
         ],
         "additionalProperties": false
       }

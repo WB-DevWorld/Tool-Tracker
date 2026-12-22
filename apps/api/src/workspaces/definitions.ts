@@ -398,7 +398,7 @@ function validDate(value: string) {
 
 // The tracker's visibleField: a field with a condition shows only when its
 // source's submitted value, as text, equals the condition.
-function visible(
+export function visible(
   def: { showWhen?: ShowWhen },
   values: Record<string, unknown>,
 ) {
