@@ -527,7 +527,11 @@ const visit = (template, over = {}) => ({
   department: 'Operations',
   departments: ['Operations', 'Production'],
   template,
-  values: { next: '2027-03-31', parts: [{ qty: '2', price: '10.00' }], total: '20.00' },
+  values: {
+    next: '2027-03-31',
+    parts: [{ _rowId: '6f1c2a4e-2b7d-4c1e-9a55-0d3e8b7f1c22', qty: '2', price: '10.00' }],
+    total: '20.00',
+  },
   status: 'Complete',
   schedule: { source: 'next', date: '2027-03-31', repeat: 'Quarterly', lead: 14 },
   occurrences: [{ date: '2026-12-21', due: '2026-12-31', note: 'Done', label: 'Q4' }],
@@ -566,7 +570,10 @@ test('saves a record with its starter template, follow-up and rows, and loads it
   const [stored] = api.records.values()
   assert.equal(stored.templateId, made.id)
   assert.equal(stored.parts, undefined)
-  assert.match(stored.values.parts[0].rowId, /^[0-9a-f-]{36}$/)
+  assert.deepEqual(stored.values.parts[0], {
+    rowId: '6f1c2a4e-2b7d-4c1e-9a55-0d3e8b7f1c22',
+    values: { qty: '2', price: '10.00' },
+  })
   assert.deepEqual(stored.related, { kind: 'tool', id: [...api.tools.values()][0].id })
   assert.deepEqual(stored.departments, ['Operations', 'Production'])
   assert.equal(stored.followUp.repeat, 'Quarterly')
@@ -575,7 +582,7 @@ test('saves a record with its starter template, follow-up and rows, and loads it
   const fresh = await serverStore(api.call).load(seed)
   const loaded = fresh.catalog.entries.find((x) => x.kind === 'record')
   assert.equal(loaded.template.id, 'personal-service')
-  assert.deepEqual(loaded.values.parts, [{ qty: '2', price: '10.00' }])
+  assert.deepEqual(loaded.values.parts, row.values.parts)
   assert.deepEqual(loaded.schedule, row.schedule)
   assert.equal(loaded.occurrences[0].label, 'Q4')
   assert.equal(loaded.relatedId, [...api.tools.values()][0].id)
