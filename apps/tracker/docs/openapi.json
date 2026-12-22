@@ -5287,6 +5287,95 @@
           }
         }
       }
+    },
+    "/api/v2/workspaces/{workspaceId}/branches": {
+      "put": {
+        "tags": [
+          "Members"
+        ],
+        "operationId": "setBranches",
+        "summary": "Name the workspace's branches (supervisor). A branch still used by a member or item can't be removed (409 BRANCH_IN_USE).",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "branches"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "branches": {
+                    "type": "array",
+                    "maxItems": 100,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "branches": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/P400"
+          },
+          "401": {
+            "$ref": "#/components/responses/P401"
+          },
+          "403": {
+            "$ref": "#/components/responses/P403"
+          },
+          "404": {
+            "$ref": "#/components/responses/P404"
+          },
+          "409": {
+            "$ref": "#/components/responses/P409"
+          },
+          "422": {
+            "$ref": "#/components/responses/P422"
+          },
+          "429": {
+            "$ref": "#/components/responses/P429"
+          },
+          "503": {
+            "$ref": "#/components/responses/P503"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -5389,6 +5478,31 @@
           "defaultCurrency": {
             "type": "string",
             "pattern": "^[A-Z]{3}$"
+          },
+          "branches": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "you": {
+            "type": "object",
+            "properties": {
+              "role": {
+                "type": "string",
+                "enum": [
+                  "Supervisor",
+                  "Staff",
+                  "Viewer"
+                ]
+              },
+              "branch": {
+                "type": "string"
+              },
+              "department": {
+                "type": "string"
+              }
+            }
           }
         },
         "required": [
@@ -5569,6 +5683,21 @@
               "Active",
               "Inactive"
             ]
+          },
+          "branch": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 80,
+            "description": "One of the workspace's branches, or null for none. Staff and viewers in a branch see only its items and those in no branch."
+          },
+          "assigneeId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Who is responsible. Staff change only unassigned items and their own."
           }
         },
         "required": [
@@ -5658,6 +5787,21 @@
               "Active",
               "Inactive"
             ]
+          },
+          "branch": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 80,
+            "description": "One of the workspace's branches, or null for none. Staff and viewers in a branch see only its items and those in no branch."
+          },
+          "assigneeId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Who is responsible. Staff change only unassigned items and their own."
           }
         },
         "required": [
@@ -5755,6 +5899,21 @@
           "seats": {
             "type": "integer",
             "minimum": 1
+          },
+          "branch": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 80,
+            "description": "One of the workspace's branches, or null for none. Staff and viewers in a branch see only its items and those in no branch."
+          },
+          "assigneeId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Who is responsible. Staff change only unassigned items and their own."
           }
         },
         "required": [
@@ -5879,6 +6038,21 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 31
+          },
+          "branch": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 80,
+            "description": "One of the workspace's branches, or null for none. Staff and viewers in a branch see only its items and those in no branch."
+          },
+          "assigneeId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Who is responsible. Staff change only unassigned items and their own."
           }
         },
         "required": [
@@ -6779,6 +6953,14 @@
               }
             ],
             "description": "The member responsible for the next action. Null is the supervisor queue. Staff may only take a record or leave it unassigned; supervisors may assign any member who is not a viewer. Omit on update to keep the current assignee."
+          },
+          "branch": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 80,
+            "description": "One of the workspace's branches, or null for none. Staff and viewers in a branch see only its items and those in no branch."
           }
         },
         "required": [
@@ -6985,6 +7167,14 @@
               }
             ],
             "description": "Present when an expense record has payment history."
+          },
+          "branch": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 80,
+            "description": "One of the workspace's branches, or null for none. Staff and viewers in a branch see only its items and those in no branch."
           }
         },
         "required": [

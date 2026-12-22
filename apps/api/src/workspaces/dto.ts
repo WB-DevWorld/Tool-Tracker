@@ -147,6 +147,22 @@ export class ToolInput {
 
   @IsIn(STATUS)
   status!: Status;
+
+  // A branch of the workspace, or null for none. Omit to keep the current
+  // one (none on create).
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(80)
+  branch?: string | null;
+
+  // Who is responsible. Omit to keep the current one (none on create).
+  @IsOptional()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(200)
+  assigneeId?: string | null;
 }
 
 export const SUBSCRIPTION_STATUS = ['Active', 'Paused', 'Cancelled'] as const;
@@ -268,6 +284,22 @@ export class SubscriptionInput {
   @MinLength(1, { each: true })
   @MaxLength(160, { each: true })
   departments?: string[];
+
+  // A branch of the workspace, or null for none. Omit to keep the current
+  // one (none on create).
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(80)
+  branch?: string | null;
+
+  // Who is responsible. Omit to keep the current one (none on create).
+  @IsOptional()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(200)
+  assigneeId?: string | null;
 }
 
 export class SubscriptionListQuery extends PageQuery {
@@ -477,6 +509,42 @@ export class RoleInput {
   role!: RoleName;
 }
 
+// Any of a member's role, branch and department. Null clears the branch or
+// department.
+export class MemberInput {
+  @IsOptional()
+  @IsIn(ROLES)
+  role?: RoleName;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(80)
+  branch?: string | null;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(160)
+  department?: string | null;
+}
+
+export class BranchesInput {
+  @IsArray()
+  @ArrayMaxSize(100)
+  @Transform(({ value }: { value: unknown }) =>
+    Array.isArray(value)
+      ? value.map((item) => (typeof item === 'string' ? item.trim() : item))
+      : value,
+  )
+  @IsString({ each: true })
+  @MinLength(1, { each: true })
+  @MaxLength(80, { each: true })
+  branches!: string[];
+}
+
 export class AcceptInput {
   @IsString()
   @MinLength(20)
@@ -678,6 +746,15 @@ export class RecordInput {
   @MinLength(1)
   @MaxLength(200)
   assigneeId?: string | null;
+
+  // A branch of the workspace, or null for none. Omit to keep the current
+  // one (none on create).
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(80)
+  branch?: string | null;
 }
 
 export const REVIEW_ACTIONS = [

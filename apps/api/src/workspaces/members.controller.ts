@@ -8,6 +8,7 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Query,
   UseFilters,
 } from '@nestjs/common';
@@ -17,6 +18,8 @@ import type { UserSession } from '@thallesp/nestjs-better-auth';
 
 import {
   AcceptInput,
+  MemberInput,
+  BranchesInput,
   MemberRemovalQuery,
   RoleInput,
   WorkspaceInput,
@@ -57,13 +60,27 @@ export class MembersController {
     @Session() session: UserSession,
     @Param('workspaceId', uuid) workspaceId: string,
     @Param('userId') memberId: string,
-    @Body(body) input: RoleInput,
+    @Body(body) input: MemberInput,
   ) {
     return this.members.changeRole(
       workspaceId,
       session.user.id,
       memberId,
-      input.role,
+      input,
+    );
+  }
+
+  @Put('workspaces/:workspaceId/branches')
+  @Header('Cache-Control', 'private, no-store')
+  branches(
+    @Session() session: UserSession,
+    @Param('workspaceId', uuid) workspaceId: string,
+    @Body(body) input: BranchesInput,
+  ) {
+    return this.members.setBranches(
+      workspaceId,
+      session.user.id,
+      input.branches,
     );
   }
 

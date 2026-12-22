@@ -10,16 +10,18 @@ Take the first unfinished item after confirming it still applies. One PR at a ti
 
 - [ ] Server store in `apps/tracker` (`lib/store.ts`) backed by `/api/v2`, switchable per feature.
 - [ ] Sign-in in `apps/tracker` through the existing Better Auth endpoints. Needs a server build or reverse proxy instead of the static export.
-- [ ] Collections, shares and attachments under `/api/v2`. **owner** (schema)
+- [ ] Collections and shares under `/api/v2` (covered by the owner's 2026-12-17 approval of the v0.3 tables). Attachments can keep file details, but the files themselves wait on the owner's DonLoft setup.
 - [x] Expense payments on records under `/api/v2`, with the tracker's Expenses view on in real-user builds (2026-12-22). Payment history keeps the subscription ledger's rules; each line moves the record's follow-up.
-- [ ] Expense import. **owner** (schema)
+- [x] Expense import: CSV rows become ordinary expense records, so it needs no new tables. It is on in real-user builds (2026-12-22).
 - [x] Templates, records and revisions under `/api/v2`, with assignees and handover of open work when a member leaves, is removed or becomes a viewer (2026-12-21).
 - [x] Record approvals (submit, return, approve, reopen) under `/api/v2` (2026-12-22). The tracker's team approvals switch on with the team workspace.
 - [x] Template field types, conditions and calculations match the tracker's template editor (2026-12-21).
 - [x] Records in Trash and favourites, template archive and featured fields under `/api/v2` (2026-12-21).
 - [x] Record follow-ups, departments, related items and template keys under `/api/v2` (2026-12-21).
 - [x] Connect the tracker's Records and Templates views to `/api/v2` in real-user builds (2026-12-21). Expense payments and record approvals stay demo-only until their APIs land.
-- [ ] Expense payments on records under `/api/v2`, then turn on the Expenses view.
+- [x] Branches, member branch and department, and assignees on tools and subscriptions under `/api/v2`. Staff and viewers see only their branch and unbranched items, and staff change only unassigned items and their own (2026-12-22).
+- [ ] Team workspace in the tracker's real-user builds, backed by the person's organization workspace.
+- [ ] Backup and restore in real-user builds.
 - [ ] Calendar, reminders and reporting.
 - [ ] Retire `apps/web` once every capability is covered.
 

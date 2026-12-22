@@ -26,6 +26,13 @@ import {
 } from './paging.js';
 import { recordActivity } from './activity.js';
 import { Problem, type ProblemField } from './problem.js';
+import {
+  canSee,
+  checkAssignee,
+  checkBranch,
+  checkChange,
+  seen,
+} from './access.js';
 import { WorkspacesService } from './workspaces.service.js';
 
 const statusToDb: Record<SubscriptionStatusName, SubscriptionStatus> = {
@@ -117,6 +124,8 @@ export function subscriptionBody(row: SubscriptionRow) {
       : {}),
     departments: row.departments,
     createdAt: row.createdAt.toISOString(),
+    assigneeId: row.assigneeId,
+    branch: row.branch,
   };
 }
 
@@ -222,11 +231,12 @@ export class SubscriptionsService {
     userId: string,
     query: SubscriptionListQuery,
   ) {
-    await this.workspaces.role(workspaceId, userId);
+    const member = await this.workspaces.member(workspaceId, userId);
     const limit = query.limit ?? PAGE_DEFAULT;
     const sort = query.sort ?? 'modified';
     const filters: Prisma.WorkspaceSubscriptionWhereInput[] = [
       { workspaceId },
+      seen(member),
       { archivedAt: query.archived ? { not: null } : null },
     ];
     if (query.q)
@@ -323,9 +333,9 @@ export class SubscriptionsService {
   }
 
   async get(workspaceId: string, userId: string, id: string) {
-    await this.workspaces.role(workspaceId, userId);
+    const member = await this.workspaces.member(workspaceId, userId);
     const row = await this.prisma.workspaceSubscription.findFirst({
-      where: { id, workspaceId },
+      where: { id, workspaceId, ...seen(member) },
     });
     if (!row) throw unavailable();
     return row;
@@ -337,8 +347,13 @@ export class SubscriptionsService {
     idempotencyKey: string,
     input: SubscriptionInput,
   ) {
-    await this.workspaces.editor(workspaceId, userId);
-    const data = await this.fields(workspaceId, input);
+    const member = await this.workspaces.member(workspaceId, userId);
+    checkChange(member, { assigneeId: null });
+    const data = {
+      ...(await this.fields(workspaceId, input)),
+      branch: input.branch ?? null,
+      assigneeId: input.assigneeId ?? null,
+    };
     const requestHash = digest({
       ...data,
       costAmount: data.costAmount.toString(),
@@ -366,6 +381,8 @@ export class SubscriptionsService {
     if (earlier) return earlier;
     try {
       return await this.prisma.$transaction(async (tx) => {
+        await checkBranch(tx, workspaceId, member, data.branch);
+        await checkAssignee(tx, workspaceId, member, data.assigneeId);
         const row = await tx.workspaceSubscription.create({
           data: {
             ...data,
@@ -401,19 +418,36 @@ export class SubscriptionsService {
     expectedRevision: number,
     input: SubscriptionInput,
   ) {
-    await this.workspaces.editor(workspaceId, userId);
+    const member = await this.workspaces.member(workspaceId, userId);
+    checkChange(member, { assigneeId: null });
     const current = await this.prisma.workspaceSubscription.findFirst({
       where: { id, workspaceId },
     });
-    if (!current) throw unavailable();
+    if (!current || !canSee(member, current)) throw unavailable();
+    checkChange(member, current);
     if (current.revision !== expectedRevision) throw new Problem(412);
-    const data = await this.fields(workspaceId, input);
+    const branch = input.branch === undefined ? current.branch : input.branch;
+    const assigneeId =
+      input.assigneeId === undefined ? current.assigneeId : input.assigneeId;
+    const data = {
+      ...(await this.fields(workspaceId, input)),
+      branch,
+      assigneeId,
+    };
     // Setting a new renewal date explicitly also sets a new anchor day.
     const anchorDay =
       data.renewal.getTime() === current.renewal.getTime()
         ? current.anchorDay
         : data.renewal.getUTCDate();
     const count = await this.prisma.$transaction(async (tx) => {
+      await checkBranch(tx, workspaceId, member, branch, current.branch);
+      await checkAssignee(
+        tx,
+        workspaceId,
+        member,
+        assigneeId,
+        current.assigneeId,
+      );
       const result = await tx.workspaceSubscription.updateMany({
         where: { id, workspaceId, revision: expectedRevision },
         data: { ...data, anchorDay, revision: { increment: 1 } },
@@ -435,17 +469,21 @@ export class SubscriptionsService {
     id: string,
     expectedRevision: number,
   ) {
-    await this.workspaces.editor(workspaceId, userId);
+    const member = await this.workspaces.member(workspaceId, userId);
+    checkChange(member, { assigneeId: null });
     await this.prisma.$transaction(async (tx) => {
       const row = await tx.workspaceSubscription.findFirst({
         where: { id, workspaceId },
         select: {
           revision: true,
           archivedAt: true,
+          branch: true,
+          assigneeId: true,
           _count: { select: { payments: true } },
         },
       });
-      if (!row) throw unavailable();
+      if (!row || !canSee(member, row)) throw unavailable();
+      checkChange(member, row);
       if (row.revision !== expectedRevision) throw new Problem(412);
       if (!row.archivedAt)
         throw new Problem(

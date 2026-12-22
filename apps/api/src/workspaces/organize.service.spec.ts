@@ -31,7 +31,19 @@ describe('OrganizeService', () => {
     workspaceRecord: { updateMany: vi.fn(), findFirst: vi.fn() },
     workspaceRecordRevision: { create: vi.fn() },
   };
-  const workspaces = { role: vi.fn(), editor: vi.fn() };
+  const workspaces = {
+    role: vi.fn(),
+    editor: vi.fn(),
+    // The member's role is whatever editor() or role() is set to return.
+    member: vi.fn(async (w: string, u: string) => ({
+      userId: u,
+      role:
+        ((await workspaces.editor(w, u)) as string | undefined) ??
+        ((await workspaces.role(w, u)) as string | undefined) ??
+        'SUPERVISOR',
+      branch: null,
+    })),
+  };
   const service = new OrganizeService(
     prisma as unknown as PrismaService,
     workspaces as unknown as WorkspacesService,

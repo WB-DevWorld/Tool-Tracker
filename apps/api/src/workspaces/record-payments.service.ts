@@ -3,6 +3,7 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/index.js';
 import { Prisma, WorkspaceRole } from '../generated/prisma/client.js';
 
+import { canSee } from './access.js';
 import { recordActivity } from './activity.js';
 import {
   PAGE_DEFAULT,
@@ -81,12 +82,12 @@ export class RecordPaymentsService {
   ) {}
 
   private async record(workspaceId: string, userId: string, id: string) {
-    const role = await this.workspaces.role(workspaceId, userId);
+    const member = await this.workspaces.member(workspaceId, userId);
     const record = await this.prisma.workspaceRecord.findFirst({
       where: { id, workspaceId },
     });
-    if (!record) throw unavailable();
-    return { role, record };
+    if (!record || !canSee(member, record)) throw unavailable();
+    return { role: member.role, record };
   }
 
   private checkLogger(role: WorkspaceRole, userId: string, record: RecordRow) {

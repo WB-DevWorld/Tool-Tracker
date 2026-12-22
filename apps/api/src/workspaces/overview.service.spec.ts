@@ -27,7 +27,15 @@ describe('OverviewService', () => {
     workspaceTool: { count: vi.fn() },
     workspaceSubscription: { count: vi.fn(), findMany: vi.fn() },
   };
-  const workspaces = { role: vi.fn() };
+  const workspaces = {
+    role: vi.fn(),
+    member: vi.fn(async (w: string, u: string) => ({
+      userId: u,
+      role:
+        ((await workspaces.role(w, u)) as string | undefined) ?? 'SUPERVISOR',
+      branch: null,
+    })),
+  };
   const service = new OverviewService(
     prisma as unknown as PrismaService,
     workspaces as unknown as WorkspacesService,

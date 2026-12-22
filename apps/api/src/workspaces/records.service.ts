@@ -17,6 +17,7 @@ import {
   recordLedger,
   scheduleOf,
 } from './expenses.js';
+import { canSee, checkBranch, seen } from './access.js';
 import { checkFollowUps } from './followups.js';
 import { ledgerSelect } from './payments.service.js';
 import {
@@ -109,6 +110,7 @@ export function recordBody(record: RecordRow) {
         ? { kind: kindFromDb[record.relatedKind], id: record.relatedId }
         : null,
     assigneeId: record.assigneeId,
+    branch: record.branch,
     handovers: record.handovers.map((handover) => ({
       fromUserId: handover.fromUserId,
       toUserId: handover.toUserId,
@@ -253,6 +255,11 @@ export async function releaseAssignments(
   reason: string,
   handTo?: string,
 ) {
+  // Tools and subscriptions they held go back to unassigned (or to handTo).
+  const held = { workspaceId, assigneeId: memberId };
+  const moved = { assigneeId: handTo ?? null, revision: { increment: 1 } };
+  await tx.workspaceTool.updateMany({ where: held, data: moved });
+  await tx.workspaceSubscription.updateMany({ where: held, data: moved });
   const open = await tx.workspaceRecord.findMany({
     where: { workspaceId, assigneeId: memberId, archivedAt: null },
   });
@@ -616,10 +623,8 @@ export class RecordsService {
       const current = await tx.workspaceRecord.findFirst({
         where: { id: recordId, workspaceId },
       });
-      if (!current) {
-        await this.workspaces.role(workspaceId, userId);
-        throw unavailable();
-      }
+      const member = await this.workspaces.member(workspaceId, userId);
+      if (!current || !canSee(member, current)) throw unavailable();
       await this.canEdit(workspaceId, userId, current.assigneeId);
       if (current.revision !== expectedRevision) throw new Problem(412);
       if (!current.archivedAt)
@@ -769,11 +774,12 @@ export class RecordsService {
     userId: string,
     query: RecordListQuery,
   ) {
-    await this.workspaces.role(workspaceId, userId);
+    const member = await this.workspaces.member(workspaceId, userId);
     const limit = query.limit ?? PAGE_DEFAULT;
     const sort = query.sort ?? 'modified';
     const filters: Prisma.WorkspaceRecordWhereInput[] = [
       { workspaceId },
+      seen(member),
       { archivedAt: query.archived ? { not: null } : null },
     ];
     if (query.q)
@@ -877,9 +883,9 @@ export class RecordsService {
   }
 
   async getRecord(workspaceId: string, userId: string, recordId: string) {
-    await this.workspaces.role(workspaceId, userId);
+    const member = await this.workspaces.member(workspaceId, userId);
     const record = await this.prisma.workspaceRecord.findFirst({
-      where: { id: recordId, workspaceId },
+      where: { id: recordId, workspaceId, ...seen(member) },
       include: withHandovers,
     });
     if (!record) throw unavailable();
@@ -900,9 +906,11 @@ export class RecordsService {
           ? userId
           : null
         : input.assigneeId;
-    const requestHash = digest(
+    const branch = input.branch ?? null;
+    const requestHash = digest([
       inputSnapshot(input, rawInput(input), assigneeId),
-    );
+      branch,
+    ]);
     const replay = async () => {
       const earlier = await this.prisma.workspaceRecord.findUnique({
         where: {
@@ -923,6 +931,12 @@ export class RecordsService {
     try {
       return await this.prisma.$transaction(async (tx) => {
         await this.checkAssignee(tx, workspaceId, userId, role, assigneeId);
+        await checkBranch(
+          tx,
+          workspaceId,
+          await this.workspaces.member(workspaceId, userId),
+          branch,
+        );
         const checked = await this.pinned(tx, workspaceId, input);
         const template = await tx.workspaceTemplate.findFirst({
           where: { id: input.templateId, workspaceId },
@@ -940,6 +954,7 @@ export class RecordsService {
             ...data,
             workspaceId,
             assigneeId,
+            branch,
             createdById: userId,
             idempotencyKey,
             requestHash,
@@ -979,11 +994,11 @@ export class RecordsService {
       const current = await tx.workspaceRecord.findFirst({
         where: { id: recordId, workspaceId },
       });
-      if (!current) {
-        await this.workspaces.role(workspaceId, userId);
-        throw unavailable();
-      }
+      const member = await this.workspaces.member(workspaceId, userId);
+      if (!current || !canSee(member, current)) throw unavailable();
       const role = await this.canEdit(workspaceId, userId, current.assigneeId);
+      const branch = input.branch === undefined ? current.branch : input.branch;
+      await checkBranch(tx, workspaceId, member, branch, current.branch);
       if (current.revision !== expectedRevision) throw new Problem(412);
       if (input.templateId !== current.templateId)
         throw new Problem(
@@ -1021,6 +1036,7 @@ export class RecordsService {
         data: {
           ...this.fields(input, checked),
           assigneeId,
+          branch,
           revision: { increment: 1 },
         },
       });
@@ -1101,11 +1117,12 @@ export class RecordsService {
   ) {
     const note = input.note?.trim() ?? '';
     await this.prisma.$transaction(async (tx) => {
-      const role = await this.workspaces.role(workspaceId, userId);
+      const member = await this.workspaces.member(workspaceId, userId);
+      const role = member.role;
       const current = await tx.workspaceRecord.findFirst({
         where: { id: recordId, workspaceId },
       });
-      if (!current) throw unavailable();
+      if (!current || !canSee(member, current)) throw unavailable();
       if (role === WorkspaceRole.VIEWER) throw new Problem(403);
       const changed = () =>
         new Problem(

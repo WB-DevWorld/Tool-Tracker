@@ -18,6 +18,14 @@ import {
   type ToolInput,
   type ToolListQuery,
 } from './dto.js';
+import {
+  type Member,
+  canSee,
+  checkAssignee,
+  checkBranch,
+  checkChange,
+  seen,
+} from './access.js';
 import { recordActivity } from './activity.js';
 import { Problem } from './problem.js';
 import {
@@ -38,6 +46,11 @@ const accessFromDb: Record<AccessType, Access> = {
   LICENSED: 'Licensed',
   SUBSCRIPTION: 'Subscription',
 };
+const roleName = {
+  SUPERVISOR: 'Supervisor',
+  STAFF: 'Staff',
+  VIEWER: 'Viewer',
+} as const;
 const statusToDb: Record<Status, TrackerToolStatus> = {
   Active: TrackerToolStatus.ACTIVE,
   Inactive: TrackerToolStatus.INACTIVE,
@@ -60,6 +73,8 @@ export function toolBody(tool: ToolRow) {
     createdAt: tool.createdAt.toISOString(),
     access: accessFromDb[tool.access],
     status: tool.status === TrackerToolStatus.ACTIVE ? 'Active' : 'Inactive',
+    assigneeId: tool.assigneeId,
+    branch: tool.branch,
   };
 }
 
@@ -145,7 +160,7 @@ export class WorkspacesService {
     const page = rows.slice(0, limit);
     const last = page.at(-1);
     return {
-      entries: page.map(({ workspace }) => ({
+      entries: page.map(({ workspace, role, branch, department }) => ({
         id: workspace.id,
         name: workspace.name,
         kind:
@@ -154,6 +169,13 @@ export class WorkspacesService {
             : 'organization',
         timeZone: workspace.timeZone,
         defaultCurrency: workspace.defaultCurrency,
+        branches: workspace.branches,
+        // The signed-in person's place in it.
+        you: {
+          role: roleName[role],
+          ...(branch ? { branch } : {}),
+          ...(department ? { department } : {}),
+        },
       })),
       ...(rows.length > limit && last
         ? {
@@ -176,6 +198,16 @@ export class WorkspacesService {
     return member.role;
   }
 
+  // The member's role and branch. Non-members get a 404.
+  async member(workspaceId: string, userId: string): Promise<Member> {
+    const member = await this.prisma.workspaceMember.findUnique({
+      where: { workspaceId_userId: { workspaceId, userId } },
+      select: { role: true, branch: true },
+    });
+    if (!member) throw unavailable();
+    return { userId, role: member.role, branch: member.branch };
+  }
+
   async editor(workspaceId: string, userId: string) {
     const role = await this.role(workspaceId, userId);
     if (role === WorkspaceRole.VIEWER) throw new Problem(403);
@@ -183,11 +215,12 @@ export class WorkspacesService {
   }
 
   async listTools(workspaceId: string, userId: string, query: ToolListQuery) {
-    await this.role(workspaceId, userId);
+    const member = await this.member(workspaceId, userId);
     const limit = query.limit ?? PAGE_DEFAULT;
     const sort = query.sort ?? 'modified';
     const filters: Prisma.WorkspaceToolWhereInput[] = [
       { workspaceId },
+      seen(member),
       { archivedAt: query.archived ? { not: null } : null },
     ];
     if (query.q)
@@ -260,9 +293,9 @@ export class WorkspacesService {
   }
 
   async getTool(workspaceId: string, userId: string, toolId: string) {
-    await this.role(workspaceId, userId);
+    const member = await this.member(workspaceId, userId);
     const tool = await this.prisma.workspaceTool.findFirst({
-      where: { id: toolId, workspaceId },
+      where: { id: toolId, workspaceId, ...seen(member) },
     });
     if (!tool) throw unavailable();
     return tool;
@@ -274,8 +307,13 @@ export class WorkspacesService {
     idempotencyKey: string,
     input: ToolInput,
   ) {
-    await this.editor(workspaceId, userId);
-    const data = fields(input);
+    const member = await this.member(workspaceId, userId);
+    checkChange(member, { assigneeId: null });
+    const data = {
+      ...fields(input),
+      branch: input.branch ?? null,
+      assigneeId: input.assigneeId ?? null,
+    };
     const requestHash = digest(data);
     const key = {
       workspaceId_createdById_idempotencyKey: {
@@ -301,6 +339,8 @@ export class WorkspacesService {
     if (earlier) return earlier;
     try {
       return await this.prisma.$transaction(async (tx) => {
+        await checkBranch(tx, workspaceId, member, data.branch);
+        await checkAssignee(tx, workspaceId, member, data.assigneeId);
         const tool = await tx.workspaceTool.create({
           data: {
             ...data,
@@ -335,11 +375,34 @@ export class WorkspacesService {
     expectedRevision: number,
     input: ToolInput,
   ) {
-    await this.editor(workspaceId, userId);
+    const member = await this.member(workspaceId, userId);
+    checkChange(member, { assigneeId: null });
     const count = await this.prisma.$transaction(async (tx) => {
+      const current = await tx.workspaceTool.findFirst({
+        where: { id: toolId, workspaceId },
+        select: { branch: true, assigneeId: true },
+      });
+      if (!current || !canSee(member, current)) throw unavailable();
+      checkChange(member, current);
+      const branch = input.branch === undefined ? current.branch : input.branch;
+      const assigneeId =
+        input.assigneeId === undefined ? current.assigneeId : input.assigneeId;
+      await checkBranch(tx, workspaceId, member, branch, current.branch);
+      await checkAssignee(
+        tx,
+        workspaceId,
+        member,
+        assigneeId,
+        current.assigneeId,
+      );
       const result = await tx.workspaceTool.updateMany({
         where: { id: toolId, workspaceId, revision: expectedRevision },
-        data: { ...fields(input), revision: { increment: 1 } },
+        data: {
+          ...fields(input),
+          branch,
+          assigneeId,
+          revision: { increment: 1 },
+        },
       });
       if (result.count)
         await recordActivity(tx, workspaceId, userId, 'tool.updated', {
@@ -362,13 +425,20 @@ export class WorkspacesService {
     toolId: string,
     expectedRevision: number,
   ) {
-    await this.editor(workspaceId, userId);
+    const member = await this.member(workspaceId, userId);
+    checkChange(member, { assigneeId: null });
     await this.prisma.$transaction(async (tx) => {
       const tool = await tx.workspaceTool.findFirst({
         where: { id: toolId, workspaceId },
-        select: { revision: true, archivedAt: true },
+        select: {
+          revision: true,
+          archivedAt: true,
+          branch: true,
+          assigneeId: true,
+        },
       });
-      if (!tool) throw unavailable();
+      if (!tool || !canSee(member, tool)) throw unavailable();
+      checkChange(member, tool);
       if (tool.revision !== expectedRevision) throw new Problem(412);
       if (!tool.archivedAt)
         throw new Problem(
