@@ -278,13 +278,15 @@ describe('Attachments kept in DonLoft', () => {
     await prisma.$disconnect();
   });
 
+  const password = `test-${randomUUID()}-Aa1!`;
+
   async function person(name: string) {
     const response = await fetch(`${base}/api/auth/sign-up/email`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', origin: base },
       body: JSON.stringify({
         email: `${name.toLowerCase()}-${randomUUID()}@example.com`,
-        password: `test-${randomUUID()}-Aa1!`,
+        password,
         name,
       }),
     });
