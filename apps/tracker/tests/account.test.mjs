@@ -1,6 +1,18 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { AccountError, accountMember, accountsEnabled, currentAccount, signIn, signOut, signUp } from '../lib/account.ts'
+import {
+  AccountError,
+  accessLobbyPath,
+  accountMember,
+  accountsEnabled,
+  arrival,
+  currentAccount,
+  refusalMessage,
+  signIn,
+  signOut,
+  signOutEverywhere,
+  signUp,
+} from '../lib/account.ts'
 
 function fake(status, body, calls = []) {
   const fetcher = async (url, init) => {
@@ -73,4 +85,17 @@ test('a personal profile is the signed-in person, never the sample one', () => {
   const me = accountMember({ id: 'u1', name: ' Efua Boateng ', email: 'efua@example.com' })
   assert.deepEqual([me.id, me.name, me.email], ['u1', 'Efua Boateng', 'efua@example.com'])
   assert.equal(accountMember().name, 'Your account')
+})
+
+test('reads how someone came back from AccessLobby and explains refusals', async () => {
+  assert.deepEqual(arrival('?sign-in=done'), { step: 'sign-in', result: 'done' })
+  assert.deepEqual(arrival('?connect=expired'), { step: 'connect', result: 'expired' })
+  assert.equal(arrival('?other=1'), undefined)
+  assert.match(refusalMessage('account-exists'), /connect AccessLobby/)
+  // Never a permission decision for a reason this build doesn't know.
+  for (const kind of ['new-reason', 'constructor']) assert.match(refusalMessage(kind), /not set up/)
+  assert.equal(accessLobbyPath('create'), '/api/auth/accesslobby/sign-in?create=1')
+  const { fetcher, calls } = fake(200, { url: 'https://lobby.example/logout', everywhere: true })
+  assert.equal((await signOutEverywhere(fetcher)).url, 'https://lobby.example/logout')
+  assert.equal(calls[0].init.method, 'POST')
 })

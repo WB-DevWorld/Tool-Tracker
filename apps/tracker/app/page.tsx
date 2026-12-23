@@ -5,7 +5,15 @@ import { seed, spaces } from '../lib/seed'
 import { type State, type Workspace, type Item, LIMIT, ROOT } from '../lib/types'
 import { total } from '../lib/model'
 import { selectStore } from '../lib/store'
-import { type Account, accountsEnabled, currentAccount, loadFailure, signOut } from '../lib/account'
+import {
+  type Account,
+  accountsEnabled,
+  arrival,
+  currentAccount,
+  loadFailure,
+  refusalMessage,
+  signOut,
+} from '../lib/account'
 import { Entry, Recipient } from '../components/Entry'
 import Tracker, { CollectionPreview } from '../components/Tracker'
 import { demoCatalog, resetStudio } from '../lib/demo'
@@ -24,6 +32,18 @@ const accounts = accountsEnabled()
 const PUBLIC = ['s', 'collection-preview']
 function route() {
   return location.hash.slice(2).split('/')
+}
+// How the person came back from AccessLobby, if this page load is that return.
+const arrived = accounts && typeof window !== 'undefined' ? arrival(location.search) : undefined
+// Applies it, then tidies the address so a reload doesn't repeat it.
+function settle() {
+  if (!arrived || !location.search) return
+  const signedIn = arrived.step === 'connect' || arrived.result === 'done'
+  if (signedIn) sessionStorage.removeItem('tt03-signed-out')
+  else sessionStorage.setItem('tt03-signed-out', 'yes')
+  // Someone who came with an invitation goes to their team.
+  const joining = signedIn && !!sessionStorage.getItem(JOIN_KEY)
+  history.replaceState(history.state, '', location.pathname + (joining ? '#/team' : location.hash))
 }
 function initialData(): State {
   const initial = seed()
@@ -69,6 +89,7 @@ export default function Home() {
     toast.current = window.setTimeout(() => say(''), 4500)
   }
   useEffect(() => {
+    settle()
     function navigate(event?: HashChangeEvent) {
       if (event && !window.dispatchEvent(new Event('tracker-before-route', { cancelable: true }))) {
         history.replaceState(history.state, '', event.oldURL)
@@ -130,6 +151,8 @@ export default function Home() {
     }
     load()
     network()
+    if (arrived?.step === 'connect')
+      notify(arrived.result === 'done' ? 'AccessLobby connected' : refusalMessage(arrived.result))
     // Server builds open the workspace only for a signed-in account.
     if (accounts)
       currentAccount()
@@ -277,6 +300,7 @@ export default function Home() {
       {parts[0] === 'welcome' ? (
         <Entry
           enter={enter}
+          refused={arrived?.step === 'sign-in' && arrived.result !== 'done' ? arrived.result : undefined}
           personalStarted={data.catalog!.entries.some((e) => e.workspace === 'personal')}
           start={() => {
             sessionStorage.removeItem('tt03-signed-out')

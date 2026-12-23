@@ -141,6 +141,7 @@ model User {
   updatedAt     DateTime  @updatedAt
   sessions      Session[]
   accounts      Account[]
+  accessLobby   AccessLobbyIdentity?
 
   @@unique([email])
   @@map("user")
@@ -157,9 +158,42 @@ model Session {
   userId    String
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  accessLobby AccessLobbySession?
+
   @@unique([token])
   @@index([userId])
   @@map("session")
+}
+
+// Links one account to one AccessLobby person. Never matched by email.
+model AccessLobbyIdentity {
+  userId    String   @id
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  issuer    String
+  subject   String
+  personId  String   @db.Uuid
+  createdAt DateTime @default(now())
+
+  @@unique([issuer, subject])
+  @@unique([issuer, personId])
+  @@map("accesslobby_identities")
+}
+
+// What AccessLobby gave us for one signed-in session. The receipt and the
+// renewal token are encrypted and never leave the server.
+model AccessLobbySession {
+  sessionId        String   @id
+  session          Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  receipt          String
+  receiptExpiresAt DateTime
+  // When AccessLobby last confirmed that the sign-in is still good.
+  checkedAt        DateTime
+  // Set only when receipts are short and we renew them ourselves. Empty
+  // while a renewal runs, because each token works once.
+  refreshToken     String?
+  endsAt           DateTime
+
+  @@map("accesslobby_sessions")
 }
 
 model Account {
