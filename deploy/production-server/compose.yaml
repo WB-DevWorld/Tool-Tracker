@@ -57,6 +57,15 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       MAIL_FROM: ${MAIL_FROM:-}
+      # Optional: AccessLobby sign-in stays off until ACCESSLOBBY_CLIENT_ID is
+      # set. The addresses are public; see docs/identity.
+      ACCESSLOBBY_CLIENT_ID: ${ACCESSLOBBY_CLIENT_ID:-}
+      ACCESSLOBBY_CLIENT_SECRET: ${ACCESSLOBBY_CLIENT_SECRET:-}
+      ACCESSLOBBY_ISSUER: https://accounts.accesslobby.com/realms/accesslobby-first-party
+      ACCESSLOBBY_API: https://api.accesslobby.com
+      ACCESSLOBBY_WEB: https://app.accesslobby.com
+      # "off" leaves AccessLobby as the only way in.
+      PASSWORD_SIGN_IN: ${PASSWORD_SIGN_IN:-}
     expose: ["3001"]
     depends_on:
       migrate:

@@ -9,7 +9,7 @@ Take the first unfinished item after confirming it still applies. One PR at a ti
 ## Next
 
 - [x] Server store in `apps/tracker` (`lib/serverStore.ts`) backed by `/api/v2`, switched on per feature in `lib/features.ts`.
-- [x] Sign-in in `apps/tracker` through the existing Better Auth endpoints, behind the tracker's reverse proxy. Moving to AccessLobby sign-in waits on a registered staging client (see `docs/identity`).
+- [x] Sign-in in `apps/tracker` through the existing Better Auth endpoints, behind the tracker's reverse proxy. AccessLobby sign-in is built and off; it waits on a registered client (see `docs/identity`).
 - [x] Collections under `/api/v2`, on in real-user builds (2026-12-22): only the owner (a supervisor) creates, changes and deletes them; a listed collection lets members add tools they can work on and take back their own.
 - [x] Read-only share links for collections under `/api/v2`, on in real-user builds (2026-12-22).
 - [ ] Attachments and file shares: they can keep file details, but the files themselves wait on the owner's DonLoft setup.
