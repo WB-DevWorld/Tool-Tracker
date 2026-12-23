@@ -1,6 +1,6 @@
 # Tool Tracker launch status
 
-**Target:** 26 December 2026 · **Last updated:** 2026-12-23 10:38 UTC
+**Target:** 26 December 2026 · **Last updated:** 2026-12-23 10:53 UTC
 
 > The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). A scheduled check refreshes it once an hour until launch, which is the most often the scheduler allows. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
 
@@ -29,6 +29,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 ## In progress
 
 - Launch fixes: each visitor gets their own sign-in limit, real accounts no longer see demo wording, a faster first load (from PR 45), and staging deployment files with the email settings (from PR 46)
+- Real accounts showed a sample name and photo in the profile menu. Fixed and checked in a browser with two accounts; waits for its pull request
 - A production package (`deploy/production-server`), rehearsed on a throwaway machine and not deployed
 
 ## Outstanding
@@ -65,4 +66,5 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 | Time (UTC) | Update |
 | --- | --- |
+| 2026-12-23 10:53 | The production package was rehearsed on a throwaway machine. Checked 16 screens at phone width: nothing runs off the page. Found and fixed a sample name and photo shown to signed-in people |
 | 2026-12-23 10:38 | Audit finished. On the code in `staging` (e678c36): 106 API, 175 tracker and 26 end-to-end tests pass. Read 11 other repositories. Found and fixed a sign-in limit that all visitors shared, and demo wording shown to real accounts; both are waiting for CI |

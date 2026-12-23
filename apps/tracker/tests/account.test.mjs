@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { AccountError, accountsEnabled, currentAccount, signIn, signOut, signUp } from '../lib/account.ts'
+import { AccountError, accountMember, accountsEnabled, currentAccount, signIn, signOut, signUp } from '../lib/account.ts'
 
 function fake(status, body, calls = []) {
   const fetcher = async (url, init) => {
@@ -67,4 +67,10 @@ test('a signed-out real-user build goes to the welcome page instead of failing',
   assert.equal(loadFailure(signedOut, false), 'Sign in again.')
   assert.equal(loadFailure(Object.assign(new Error('Server down'), { status: 503 }), true), 'Server down')
   assert.match(loadFailure('odd', true), /could not load/)
+})
+
+test('a personal profile is the signed-in person, never the sample one', () => {
+  const me = accountMember({ id: 'u1', name: ' Efua Boateng ', email: 'efua@example.com' })
+  assert.deepEqual([me.id, me.name, me.email], ['u1', 'Efua Boateng', 'efua@example.com'])
+  assert.equal(accountMember().name, 'Your account')
 })
