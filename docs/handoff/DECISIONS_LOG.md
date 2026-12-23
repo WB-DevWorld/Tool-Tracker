@@ -2,6 +2,7 @@
 
 ## 2026-12-23
 
+- **Sharing lessons.** The owner asked for the project's full history and lessons to be kept in this repository, shared with the Complicated Storefront team, and updated with new findings every three days. This is owner-directed documentation work, so `PAUSED` does not stop it. It lives in `docs/knowledge/` and changes no product code.
 - **Launch.** The owner set a 26 December 2026 launch target and asked for a launch review, merging whatever needs no owner input, a status update about every 15 minutes and a check of the other teams' repositories every 30 minutes until launch. This is owner-directed work, so `PAUSED` does not stop it. The scheduler allows one run an hour at most, so both run hourly. Status lives in `LAUNCH-STATUS.md`. Production, sign-in changes and credentials still wait for the owner.
 - **Sign-in.** The owner said: "This project should use AccessLobby", in answer to the missing password reset. This moves up the 21 December plan and replaces a password reset of our own. AccessLobby sign-in is built beside the existing one and stays off until a client is registered. When to remove email and password sign-in is still open. See `docs/identity/ACCESSLOBBY-SIGN-IN-PLAN.md`.
 - **Launch place.** The owner chose to launch on the production server on 26 December, once there is a web address and backup storage off the server. Nothing is deployed there before both exist.

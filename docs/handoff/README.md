@@ -1,6 +1,6 @@
 # Run, pause and resume ToolTrack
 
-Start with [implementation status](IMPLEMENTATION_STATUS.md), [decisions](DECISIONS_LOG.md) and [next work](QUEUE.md). Check [Actions](https://github.com/WB-DevWorld/Tool-Tracker/actions/workflows/ci.yml) for a successful **push** on main. Record its commit and run URL. A branch name alone cannot identify a known-good revision.
+For the story so far, lessons and known issues see [the knowledge base](../knowledge/README.md). Start with [implementation status](IMPLEMENTATION_STATUS.md), [decisions](DECISIONS_LOG.md) and [next work](QUEUE.md). Check [Actions](https://github.com/WB-DevWorld/Tool-Tracker/actions/workflows/ci.yml) for a successful **push** on main. Record its commit and run URL. A branch name alone cannot identify a known-good revision.
 
 ## Use a tested revision privately
 
