@@ -2,7 +2,7 @@
 
 **Target:** 26 December 2026 · **Last updated:** 2026-12-23 10:38 UTC
 
-> The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). It is refreshed about every 15 minutes until launch and merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
+> The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). A scheduled check refreshes it once an hour until launch, which is the most often the scheduler allows. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
 
 ## Readiness
 
@@ -29,7 +29,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 ## In progress
 
 - Launch fixes: each visitor gets their own sign-in limit, real accounts no longer see demo wording, a faster first load (from PR 45), and staging deployment files with the email settings (from PR 46)
-- A production package, prepared but not run
+- A production package (`deploy/production-server`), rehearsed on a throwaway machine and not deployed
 
 ## Outstanding
 
