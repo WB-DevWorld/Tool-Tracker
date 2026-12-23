@@ -1,18 +1,18 @@
 # Tool Tracker launch status
 
-**Target:** 26 December 2026 · **Last updated:** 2026-12-23 10:53 UTC
+**Target:** 26 December 2026 · **Last updated:** 2026-12-23 10:54 UTC
 
 > The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). A scheduled check refreshes it once an hour until launch, which is the most often the scheduler allows. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
 
 ## Readiness
 
-**Not ready for production yet.** The app works for real accounts and its tests pass. Production needs the owner's go-ahead, an address and off-server backups, and forgotten passwords can't be reset yet.
+**Not ready for production yet.** The app works for real accounts and its tests pass. The owner chose on 23 December to launch on the production server. That needs an address and off-server backups first, and forgotten passwords can't be reset yet.
 
 | Area | State |
 | --- | --- |
 | App features for real accounts | Done, except file attachments |
 | Staging | Built automatically from `staging` after CI passes. Which commit is live has not been confirmed from here since 21 December |
-| Production | Not deployed. Waits on the owner |
+| Production | Chosen for launch, not deployed. Waits on an address and backup storage |
 
 ## What this team owns
 
@@ -25,10 +25,10 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 - Records, templates, approvals, calendar, insights and in-app reminders
 - Collections, read-only share links, backup and restore
 - Email reminders (PR 58) and Fill from text (PR 59): built, and off until their keys exist
+- Launch fixes (PR 60, which includes PRs 45 and 46): each visitor gets their own sign-in limit, no demo wording for real accounts, a faster first load, and staging deployment files with the email settings
 
 ## In progress
 
-- Launch fixes: each visitor gets their own sign-in limit, real accounts no longer see demo wording, a faster first load (from PR 45), and staging deployment files with the email settings (from PR 46)
 - Real accounts showed a sample name and photo in the profile menu. Fixed and checked in a browser with two accounts; waits for its pull request
 - A production package (`deploy/production-server`), rehearsed on a throwaway machine and not deployed
 
@@ -41,7 +41,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 ## Blocked, waiting on the owner
 
-- Production go-ahead, address and off-server backup storage
+- Production address and off-server backup storage
 - Email sending account (`SMTP_*` and `MAIL_FROM`)
 - AccessLobby client registration for staging
 - AI key and privacy approval for Fill from text
@@ -66,5 +66,6 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 | Time (UTC) | Update |
 | --- | --- |
-| 2026-12-23 10:53 | The production package was rehearsed on a throwaway machine. Checked 16 screens at phone width: nothing runs off the page. Found and fixed a sample name and photo shown to signed-in people |
+| 2026-12-23 10:54 | PR 60 merged after all its checks passed; PRs 45 and 46 closed with it. The owner chose to launch on the production server |
+| 2026-12-23 10:53 | The production package was rehearsed on a throwaway machine. Checked 17 screens at phone width: nothing runs off the page. Found and fixed a sample name and photo shown to signed-in people |
 | 2026-12-23 10:38 | Audit finished. On the code in `staging` (e678c36): 106 API, 175 tracker and 26 end-to-end tests pass. Read 11 other repositories. Found and fixed a sign-in limit that all visitors shared, and demo wording shown to real accounts; both are waiting for CI |
