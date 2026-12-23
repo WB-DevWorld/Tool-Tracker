@@ -141,7 +141,7 @@ const guides = [
   },
   {
     label: 'Build a service history',
-    text: 'Create a form for each visit, add parts and keep the receipt with the job.',
+    text: 'Create a form for each visit, add parts and see what each job cost.',
     icon: ClipboardList,
   },
 ]
@@ -384,8 +384,8 @@ export function Entry({
             <span>Know what’s due.</span>
           </h1>
           <p>
-            Bring subscriptions, expenses and service records together. See the next payment and find the
-            receipt from the last one.
+            Bring subscriptions, expenses and service records together. See the next payment and what you
+            paid last time.
           </p>
           <div className="tt-public-actions">
             {accounts ? (
@@ -604,7 +604,8 @@ export function Entry({
               <p>
                 Your account and everything you save are kept on Tool Tracker’s server. If you sign in
                 with AccessLobby, it keeps your password and gives us your name and email. A Tool
-                Tracker password is stored only in a scrambled form that can’t be read back.
+                Tracker password is stored only in a scrambled form that can’t be read back. Where you can
+                attach files, they are kept in DonLoft, our file storage service.
               </p>
               <h3>Who can see it</h3>
               <p>

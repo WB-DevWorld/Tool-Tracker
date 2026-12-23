@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { enabled } from '../lib/features'
 import type { Receipt } from '../lib/finance'
 import type { Item } from '../lib/types'
@@ -482,7 +482,13 @@ export function PaymentHistory({
   readOnly = false,
   files = [],
   showFile,
-}: PaymentProps & { readOnly?: boolean; showFile?: (file: Item, version?: string) => void }) {
+  receipts,
+}: PaymentProps & {
+  readOnly?: boolean
+  showFile?: (file: Item, version?: string) => void
+  // The files the server keeps for one payment.
+  receipts?: (payment: string) => ReactNode
+}) {
   const [correcting, correct] = useState('')
   const [err, fail] = useState('')
   const [busy, wait] = useState(false)
@@ -563,6 +569,7 @@ export function PaymentHistory({
                     ) : (
                       <small>Receipt unavailable · {proof.name}</small>
                     ))}
+                  {p.action !== 'Reversal' && receipts?.(p.id)}
                   {!readOnly &&
                     latest?.id === p.id &&
                     (correcting === p.id ? (

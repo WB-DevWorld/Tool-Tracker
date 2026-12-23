@@ -12,7 +12,9 @@ Take the first unfinished item after confirming it still applies. One PR at a ti
 - [x] Sign-in in `apps/tracker` through the existing Better Auth endpoints, behind the tracker's reverse proxy. AccessLobby sign-in is built and off; it waits on a registered client (see `docs/identity`).
 - [x] Collections under `/api/v2`, on in real-user builds (2026-12-22): only the owner (a supervisor) creates, changes and deletes them; a listed collection lets members add tools they can work on and take back their own.
 - [x] Read-only share links for collections under `/api/v2`, on in real-user builds (2026-12-22).
-- [ ] Attachments and file shares: they can keep file details, but the files themselves wait on the owner's DonLoft setup.
+- [x] Attachments (2026-12-23): files on tools, subscriptions, records and payments, kept in DonLoft. Off until Tool Tracker is registered as a service there (`docs/ATTACHMENTS.md`).
+- [ ] Turn attachments on in staging: register, approve and connect the service, then set its ID and key. **owner**
+- [ ] File shares, file fields in templates, and files in backups.
 - [x] Expense payments on records under `/api/v2`, with the tracker's Expenses view on in real-user builds (2026-12-22). Payment history keeps the subscription ledger's rules; each line moves the record's follow-up.
 - [x] Expense import: CSV rows become ordinary expense records, so it needs no new tables. It is on in real-user builds (2026-12-22).
 - [x] Templates, records and revisions under `/api/v2`, with assignees and handover of open work when a member leaves, is removed or becomes a viewer (2026-12-21).
