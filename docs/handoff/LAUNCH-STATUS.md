@@ -1,6 +1,6 @@
 # Tool Tracker launch status
 
-**Target:** 26 December 2026 · **Last updated:** 2026-12-23 14:37 UTC
+**Target:** 26 December 2026 · **Last updated:** 2026-12-23 15:37 UTC
 
 > The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). A scheduled check refreshes it once an hour until launch, which is the most often the scheduler allows. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
 
@@ -48,6 +48,7 @@ Nothing is being built right now. The remaining work waits on the owner, below.
 - Email sending account (`SMTP_*` and `MAIL_FROM`)
 - Whether people need terms of use and a full privacy notice at sign-up. Today there is only a short privacy and storage note
 - AccessLobby client registration for staging
+- Which apps DonLoft should open to first, for our attachments after launch
 - AI key and privacy approval for Fill from text
 
 ## Dependencies on other teams
@@ -55,7 +56,7 @@ Nothing is being built right now. The remaining work waits on the owner, below.
 | Team | What we need | What we saw on 23 December | Effect on launch |
 | --- | --- | --- | --- |
 | AccessLobby | A registered Tool Tracker client on staging | Its onboarding guide starts with a signed-in person requesting the app | None. Tool Tracker keeps its own accounts for launch |
-| DonLoft | A way for another app to store and read files for a person | Its API accepts browser sessions only; app identities are listed as not built. Its launch status asks nothing of us | Attachments can't launch on 26 December |
+| DonLoft | A way for another app to store and read files for a person | Its API accepts browser sessions only; app identities are listed as not built. DonLoft has recorded our need and waits for the owner to decide which apps come first | Attachments can't launch on 26 December |
 | Commerce repositories | A time on the shared production server that doesn't overlap | No shared code or data. They plan production updates for the same day | The two updates should not run at the same time |
 
 **What other teams need from us:** nothing found in their repositories.
@@ -71,6 +72,7 @@ Nothing is being built right now. The remaining work waits on the owner, below.
 
 | Time (UTC) | Update |
 | --- | --- |
+| 2026-12-23 15:37 | DonLoft recorded our need for app access; it waits for the owner's decision on which apps come first. Nothing else in the other repositories affects Tool Tracker |
 | 2026-12-23 14:37 | Read the other repositories. The ERPNext team reports 14 GB free on the shared staging server at 13:55. Nothing else affects Tool Tracker |
 | 2026-12-23 13:37 | The ERPNext team reported the shared staging server short of disk space around midday, and enough free again from 13:08. Our deploy script keeps only our current and previous images. Our last staging build fell near that time, so it needs checking on the site. If that build failed, the server does not try the same commit again |
 | 2026-12-23 12:37 | CI passed on `main` at `1caae6b`. Read the other repositories: nothing new affects Tool Tracker. Added terms and privacy notice as an open question for the owner |
