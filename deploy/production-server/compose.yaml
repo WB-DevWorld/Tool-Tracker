@@ -1,0 +1,109 @@
+# The v0.3 production stack, run by deploy.sh on the production server.
+# Prepared, not deployed: see README.md. Settings come from .env next to it
+# (mode 600, never committed); .env.example lists them.
+name: tooltrack-v03-production
+x-logs: &logs
+  driver: json-file
+  options: { max-size: 10m, max-file: "5" }
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    mem_limit: 512m
+    logging: *logs
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?required}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?required}
+      POSTGRES_DB: ${POSTGRES_DB:?required}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks: [database]
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  migrate:
+    image: tooltrack-v03-api:${IMAGE_TAG:?required}
+    restart: "no"
+    logging: *logs
+    command:
+      - sh
+      - -ec
+      - >-
+        node /app/node_modules/prisma/build/index.js migrate deploy &&
+        node --import tsx prisma/seed.ts
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?required}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [database]
+  api:
+    image: tooltrack-v03-api:${IMAGE_TAG:?required}
+    restart: unless-stopped
+    mem_limit: 768m
+    logging: *logs
+    environment:
+      NODE_ENV: production
+      PORT: "3001"
+      DATABASE_URL: ${DATABASE_URL:?required}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?required}
+      BETTER_AUTH_URL: https://${HOST:?required}
+      WEB_ORIGIN: https://${HOST:?required}
+      # Optional: reminder emails stay off until SMTP_HOST and MAIL_FROM are set.
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+    expose: ["3001"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    networks:
+      application:
+        aliases: [tooltrack-v03-production-api]
+      database: {}
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3001/api/v1/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+  tracker:
+    image: tooltrack-v03-tracker:${IMAGE_TAG:?required}
+    restart: unless-stopped
+    mem_limit: 256m
+    logging: *logs
+    environment:
+      PORT: "3000"
+      # A unique name: other stacks on the shared network may answer to "api".
+      API_ORIGIN: http://tooltrack-v03-production-api:3001
+      WEB_ORIGIN: https://${HOST:?required}
+      # Proxies in front that record the visitor's address: 1 for Traefik
+      # alone, 2 when a CDN proxies the domain as well.
+      TRUST_PROXY: ${TRUST_PROXY:-1}
+    expose: ["3000"]
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [application, dokploy-network]
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: dokploy-network
+      traefik.http.routers.ttv03-production.rule: Host(`${HOST:?required}`)
+      traefik.http.routers.ttv03-production.entrypoints: websecure
+      traefik.http.routers.ttv03-production.tls.certresolver: letsencrypt
+      traefik.http.routers.ttv03-production-http.rule: Host(`${HOST:?required}`)
+      traefik.http.routers.ttv03-production-http.entrypoints: web
+      traefik.http.routers.ttv03-production-http.middlewares: redirect-to-https@file
+      traefik.http.services.ttv03-production.loadbalancer.server.port: "3000"
+networks:
+  application: {}
+  database:
+    internal: true
+  dokploy-network:
+    external: true
+volumes:
+  postgres_data: {}
