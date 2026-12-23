@@ -306,7 +306,7 @@ export function Entry({
         ))}
       </div>
       <footer className="tt-public-foot">
-        <small>Tool Tracker v0.3</small>
+        <small>{accounts ? 'Tool Tracker' : 'Tool Tracker v0.3'}</small>
         <button className="text-btn" onClick={() => show('How it works')}>
           How it works
         </button>
@@ -437,7 +437,30 @@ export function Entry({
               </button>
             </>
           )}
-          {section === 'How it works' && (
+          {accounts && section === 'How it works' && (
+            <>
+              <h3>Add what you use</h3>
+              <p>
+                Create an account, then add a tool or a subscription with its cost and next renewal. You
+                can also import a CSV.
+              </p>
+              <h3>Keep the history</h3>
+              <p>
+                Record each payment and service visit. Tool Tracker works out what is still due and the
+                next date. It never charges you or moves money.
+              </p>
+              <h3>Share the work</h3>
+              <p>
+                Start a team, invite people with a link and choose what each person can do. Supervisors
+                approve records.
+              </p>
+              <button className="btn primary wide" onClick={() => show('Create account')}>
+                <UserRound />
+                Create a free account
+              </button>
+            </>
+          )}
+          {!accounts && section === 'How it works' && (
             <>
               <h3>Choose a starting point</h3>
               <p>
@@ -460,7 +483,34 @@ export function Entry({
               </button>
             </>
           )}
-          {section === 'Privacy and storage' && (
+          {accounts && section === 'Privacy and storage' && (
+            <>
+              <div className="tt-access-icon">
+                <ShieldCheck />
+              </div>
+              <h3>Where your information is kept</h3>
+              <p>
+                Your account and everything you save are kept on Tool Tracker’s server. Your password is
+                stored only in a scrambled form that can’t be read back.
+              </p>
+              <h3>Who can see it</h3>
+              <p>
+                Only you can open your personal workspace. In a team, supervisors see everything. Other
+                members see their own branch and items that have no branch. Anyone with a collection’s
+                share link can see its name and its tools’ names and categories until the link is turned
+                off.
+              </p>
+              <h3>On this device</h3>
+              <p>
+                Appearance, saved views and your sign-in stay in this browser. Sign out when you share a
+                device. Backup files you download are not encrypted, so keep them somewhere safe.
+              </p>
+              <button className="btn wide" onClick={close}>
+                Close privacy information
+              </button>
+            </>
+          )}
+          {!accounts && section === 'Privacy and storage' && (
             <>
               <div className="tt-access-icon">
                 <CloudOff />

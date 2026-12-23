@@ -4,7 +4,7 @@ import { createServer } from 'node:http'
 import { mkdtemp, mkdir, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { config, origin, start } from '../scripts/serve.mjs'
+import { clientIp, config, origin, start } from '../scripts/serve.mjs'
 
 async function listen(server) {
   await new Promise((done) => server.listen(0, '127.0.0.1', done))
@@ -119,4 +119,70 @@ test('accepts only plain origins', () => {
     config({ API_ORIGIN: 'http://api:3001', WEB_ORIGIN: 'https://t.example' }).api,
     'http://api:3001',
   )
+})
+
+test('compresses larger text assets for clients that accept it', async (t) => {
+  const { request } = await import('node:http')
+  const { brotliDecompressSync, gunzipSync } = await import('node:zlib')
+  const { encoding } = await import('../scripts/serve.mjs')
+  assert.equal(encoding('gzip, deflate, br'), 'br')
+  assert.equal(encoding('br;q=0, gzip'), 'gzip')
+  assert.equal(encoding('identity'), undefined)
+  assert.equal(encoding('*'), 'br')
+
+  const root = await mkdtemp(join(tmpdir(), 'tracker-zip-'))
+  const script = 'export const items = ' + JSON.stringify(Array.from({ length: 400 }, (_, i) => 'item ' + i))
+  await writeFile(join(root, 'index.html'), '<!doctype html><p>tracker</p>')
+  await mkdir(join(root, '_next', 'static'), { recursive: true })
+  await writeFile(join(root, '_next', 'static', 'big.js'), script)
+  const server = await start(
+    { port: 0, host: '127.0.0.1', api: 'http://127.0.0.1:9', public: 'https://t.example' },
+    root,
+  )
+  t.after(() => server.close())
+  // node's fetch decompresses on its own, so read the raw bytes.
+  const raw = (path, headers) =>
+    new Promise((done, failed) =>
+      request({ host: '127.0.0.1', port: server.address().port, path, headers }, (res) => {
+        const parts = []
+        res.on('data', (c) => parts.push(c))
+        res.on('end', () => done({ headers: res.headers, body: Buffer.concat(parts) }))
+      })
+        .on('error', failed)
+        .end(),
+    )
+  const br = await raw('/_next/static/big.js', { 'accept-encoding': 'gzip, br' })
+  assert.equal(br.headers['content-encoding'], 'br')
+  assert.equal(br.headers.vary, 'Accept-Encoding')
+  assert.ok(br.body.length < script.length / 3)
+  assert.equal(brotliDecompressSync(br.body).toString(), script)
+  const gz = await raw('/_next/static/big.js', { 'accept-encoding': 'gzip' })
+  assert.equal(gunzipSync(gz.body).toString(), script)
+  const plain = await raw('/_next/static/big.js', {})
+  assert.equal(plain.headers['content-encoding'], undefined)
+  assert.equal(plain.body.toString(), script)
+  // Range requests still get the plain bytes.
+  const part = await raw('/_next/static/big.js', { 'accept-encoding': 'br', range: 'bytes=0-9' })
+  assert.equal(part.headers['content-encoding'], undefined)
+  assert.equal(part.body.toString(), script.slice(0, 10))
+})
+
+test('limits sign-in per visitor: takes the address the trusted proxy recorded', () => {
+  const req = (forwarded) => ({
+    socket: { remoteAddress: '10.0.0.2' },
+    headers: forwarded === undefined ? {} : { 'x-forwarded-for': forwarded },
+  })
+  // No proxy in front: the header comes from the visitor and is ignored.
+  assert.equal(clientIp(req('203.0.113.7')), '10.0.0.2')
+  assert.equal(clientIp(req('203.0.113.7'), 1), '203.0.113.7')
+  // An address the visitor made up stays on the left and is not used.
+  assert.equal(clientIp(req('1.2.3.4, 203.0.113.7'), 1), '203.0.113.7')
+  assert.equal(clientIp(req('1.2.3.4, 203.0.113.7, 172.16.0.9'), 2), '203.0.113.7')
+  // Missing, short or malformed chains fall back to the connection.
+  assert.equal(clientIp(req(), 1), '10.0.0.2')
+  assert.equal(clientIp(req('203.0.113.7'), 2), '10.0.0.2')
+  assert.equal(clientIp(req('nonsense'), 1), '10.0.0.2')
+  assert.equal(config({}).proxies, 0)
+  assert.equal(config({ TRUST_PROXY: '1' }).proxies, 1)
+  assert.throws(() => config({ TRUST_PROXY: 'yes' }), /TRUST_PROXY/)
 })

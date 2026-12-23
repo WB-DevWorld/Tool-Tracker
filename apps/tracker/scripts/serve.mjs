@@ -2,8 +2,10 @@
 // forwards /api/auth and /api/v2 to one operator-configured API origin, so
 // the browser talks to a single origin and session cookies stay first-party.
 import { createServer } from 'node:http'
+import { isIP } from 'node:net'
 import { createReadStream } from 'node:fs'
-import { realpath, stat } from 'node:fs/promises'
+import { brotliCompressSync, gzipSync, constants as zlib } from 'node:zlib'
+import { readFile, realpath, stat } from 'node:fs/promises'
 import { extname, join, resolve, sep } from 'node:path'
 import { Readable } from 'node:stream'
 import { fileURLToPath } from 'node:url'
@@ -47,12 +49,15 @@ export function origin(value) {
 
 export function config(env = process.env) {
   const port = Number(env.PORT || 3000)
+  const proxies = Number(env.TRUST_PROXY || 0)
+  if (!Number.isInteger(proxies) || proxies < 0) throw new Error('TRUST_PROXY is the number of proxies in front, 0 or more.')
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Choose a valid PORT.')
   return {
     port,
     host: env.HOST || '0.0.0.0',
     api: origin(env.API_ORIGIN || 'http://127.0.0.1:3001'),
     public: origin(env.WEB_ORIGIN || 'http://127.0.0.1:' + port),
+    proxies,
   }
 }
 
@@ -63,6 +68,21 @@ function send(res, status, body) {
     ...SECURITY,
   })
   res.end(JSON.stringify(body))
+}
+
+// The visitor's address, which the API uses to limit sign-in attempts per
+// visitor. Behind proxies the connection comes from the nearest proxy, so
+// read the address that the outermost trusted one (TRUST_PROXY hops away)
+// recorded. Entries further left come from the visitor and prove nothing.
+export function clientIp(req, proxies = 0) {
+  const direct = req.socket.remoteAddress
+  if (!proxies) return direct
+  const chain = String(req.headers['x-forwarded-for'] || '')
+    .split(',')
+    .map((ip) => ip.trim())
+    .filter(Boolean)
+  const found = chain.at(-proxies)
+  return found && isIP(found) ? found : direct
 }
 
 async function proxy(req, res, settings, path) {
@@ -80,7 +100,7 @@ async function proxy(req, res, settings, path) {
   const external = new URL(settings.public)
   headers.set('x-forwarded-host', external.host)
   headers.set('x-forwarded-proto', external.protocol.slice(0, -1))
-  const ip = req.socket.remoteAddress
+  const ip = clientIp(req, settings.proxies)
   if (ip) headers.set('x-forwarded-for', ip)
   headers.set('accept-encoding', 'identity')
   const target = new URL(settings.api)
@@ -120,6 +140,52 @@ async function proxy(req, res, settings, path) {
     .pipe(res)
 }
 
+const COMPRESSIBLE = new Set([
+  '.js',
+  '.mjs',
+  '.css',
+  '.html',
+  '.json',
+  '.svg',
+  '.txt',
+  '.webmanifest',
+  '.map',
+])
+const compressed = new Map()
+
+// Picks brotli or gzip from Accept-Encoding, honoring q=0.
+export function encoding(header = '') {
+  const offered = new Map(
+    String(header)
+      .split(',')
+      .map((part) => {
+        const [name, ...params] = part.trim().toLowerCase().split(';')
+        const q = params.map((x) => x.trim()).find((x) => x.startsWith('q='))
+        return [name, q ? Number(q.slice(2)) : 1]
+      }),
+  )
+  for (const name of ['br', 'gzip']) if ((offered.get(name) ?? offered.get('*') ?? 0) > 0) return name
+  return undefined
+}
+
+// Build output never changes while the server runs, so each file is
+// compressed once and kept in memory.
+async function packed(found, info, kind) {
+  const key = kind + ':' + found + ':' + info.mtimeMs
+  if (!compressed.has(key)) {
+    const raw = await readFile(found)
+    compressed.set(
+      key,
+      kind === 'br'
+        ? brotliCompressSync(raw, {
+            params: { [zlib.BROTLI_PARAM_QUALITY]: 11, [zlib.BROTLI_PARAM_SIZE_HINT]: raw.length },
+          })
+        : gzipSync(raw, { level: 9 }),
+    )
+  }
+  return compressed.get(key)
+}
+
 async function file(req, res, root, path) {
   if (!['GET', 'HEAD'].includes(req.method)) {
     res.writeHead(405, { Allow: 'GET, HEAD', ...SECURITY })
@@ -146,6 +212,17 @@ async function file(req, res, root, path) {
         'Content-Range': 'bytes */' + info.size,
       })
       return res.end()
+    }
+    const compressible = COMPRESSIBLE.has(extname(found).toLowerCase()) && info.size > 1024
+    if (compressible) headers.Vary = 'Accept-Encoding'
+    const kind = compressible && !range ? encoding(req.headers['accept-encoding']) : undefined
+    if (kind) {
+      const body = await packed(found, info, kind)
+      delete headers['Accept-Ranges']
+      headers['Content-Encoding'] = kind
+      headers['Content-Length'] = body.length
+      res.writeHead(200, headers)
+      return res.end(req.method === 'HEAD' ? undefined : body)
     }
     if (range) headers['Content-Range'] = 'bytes ' + range.start + '-' + range.end + '/' + info.size
     headers['Content-Length'] = range ? range.end - range.start + 1 : info.size

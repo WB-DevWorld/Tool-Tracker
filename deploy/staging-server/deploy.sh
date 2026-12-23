@@ -1,0 +1,106 @@
+#!/usr/bin/env bash
+# Pull-based staging deployer for the v0.3 tracker stack.
+#
+# Runs on the staging server from a systemd timer. It deploys the head of
+# the public staging branch once GitHub's "CI required" check has passed
+# for that exact commit, then health-checks the new version and rolls back
+# to the previous images if it fails. It needs no GitHub token or deploy
+# key: the repository and its check results are public.
+#
+# Production is never touched by this script.
+set -euo pipefail
+
+REPO="${REPO:-WB-DevWorld/Tool-Tracker}"
+BRANCH="${BRANCH:-staging}"
+STACK="${STACK:-/opt/tooltrack-v03-staging}"
+HOST="${HOST:-tooltrack-staging.49-12-212-170.sslip.io}"
+REQUIRED_CHECK="${REQUIRED_CHECK:-CI required}"
+
+cd "$STACK"
+exec 9>"$STACK/.deploy.lock"
+flock -n 9 || exit 0
+log() { echo "$(date -u +%FT%TZ) $*" | tee -a "$STACK/deploy.log"; }
+
+head=$(git ls-remote "https://github.com/$REPO.git" "refs/heads/$BRANCH" | cut -f1)
+[[ "$head" =~ ^[0-9a-f]{40}$ ]] || { log "could not read $BRANCH head"; exit 1; }
+deployed=$(cat "$STACK/.deployed" 2>/dev/null || true)
+[ "$head" = "$deployed" ] && exit 0
+[ "$head" = "$(cat "$STACK/.failed" 2>/dev/null || true)" ] && exit 0
+
+# Deploy only a commit whose required CI check has passed.
+verdict=$(curl -fsS "https://api.github.com/repos/$REPO/commits/$head/check-runs?per_page=100" |
+  python3 -c '
+import json, sys
+name = sys.argv[1]
+runs = [r for r in json.load(sys.stdin).get("check_runs", []) if r["name"] == name]
+print(runs[0]["conclusion"] or runs[0]["status"] if runs else "missing")
+' "$REQUIRED_CHECK")
+if [ "$verdict" != "success" ]; then
+  [ "$verdict" = "failure" ] && log "skip ${head:0:12}: $REQUIRED_CHECK failed"
+  exit 0
+fi
+
+tag=${head:0:12}
+log "deploying $tag"
+rm -rf "$STACK/src-next"
+git clone -q --depth 1 --branch "$BRANCH" "https://github.com/$REPO.git" "$STACK/src-next"
+if [ "$(git -C "$STACK/src-next" rev-parse HEAD)" != "$head" ]; then
+  log "branch moved during clone; retrying next run"
+  exit 0
+fi
+
+build() {
+  docker build -q -f "$STACK/src-next/apps/api/Dockerfile" -t "tooltrack-v03-api:$tag" "$STACK/src-next" &&
+    docker build -q -f "$STACK/src-next/apps/tracker/Dockerfile" --build-arg NEXT_PUBLIC_TRACKER_STORE=server \
+      -t "tooltrack-v03-tracker:$tag" "$STACK/src-next"
+}
+if ! build >>"$STACK/build.log" 2>&1; then
+  log "build failed for $tag; staying on ${deployed:0:12}"
+  echo "$head" >"$STACK/.failed"
+  exit 1
+fi
+
+previous=$(sed -n 's/^IMAGE_TAG=//p' .env)
+cp compose.yaml compose.previous.yaml
+# $1: image tag, $2: compose file to run with it.
+switch() {
+  install -m 600 "$2" compose.yaml.next && mv compose.yaml.next compose.yaml &&
+    sed -i "s/^IMAGE_TAG=.*/IMAGE_TAG=$1/" .env &&
+    docker compose up -d --remove-orphans >>"$STACK/deploy.log" 2>&1
+}
+
+healthy() {
+  for _ in $(seq 1 36); do
+    sleep 5
+    api=$(docker inspect -f '{{.State.Health.Status}}' tooltrack-v03-staging-api-1 2>/dev/null || true)
+    web=$(docker inspect -f '{{.State.Health.Status}}' tooltrack-v03-staging-tracker-1 2>/dev/null || true)
+    if [ "$api" = healthy ] && [ "$web" = healthy ]; then
+      # End to end through Traefik: the page, and auth through the tracker's proxy.
+      curl -fsS -o /dev/null --resolve "$HOST:443:127.0.0.1" "https://$HOST/" &&
+        curl -fsS -o /dev/null --resolve "$HOST:443:127.0.0.1" "https://$HOST/api/auth/get-session" &&
+        return 0
+    fi
+  done
+  return 1
+}
+
+# Older commits have no compose file of their own: keep the current one.
+next_compose="$STACK/src-next/deploy/staging-server/compose.yaml"
+[ -f "$next_compose" ] || next_compose=compose.previous.yaml
+if switch "$tag" "$next_compose" && healthy; then
+  echo "$head" >"$STACK/.deployed"
+  rm -f "$STACK/.failed"
+  rm -rf "$STACK/src" && mv "$STACK/src-next" "$STACK/src"
+  log "deployed $tag"
+  # Keep the running images and the previous ones; drop older builds.
+  for kind in api tracker; do
+    docker images "tooltrack-v03-$kind" --format '{{.Tag}}' |
+      grep -v -e "^$tag\$" -e "^$previous\$" | xargs -r -I{} docker image rm "tooltrack-v03-$kind:{}" >/dev/null 2>&1 || true
+  done
+  docker builder prune -f --filter until=72h >/dev/null 2>&1 || true
+else
+  log "health check failed for $tag; rolling back to $previous"
+  echo "$head" >"$STACK/.failed"
+  switch "$previous" compose.previous.yaml && healthy && log "rolled back to $previous" || log "ROLLBACK FAILED: check the stack"
+  exit 1
+fi
