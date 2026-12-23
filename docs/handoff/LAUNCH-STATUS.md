@@ -1,6 +1,6 @@
 # Tool Tracker launch status
 
-**Target:** 26 December 2026 · **Last updated:** 2026-12-23 22:32 UTC
+**Target:** 26 December 2026 · **Last updated:** 2026-12-23 22:37 UTC
 
 > The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). A scheduled check refreshes it once an hour until launch, which is the most often the scheduler allows. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
 
@@ -44,7 +44,8 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 ## Blocked, waiting on the owner
 
-- Production address and off-server backup storage
+- Web addresses for staging and production on a domain the owner controls. AccessLobby can only register an app whose address it can verify
+- Off-server backup storage
 - Email sending account (`SMTP_*` and `MAIL_FROM`)
 - Whether people need terms of use and a full privacy notice at sign-up. Today there is only a short privacy and storage note
 - AccessLobby client registration, for staging first and then production
@@ -57,7 +58,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 | --- | --- | --- | --- |
 | AccessLobby | A registered Tool Tracker client on staging, then one on production | Its onboarding guide starts with a signed-in person requesting the app. Its production still runs the 14 December release, and it asks for no staging installs during the teams' joint test on 24 December | **Launch dependency** since the owner's decision on 23 December |
 | DonLoft | A way for another app to store and read files for a person | Its API accepts browser sessions only; app identities are listed as not built. DonLoft has recorded our need and waits for the owner to decide which apps come first | Attachments can't launch on 26 December |
-| Commerce repositories | A time on the shared production server that doesn't overlap | No shared code or data. They plan production updates for the same day | The two updates should not run at the same time |
+| Commerce repositories | A turn on the shared production server. They ask that nobody deploys there while the ERPNext update, or the planned maintenance of its deployment tool, is running | No shared code or data. The ERPNext team paused its production at 21:59 for its update | Our production install waits until both are finished |
 
 **What other teams need from us:** nothing found in their repositories.
 
@@ -73,6 +74,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 | Time (UTC) | Update |
 | --- | --- |
+| 2026-12-23 22:37 | AccessLobby sign-in is being built beside the current one. It needs web addresses the owner controls, for staging and production. Other teams ask for no deployments on the shared production server while their update and its maintenance run |
 | 2026-12-23 22:32 | The owner decided that Tool Tracker should use AccessLobby for sign-in. Work on it has started. Our own password reset stopped, unmerged |
 | 2026-12-23 15:37 | DonLoft recorded our need for app access; it waits for the owner's decision on which apps come first. Nothing else in the other repositories affects Tool Tracker |
 | 2026-12-23 14:37 | Read the other repositories. The ERPNext team reports 14 GB free on the shared staging server at 13:55. Nothing else affects Tool Tracker |
