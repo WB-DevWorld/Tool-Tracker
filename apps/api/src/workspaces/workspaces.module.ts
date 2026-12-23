@@ -7,6 +7,8 @@ import {
   SharedCollectionsController,
 } from './collections.controller.js';
 import { CollectionsService } from './collections.service.js';
+import { DraftsController } from './drafts.controller.js';
+import { DraftsService } from './drafts.service.js';
 import { MembersController } from './members.controller.js';
 import { MembersService } from './members.service.js';
 import { OrganizeController } from './organize.controller.js';
@@ -42,6 +44,7 @@ import { WorkspacesService } from './workspaces.service.js';
     SharedCollectionsController,
     ReminderDefaultsController,
     ReminderSettingsController,
+    DraftsController,
   ],
   providers: [
     WorkspacesService,
@@ -54,6 +57,7 @@ import { WorkspacesService } from './workspaces.service.js';
     RecordPaymentsService,
     CollectionsService,
     ReminderEmailsService,
+    DraftsService,
   ],
   exports: [WorkspacesService],
 })

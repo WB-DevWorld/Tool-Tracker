@@ -22,6 +22,8 @@ import {
   ValidateNested,
 } from 'class-validator';
 
+import { DRAFT_KINDS, type DraftKind } from './drafts.js';
+
 export const ACCESS = ['Free', 'Licensed', 'Subscription'] as const;
 export const STATUS = ['Active', 'Inactive'] as const;
 export const SORT = ['name', 'modified'] as const;
@@ -892,4 +894,16 @@ export const REMINDER_MODES = ['default', 'off', 'custom'] as const;
 export class ReminderSettingInput extends ReminderDays {
   @IsIn(REMINDER_MODES)
   mode!: (typeof REMINDER_MODES)[number];
+}
+
+// Text a person pasted to fill in the add form.
+export class DraftInput {
+  @IsIn(DRAFT_KINDS)
+  kind!: DraftKind;
+
+  @Transform(trim)
+  @IsString()
+  @MinLength(10)
+  @MaxLength(12000)
+  text!: string;
 }

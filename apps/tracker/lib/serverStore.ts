@@ -3,6 +3,7 @@ import type { Catalog, Collection, Entry, Field, Payment, RecordItem, Subscripti
 import type { State, Workspace } from './types.ts'
 import type { Handover, Member, ReviewEvent, ReviewState, Role, TeamState } from './team.ts'
 import { expensePlan } from './obligations.ts'
+import type { Draft, Drafts } from './drafts.ts'
 import type { EmailChoice, EmailDefaults, EmailTarget, ReminderEmails } from './reminderEmails.ts'
 
 // A Store backed by /api/v2. It loads the signed-in person's personal
@@ -1285,6 +1286,15 @@ export function serverStore(call: Call = client()) {
       return choice
     },
   }
-  return { mode: 'server' as const, load, save, team: teamApi, reminders }
+
+  const drafts: Drafts = {
+    async available() {
+      return (await call<{ enabled: boolean }>('me/drafts')).body.enabled
+    },
+    async read(workspace, kind, text) {
+      return (await call<Draft>(at('drafts', workspace), { method: 'POST', body: { kind, text } })).body
+    },
+  }
+  return { mode: 'server' as const, load, save, team: teamApi, reminders, drafts }
 }
 export type TeamApi = ReturnType<typeof serverStore>['team']

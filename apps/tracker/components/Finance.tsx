@@ -44,13 +44,23 @@ const hint: Partial<Record<AmountBasis, string>> = {
   Percentage: 'The base is a planning figure. Confirm the bill before recording a payment.',
 }
 
-export function PlanTerms({ initial }: { initial?: Subscription }) {
+export function PlanTerms({
+  initial,
+  amount,
+  money: chosen,
+}: {
+  initial?: Subscription
+  // An exact price and its currency to start from, for a new subscription.
+  amount?: string
+  money?: Money
+}) {
   const [basis, setBasis] = useState<AmountBasis>(initial?.basis ?? 'Exact')
-  const [currency, changeCurrency] = useState<Money>(initial?.currency ?? 'GHS')
+  const [currency, changeCurrency] = useState<Money>(chosen ?? initial?.currency ?? 'GHS')
   const [base, setBase] = useState(String(initial?.baseAmount ?? ''))
   const [rate, setRate] = useState(String(initial?.rate ?? ''))
   const [flat, setFlat] = useState(
-    String(initial?.basis === 'Unknown' || initial?.basis === 'Percentage' ? '' : (initial?.cost ?? '')),
+    amount ??
+      String(initial?.basis === 'Unknown' || initial?.basis === 'Percentage' ? '' : (initial?.cost ?? '')),
   )
   let forecast = ''
   if (basis === 'Percentage' && base && rate) {
@@ -68,7 +78,7 @@ export function PlanTerms({ initial }: { initial?: Subscription }) {
           <select
             name="currency"
             className="input"
-            defaultValue={initial?.currency ?? 'GHS'}
+            defaultValue={chosen ?? initial?.currency ?? 'GHS'}
             disabled={!!initial?.payments.length}
             onChange={(e) => changeCurrency(e.target.value as Money)}
           >
