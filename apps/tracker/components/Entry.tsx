@@ -18,12 +18,14 @@ import {
 } from 'lucide-react'
 import { type State, bytes, when } from '../lib/types'
 import { downloadVersion, visible } from '../lib/model'
+import { accountsEnabled, signIn, signUp } from '../lib/account'
 import { Brand, Modal } from './Kit'
 import Viewer from './Viewer'
 import './public.css'
 
 type Section =
   | 'Sign in'
+  | 'Create account'
   | 'Privacy and storage'
   | 'Personal workspace'
   | 'How it works'
@@ -136,6 +138,89 @@ const guides = [
   },
 ]
 
+// Email and password sign-in for server builds. The API sets the session
+// cookie; nothing about the password is kept in the browser.
+function AccountForm({ create, done, other }: { create: boolean; done: () => void; other: () => void }) {
+  const [name, setName] = useState('')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [pending, wait] = useState(false)
+  const [error, warn] = useState('')
+  async function submit(event: React.FormEvent) {
+    event.preventDefault()
+    if (pending) return
+    wait(true)
+    warn('')
+    try {
+      if (create) await signUp(name, email, password)
+      else await signIn(email, password)
+      done()
+    } catch (e) {
+      warn(e instanceof Error ? e.message : 'Something went wrong. Please try again.')
+    } finally {
+      wait(false)
+    }
+  }
+  return (
+    <form className="tt-account-form" onSubmit={submit} noValidate>
+      <div className="tt-access-icon">
+        <LockKeyhole />
+      </div>
+      <h3>{create ? 'Create your account' : 'Sign in to Tool Tracker'}</h3>
+      {create && (
+        <label className="label">
+          Name
+          <input
+            className="input"
+            autoComplete="name"
+            maxLength={120}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            required
+          />
+        </label>
+      )}
+      <label className="label">
+        Email
+        <input
+          className="input"
+          type="email"
+          autoComplete="email"
+          maxLength={254}
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          required
+        />
+      </label>
+      <label className="label">
+        Password
+        <input
+          className="input"
+          type="password"
+          autoComplete={create ? 'new-password' : 'current-password'}
+          minLength={create ? 8 : undefined}
+          maxLength={128}
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          required
+        />
+      </label>
+      {create && <small>Use at least 8 characters.</small>}
+      {error && (
+        <p className="tt-account-error" role="alert">
+          {error}
+        </p>
+      )}
+      <button className="btn primary wide" type="submit" disabled={pending || !email || !password}>
+        {pending ? 'Please wait…' : create ? 'Create account' : 'Sign in'}
+      </button>
+      <button type="button" className="text-btn tt-access-back" onClick={other}>
+        {create ? 'Already have an account? Sign in' : 'New here? Create an account'}
+      </button>
+    </form>
+  )
+}
+
 export function Entry({
   enter,
   start,
@@ -146,6 +231,7 @@ export function Entry({
   personalStarted?: boolean
 }) {
   const [section, show] = useState<Section>()
+  const accounts = accountsEnabled()
   const [pending, wait] = useState(false)
   const [error, warn] = useState('')
   function close() {
@@ -191,16 +277,22 @@ export function Entry({
             receipt from the last one.
           </p>
           <div className="tt-public-actions">
-            <button className="btn primary" onClick={enter}>
-              <Building2 /> Explore the workspace
-            </button>
-            {start && (
+            {accounts ? (
+              <button className="btn primary" onClick={() => show('Create account')}>
+                <UserRound /> Create a free account
+              </button>
+            ) : (
+              <button className="btn primary" onClick={enter}>
+                <Building2 /> Explore the workspace
+              </button>
+            )}
+            {!accounts && start && (
               <button className="text-btn" onClick={() => show('Personal workspace')}>
                 {personalLabel}
               </button>
             )}
           </div>
-          <small>Local demo · Changes stay in this browser</small>
+          <small>{accounts ? 'Already registered? Choose Sign in.' : 'Local demo · Changes stay in this browser'}</small>
         </div>
         <WeekPreview />
       </div>
@@ -214,7 +306,7 @@ export function Entry({
         ))}
       </div>
       <footer className="tt-public-foot">
-        <small>Tool Tracker v0.3</small>
+        <small>{accounts ? 'Tool Tracker' : 'Tool Tracker v0.3'}</small>
         <button className="text-btn" onClick={() => show('How it works')}>
           How it works
         </button>
@@ -224,7 +316,15 @@ export function Entry({
       </footer>
       {section && (
         <Modal key={section} title={section} close={close} styleName="tt-access">
-          {section === 'Sign in' && (
+          {accounts && (section === 'Sign in' || section === 'Create account') && (
+            <AccountForm
+              key={section}
+              create={section === 'Create account'}
+              done={enter}
+              other={() => show(section === 'Sign in' ? 'Create account' : 'Sign in')}
+            />
+          )}
+          {!accounts && section === 'Sign in' && (
             <>
               <div className="tt-access-icon">
                 <LockKeyhole />
@@ -337,7 +437,30 @@ export function Entry({
               </button>
             </>
           )}
-          {section === 'How it works' && (
+          {accounts && section === 'How it works' && (
+            <>
+              <h3>Add what you use</h3>
+              <p>
+                Create an account, then add a tool or a subscription with its cost and next renewal. You
+                can also import a CSV.
+              </p>
+              <h3>Keep the history</h3>
+              <p>
+                Record each payment and service visit. Tool Tracker works out what is still due and the
+                next date. It never charges you or moves money.
+              </p>
+              <h3>Share the work</h3>
+              <p>
+                Start a team, invite people with a link and choose what each person can do. Supervisors
+                approve records.
+              </p>
+              <button className="btn primary wide" onClick={() => show('Create account')}>
+                <UserRound />
+                Create a free account
+              </button>
+            </>
+          )}
+          {!accounts && section === 'How it works' && (
             <>
               <h3>Choose a starting point</h3>
               <p>
@@ -360,7 +483,34 @@ export function Entry({
               </button>
             </>
           )}
-          {section === 'Privacy and storage' && (
+          {accounts && section === 'Privacy and storage' && (
+            <>
+              <div className="tt-access-icon">
+                <ShieldCheck />
+              </div>
+              <h3>Where your information is kept</h3>
+              <p>
+                Your account and everything you save are kept on Tool Tracker’s server. Your password is
+                stored only in a scrambled form that can’t be read back.
+              </p>
+              <h3>Who can see it</h3>
+              <p>
+                Only you can open your personal workspace. In a team, supervisors see everything. Other
+                members see their own branch and items that have no branch. Anyone with a collection’s
+                share link can see its name and its tools’ names and categories until the link is turned
+                off.
+              </p>
+              <h3>On this device</h3>
+              <p>
+                Appearance, saved views and your sign-in stay in this browser. Sign out when you share a
+                device. Backup files you download are not encrypted, so keep them somewhere safe.
+              </p>
+              <button className="btn wide" onClick={close}>
+                Close privacy information
+              </button>
+            </>
+          )}
+          {!accounts && section === 'Privacy and storage' && (
             <>
               <div className="tt-access-icon">
                 <CloudOff />

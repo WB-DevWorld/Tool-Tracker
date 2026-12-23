@@ -685,3 +685,15 @@
     display: block;
   }
 }
+
+.tt-account-form {
+  display: grid;
+  gap: 12px;
+}
+.tt-account-form h3 {
+  margin: 0;
+}
+.tt-account-error {
+  margin: 0;
+  color: var(--warn);
+}

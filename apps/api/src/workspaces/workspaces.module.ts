@@ -2,6 +2,13 @@ import { Module } from '@nestjs/common';
 
 import { PrismaModule } from '../prisma/index.js';
 
+import {
+  CollectionsController,
+  SharedCollectionsController,
+} from './collections.controller.js';
+import { CollectionsService } from './collections.service.js';
+import { DraftsController } from './drafts.controller.js';
+import { DraftsService } from './drafts.service.js';
 import { MembersController } from './members.controller.js';
 import { MembersService } from './members.service.js';
 import { OrganizeController } from './organize.controller.js';
@@ -9,6 +16,15 @@ import { OrganizeService } from './organize.service.js';
 import { OverviewService } from './overview.service.js';
 import { PaymentsController } from './payments.controller.js';
 import { PaymentsService } from './payments.service.js';
+import { RecordPaymentsController } from './record-payments.controller.js';
+import { RecordPaymentsService } from './record-payments.service.js';
+import {
+  ReminderDefaultsController,
+  ReminderSettingsController,
+} from './reminder-emails.controller.js';
+import { ReminderEmailsService } from './reminder-emails.service.js';
+import { RecordsController } from './records.controller.js';
+import { RecordsService } from './records.service.js';
 import { SubscriptionsController } from './subscriptions.controller.js';
 import { SubscriptionsService } from './subscriptions.service.js';
 import { WorkspacesController } from './workspaces.controller.js';
@@ -22,6 +38,13 @@ import { WorkspacesService } from './workspaces.service.js';
     PaymentsController,
     OrganizeController,
     MembersController,
+    RecordsController,
+    RecordPaymentsController,
+    CollectionsController,
+    SharedCollectionsController,
+    ReminderDefaultsController,
+    ReminderSettingsController,
+    DraftsController,
   ],
   providers: [
     WorkspacesService,
@@ -30,6 +53,11 @@ import { WorkspacesService } from './workspaces.service.js';
     OverviewService,
     OrganizeService,
     MembersService,
+    RecordsService,
+    RecordPaymentsService,
+    CollectionsService,
+    ReminderEmailsService,
+    DraftsService,
   ],
   exports: [WorkspacesService],
 })

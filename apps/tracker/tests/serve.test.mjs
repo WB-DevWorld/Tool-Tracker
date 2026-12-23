@@ -1,0 +1,188 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { createServer } from 'node:http'
+import { mkdtemp, mkdir, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { clientIp, config, origin, start } from '../scripts/serve.mjs'
+
+async function listen(server) {
+  await new Promise((done) => server.listen(0, '127.0.0.1', done))
+  return server.address().port
+}
+
+test('serves the export and forwards only auth and v2 to the API', async (t) => {
+  const seen = []
+  const api = createServer((req, res) => {
+    let body = ''
+    req.on('data', (chunk) => (body += chunk))
+    req.on('end', () => {
+      seen.push({
+        method: req.method,
+        url: req.url,
+        headers: req.headers,
+        body,
+      })
+      res.writeHead(201, {
+        'content-type': 'application/json',
+        'set-cookie': ['a=1; Path=/', 'b=2; Path=/'],
+      })
+      res.end('{"ok":true}')
+    })
+  })
+  const apiPort = await listen(api)
+  const root = await mkdtemp(join(tmpdir(), 'tracker-serve-'))
+  await writeFile(join(root, 'index.html'), '<!doctype html><p>tracker</p>')
+  await mkdir(join(root, '_next', 'static'), { recursive: true })
+  await writeFile(join(root, '_next', 'static', 'app.js'), 'console.log(1)')
+  const server = await start(
+    {
+      port: 0,
+      host: '127.0.0.1',
+      api: 'http://127.0.0.1:' + apiPort,
+      public: 'https://tracker.example',
+    },
+    root,
+  )
+  t.after(() => {
+    server.close()
+    api.close()
+  })
+  const base = 'http://127.0.0.1:' + server.address().port
+
+  const page = await fetch(base + '/')
+  assert.equal(page.status, 200)
+  assert.match(await page.text(), /tracker/)
+  assert.equal(page.headers.get('x-frame-options'), 'DENY')
+  assert.match((await fetch(base + '/_next/static/app.js')).headers.get('cache-control'), /immutable/)
+  assert.equal((await fetch(base + '/missing.js')).status, 404)
+  assert.equal((await fetch(base + '/.env')).status, 400)
+  assert.equal((await fetch(base + '/', { method: 'POST' })).status, 405)
+
+  const forwarded = await fetch(base + '/api/v2/workspaces?limit=5', {
+    method: 'POST',
+    headers: {
+      origin: 'https://tracker.example',
+      'content-type': 'application/json',
+      'x-forwarded-host': 'evil',
+    },
+    body: '{"name":"A"}',
+  })
+  assert.equal(forwarded.status, 201)
+  assert.deepEqual(forwarded.headers.getSetCookie(), ['a=1; Path=/', 'b=2; Path=/'])
+  assert.equal(forwarded.headers.get('cache-control'), 'private, no-store')
+  const call = seen.at(-1)
+  assert.equal(call.url, '/api/v2/workspaces?limit=5')
+  assert.equal(call.body, '{"name":"A"}')
+  assert.equal(call.headers['x-forwarded-host'], 'tracker.example')
+  assert.equal(call.headers['x-forwarded-proto'], 'https')
+  assert.equal(call.headers.origin, 'https://tracker.example')
+
+  const before = seen.length
+  assert.equal(
+    (
+      await fetch(base + '/api/v2/workspaces', {
+        method: 'POST',
+        headers: { origin: 'https://evil.example' },
+      })
+    ).status,
+    403,
+  )
+  assert.equal((await fetch(base + '/api/v1/tools')).status, 404)
+  assert.equal(seen.length, before)
+  assert.equal((await fetch(base + '/healthz')).status, 200)
+})
+
+test('reports a missing API as unavailable', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'tracker-serve-'))
+  await writeFile(join(root, 'index.html'), 'x')
+  const server = await start(
+    {
+      port: 0,
+      host: '127.0.0.1',
+      api: 'http://127.0.0.1:9',
+      public: 'http://x.test',
+    },
+    root,
+  )
+  t.after(() => server.close())
+  const response = await fetch('http://127.0.0.1:' + server.address().port + '/api/auth/get-session')
+  assert.equal(response.status, 502)
+})
+
+test('accepts only plain origins', () => {
+  assert.equal(origin('https://tracker.example/'), 'https://tracker.example')
+  assert.throws(() => origin('https://user:pw@tracker.example'))
+  assert.throws(() => origin('https://tracker.example/path'))
+  assert.throws(() => config({ PORT: '70000' }))
+  assert.equal(
+    config({ API_ORIGIN: 'http://api:3001', WEB_ORIGIN: 'https://t.example' }).api,
+    'http://api:3001',
+  )
+})
+
+test('compresses larger text assets for clients that accept it', async (t) => {
+  const { request } = await import('node:http')
+  const { brotliDecompressSync, gunzipSync } = await import('node:zlib')
+  const { encoding } = await import('../scripts/serve.mjs')
+  assert.equal(encoding('gzip, deflate, br'), 'br')
+  assert.equal(encoding('br;q=0, gzip'), 'gzip')
+  assert.equal(encoding('identity'), undefined)
+  assert.equal(encoding('*'), 'br')
+
+  const root = await mkdtemp(join(tmpdir(), 'tracker-zip-'))
+  const script = 'export const items = ' + JSON.stringify(Array.from({ length: 400 }, (_, i) => 'item ' + i))
+  await writeFile(join(root, 'index.html'), '<!doctype html><p>tracker</p>')
+  await mkdir(join(root, '_next', 'static'), { recursive: true })
+  await writeFile(join(root, '_next', 'static', 'big.js'), script)
+  const server = await start(
+    { port: 0, host: '127.0.0.1', api: 'http://127.0.0.1:9', public: 'https://t.example' },
+    root,
+  )
+  t.after(() => server.close())
+  // node's fetch decompresses on its own, so read the raw bytes.
+  const raw = (path, headers) =>
+    new Promise((done, failed) =>
+      request({ host: '127.0.0.1', port: server.address().port, path, headers }, (res) => {
+        const parts = []
+        res.on('data', (c) => parts.push(c))
+        res.on('end', () => done({ headers: res.headers, body: Buffer.concat(parts) }))
+      })
+        .on('error', failed)
+        .end(),
+    )
+  const br = await raw('/_next/static/big.js', { 'accept-encoding': 'gzip, br' })
+  assert.equal(br.headers['content-encoding'], 'br')
+  assert.equal(br.headers.vary, 'Accept-Encoding')
+  assert.ok(br.body.length < script.length / 3)
+  assert.equal(brotliDecompressSync(br.body).toString(), script)
+  const gz = await raw('/_next/static/big.js', { 'accept-encoding': 'gzip' })
+  assert.equal(gunzipSync(gz.body).toString(), script)
+  const plain = await raw('/_next/static/big.js', {})
+  assert.equal(plain.headers['content-encoding'], undefined)
+  assert.equal(plain.body.toString(), script)
+  // Range requests still get the plain bytes.
+  const part = await raw('/_next/static/big.js', { 'accept-encoding': 'br', range: 'bytes=0-9' })
+  assert.equal(part.headers['content-encoding'], undefined)
+  assert.equal(part.body.toString(), script.slice(0, 10))
+})
+
+test('limits sign-in per visitor: takes the address the trusted proxy recorded', () => {
+  const req = (forwarded) => ({
+    socket: { remoteAddress: '10.0.0.2' },
+    headers: forwarded === undefined ? {} : { 'x-forwarded-for': forwarded },
+  })
+  // No proxy in front: the header comes from the visitor and is ignored.
+  assert.equal(clientIp(req('203.0.113.7')), '10.0.0.2')
+  assert.equal(clientIp(req('203.0.113.7'), 1), '203.0.113.7')
+  // An address the visitor made up stays on the left and is not used.
+  assert.equal(clientIp(req('1.2.3.4, 203.0.113.7'), 1), '203.0.113.7')
+  assert.equal(clientIp(req('1.2.3.4, 203.0.113.7, 172.16.0.9'), 2), '203.0.113.7')
+  // Missing, short or malformed chains fall back to the connection.
+  assert.equal(clientIp(req(), 1), '10.0.0.2')
+  assert.equal(clientIp(req('203.0.113.7'), 2), '10.0.0.2')
+  assert.equal(clientIp(req('nonsense'), 1), '10.0.0.2')
+  assert.equal(config({}).proxies, 0)
+  assert.equal(config({ TRUST_PROXY: '1' }).proxies, 1)
+  assert.throws(() => config({ TRUST_PROXY: 'yes' }), /TRUST_PROXY/)
+})

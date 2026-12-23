@@ -1,27 +1,51 @@
 import { loadState, saveState } from './model.ts'
+import { serverStore, type TeamApi } from './serverStore.ts'
 import type { State } from './types.ts'
+import { browserReminderEmails, type ReminderEmails } from './reminderEmails.ts'
+import type { Drafts } from './drafts.ts'
 
 // Where the workspace state lives. The page talks only to a Store, so a
 // server-backed implementation can replace browser storage without touching
-// the views. Only the browser store exists today. A server store will follow
-// the approved /api/v2 contract in docs/openapi.json.
-export type StoreMode = 'browser'
+// the views. The server store follows the /api/v2 contract in
+// docs/openapi.json and is used by real-user builds.
+export type StoreMode = 'browser' | 'server'
 export type Store = {
   mode: StoreMode
   // Read the saved state, or save and return seed() when nothing is stored.
   load(seed: () => State): Promise<State>
   // Write next only when it is exactly one revision ahead of the stored state.
   save(next: State): Promise<void>
+  // Team membership, where the store keeps it on a server.
+  team?: TeamApi
+  // Email reminder choices, where the store keeps them on a server.
+  reminders?: ReminderEmails
+  // Fill from text, which needs the server.
+  drafts?: Drafts
 }
 
 export const browserStore: Store = { mode: 'browser', load: loadState, save: saveState }
 
-const stores: Record<StoreMode, Store> = { browser: browserStore }
+let server: Store | undefined
+const stores: Record<StoreMode, () => Store> = {
+  browser: () => browserStore,
+  server: () => (server ??= serverStore()),
+}
 
 // Picks the store named by NEXT_PUBLIC_TRACKER_STORE at build time. An empty
 // or unknown value keeps browser storage, so a misconfigured build never
 // loses access to data already on the device.
 export function selectStore(name?: string): Store {
   const key = (name ?? '').trim().toLowerCase()
-  return Object.hasOwn(stores, key) ? stores[key as StoreMode] : browserStore
+  return Object.hasOwn(stores, key) ? stores[key as StoreMode]() : browserStore
+}
+
+// Email reminder choices: the server's in real-user builds, this browser's
+// in demo builds (where nothing is emailed).
+export function reminderEmails(name = process.env.NEXT_PUBLIC_TRACKER_STORE): ReminderEmails {
+  return selectStore(name).reminders ?? browserReminderEmails(globalThis.localStorage)
+}
+
+// Fill from text: only in real-user builds.
+export function drafts(name = process.env.NEXT_PUBLIC_TRACKER_STORE): Drafts | undefined {
+  return selectStore(name).drafts
 }

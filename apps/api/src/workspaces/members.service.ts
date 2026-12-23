@@ -11,9 +11,15 @@ import {
 } from '../generated/prisma/client.js';
 
 import { recordActivity } from './activity.js';
-import type { RoleName, WorkspaceInput } from './dto.js';
+import type {
+  InvitationInput,
+  MemberInput,
+  RoleName,
+  WorkspaceInput,
+} from './dto.js';
 import { unavailable } from './paging.js';
 import { Problem } from './problem.js';
+import { assignable, releaseAssignments } from './records.service.js';
 import { currencyDigits } from './subscriptions.service.js';
 import { WorkspacesService } from './workspaces.service.js';
 
@@ -54,6 +60,44 @@ export function workspaceBody(workspace: {
       workspace.kind === WorkspaceKind.PERSONAL ? 'personal' : 'organization',
     timeZone: workspace.timeZone,
     defaultCurrency: workspace.defaultCurrency,
+  };
+}
+
+async function knownBranch(
+  tx: Prisma.TransactionClient,
+  workspaceId: string,
+  branch: string | null | undefined,
+) {
+  if (!branch) return;
+  const workspace = await tx.workspace.findUniqueOrThrow({
+    where: { id: workspaceId },
+    select: { branches: true },
+  });
+  if (!workspace.branches.includes(branch))
+    throw new Problem(422, 'VALIDATION_FAILED', 'Some fields need attention.', [
+      { pointer: '/branch', code: 'unknownBranch' },
+    ]);
+}
+
+function invitationBody(row: {
+  id: string;
+  role: WorkspaceRole;
+  name: string;
+  email: string | null;
+  branch: string | null;
+  department: string | null;
+  createdAt: Date;
+  expiresAt: Date;
+}) {
+  return {
+    id: row.id,
+    role: roleFromDb[row.role],
+    ...(row.name ? { name: row.name } : {}),
+    ...(row.email ? { email: row.email } : {}),
+    ...(row.branch ? { branch: row.branch } : {}),
+    ...(row.department ? { department: row.department } : {}),
+    createdAt: row.createdAt.toISOString(),
+    expiresAt: row.expiresAt.toISOString(),
   };
 }
 
@@ -149,6 +193,8 @@ export class MembersService {
           name: person?.name ?? 'Former user',
           ...(showEmail && person ? { email: person.email } : {}),
           role: roleFromDb[row.role],
+          ...(row.branch ? { branch: row.branch } : {}),
+          ...(row.department ? { department: row.department } : {}),
           joinedAt: row.createdAt.toISOString(),
           isYou: row.userId === userId,
         };
@@ -171,8 +217,9 @@ export class MembersService {
     workspaceId: string,
     userId: string,
     memberId: string,
-    role: RoleName,
+    input: MemberInput,
   ) {
+    const role = input.role;
     await this.supervisor(workspaceId, userId);
     await this.organization(workspaceId);
     return this.prisma.$transaction(async (tx) => {
@@ -181,6 +228,21 @@ export class MembersService {
         where: { workspaceId_userId: { workspaceId, userId: memberId } },
       });
       if (!member) throw unavailable();
+      await knownBranch(tx, workspaceId, input.branch);
+      if (input.branch !== undefined || input.department !== undefined)
+        await tx.workspaceMember.update({
+          where: { workspaceId_userId: { workspaceId, userId: memberId } },
+          data: {
+            ...(input.branch !== undefined ? { branch: input.branch } : {}),
+            ...(input.department !== undefined
+              ? { department: input.department }
+              : {}),
+          },
+        });
+      if (!role) {
+        await recordActivity(tx, workspaceId, userId, 'member.updated');
+        return { userId: memberId, role: roleFromDb[member.role] };
+      }
       if (
         role !== 'Supervisor' &&
         supervisors.length === 1 &&
@@ -191,13 +253,73 @@ export class MembersService {
         where: { workspaceId_userId: { workspaceId, userId: memberId } },
         data: { role: roleToDb[role] },
       });
+      // A viewer cannot act, so their open records go to the supervisor queue.
+      if (role === 'Viewer')
+        await releaseAssignments(
+          tx,
+          workspaceId,
+          memberId,
+          userId,
+          'Role changed to Viewer',
+        );
       await recordActivity(tx, workspaceId, userId, 'member.role_changed');
       return { userId: memberId, role };
     });
   }
 
+  // A supervisor names the workspace's branches. A branch still used by a
+  // member or an entry can't be removed.
+  async setBranches(workspaceId: string, userId: string, branches: string[]) {
+    await this.supervisor(workspaceId, userId);
+    await this.organization(workspaceId);
+    const next = [...new Set(branches)];
+    return this.prisma.$transaction(async (tx) => {
+      const current = await tx.workspace.findUniqueOrThrow({
+        where: { id: workspaceId },
+        select: { branches: true },
+      });
+      const gone = current.branches.filter((b) => !next.includes(b));
+      if (gone.length) {
+        const where = { workspaceId, branch: { in: gone } };
+        const used = await Promise.all([
+          tx.workspaceMember.count({ where }),
+          tx.workspaceTool.count({ where }),
+          tx.workspaceSubscription.count({ where }),
+          tx.workspaceRecord.count({ where }),
+          tx.workspaceInvitation.count({
+            where: {
+              ...where,
+              acceptedAt: null,
+              revokedAt: null,
+              expiresAt: { gt: new Date() },
+            },
+          }),
+        ]);
+        if (used.some(Boolean))
+          throw new Problem(
+            409,
+            'BRANCH_IN_USE',
+            'Move members and items out of a branch before removing it.',
+          );
+      }
+      await tx.workspace.update({
+        where: { id: workspaceId },
+        data: { branches: next },
+      });
+      await recordActivity(tx, workspaceId, userId, 'workspace.branches');
+      return { branches: next };
+    });
+  }
+
   // A supervisor removes anyone; any member can leave.
-  async remove(workspaceId: string, userId: string, memberId: string) {
+  // Their open records go to `handTo` when given, otherwise to the supervisor
+  // queue, so no work stays with someone who can no longer act on it.
+  async remove(
+    workspaceId: string,
+    userId: string,
+    memberId: string,
+    handTo?: string,
+  ) {
     if (memberId !== userId) await this.supervisor(workspaceId, userId);
     else await this.workspaces.role(workspaceId, userId);
     await this.organization(workspaceId);
@@ -205,10 +327,28 @@ export class MembersService {
       const supervisors = await this.supervisors(tx, workspaceId);
       if (supervisors.length === 1 && supervisors[0] === memberId)
         throw lastSupervisor();
+      if (
+        handTo &&
+        (handTo === memberId || !(await assignable(tx, workspaceId, handTo)))
+      )
+        throw new Problem(
+          422,
+          'VALIDATION_FAILED',
+          'Choose a member who can take over this work.',
+          [{ pointer: '/handTo', code: 'notAssignable' }],
+        );
       const { count } = await tx.workspaceMember.deleteMany({
         where: { workspaceId, userId: memberId },
       });
       if (!count) throw unavailable();
+      await releaseAssignments(
+        tx,
+        workspaceId,
+        memberId,
+        userId,
+        memberId === userId ? 'Member left' : 'Member removed',
+        handTo,
+      );
       // Favorites are personal and leave with the member.
       await tx.workspaceFavorite.deleteMany({
         where: { workspaceId, userId: memberId },
@@ -222,7 +362,8 @@ export class MembersService {
     });
   }
 
-  async invite(workspaceId: string, userId: string, role: RoleName) {
+  async invite(workspaceId: string, userId: string, input: InvitationInput) {
+    const role = input.role;
     await this.supervisor(workspaceId, userId);
     await this.organization(workspaceId);
     const token = randomBytes(32).toString('base64url');
@@ -230,10 +371,15 @@ export class MembersService {
       Date.now() + INVITATION_DAYS * 24 * 60 * 60 * 1000,
     );
     const invitation = await this.prisma.$transaction(async (tx) => {
+      await knownBranch(tx, workspaceId, input.branch);
       const row = await tx.workspaceInvitation.create({
         data: {
           workspaceId,
           role: roleToDb[role],
+          name: input.name ?? '',
+          email: input.email?.toLowerCase() ?? null,
+          branch: input.branch ?? null,
+          department: input.department ?? null,
           tokenHash: hash(token),
           createdById: userId,
           expiresAt,
@@ -243,9 +389,7 @@ export class MembersService {
       return row;
     });
     return {
-      id: invitation.id,
-      role,
-      expiresAt: expiresAt.toISOString(),
+      ...invitationBody(invitation),
       // Shown once. Share it privately; anyone signed in who has it can join.
       token,
     };
@@ -264,12 +408,7 @@ export class MembersService {
       take: 200,
     });
     return {
-      entries: rows.map((row) => ({
-        id: row.id,
-        role: roleFromDb[row.role],
-        createdAt: row.createdAt.toISOString(),
-        expiresAt: row.expiresAt.toISOString(),
-      })),
+      entries: rows.map(invitationBody),
     };
   }
 
@@ -321,6 +460,8 @@ export class MembersService {
             workspaceId: invitation.workspaceId,
             userId,
             role: invitation.role,
+            branch: invitation.branch,
+            department: invitation.department,
           },
         });
         await recordActivity(

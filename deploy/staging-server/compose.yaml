@@ -1,0 +1,99 @@
+# The v0.3 staging stack, run by deploy.sh on the staging server.
+# Secrets and IMAGE_TAG come from .env next to it (mode 600, generated on
+# the server, never committed).
+name: tooltrack-v03-staging
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?required}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?required}
+      POSTGRES_DB: ${POSTGRES_DB:?required}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks: [database]
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  migrate:
+    image: tooltrack-v03-api:${IMAGE_TAG:?required}
+    restart: "no"
+    command:
+      - sh
+      - -ec
+      - >-
+        node /app/node_modules/prisma/build/index.js migrate deploy &&
+        node --import tsx prisma/seed.ts
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?required}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [database]
+  api:
+    image: tooltrack-v03-api:${IMAGE_TAG:?required}
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: "3001"
+      DATABASE_URL: ${DATABASE_URL:?required}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?required}
+      BETTER_AUTH_URL: ${WEB_ORIGIN:?required}
+      WEB_ORIGIN: ${WEB_ORIGIN:?required}
+      # Optional: reminder emails stay off until SMTP_HOST and MAIL_FROM are set.
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+    expose: ["3001"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    # The tracker also joins Dokploy's shared network, where another app
+    # answers to "api", so it reaches the API by this unique name.
+    networks:
+      application:
+        aliases: [tooltrack-v03-staging-api]
+      database: {}
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3001/api/v1/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+  tracker:
+    image: tooltrack-v03-tracker:${IMAGE_TAG:?required}
+    restart: unless-stopped
+    environment:
+      PORT: "3000"
+      API_ORIGIN: http://tooltrack-v03-staging-api:3001
+      WEB_ORIGIN: ${WEB_ORIGIN:?required}
+      # Traefik is the one proxy in front; it records each visitor's address.
+      TRUST_PROXY: "1"
+    expose: ["3000"]
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [application, dokploy-network]
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: dokploy-network
+      traefik.http.routers.ttv03-staging.rule: Host(`tooltrack-staging.49-12-212-170.sslip.io`)
+      traefik.http.routers.ttv03-staging.entrypoints: websecure
+      traefik.http.routers.ttv03-staging.tls.certresolver: letsencrypt
+      traefik.http.routers.ttv03-staging-http.rule: Host(`tooltrack-staging.49-12-212-170.sslip.io`)
+      traefik.http.routers.ttv03-staging-http.entrypoints: web
+      traefik.http.routers.ttv03-staging-http.middlewares: redirect-to-https@file
+      traefik.http.services.ttv03-staging.loadbalancer.server.port: "3000"
+networks:
+  application: {}
+  database:
+    internal: true
+  dokploy-network:
+    external: true
+volumes:
+  postgres_data: {}

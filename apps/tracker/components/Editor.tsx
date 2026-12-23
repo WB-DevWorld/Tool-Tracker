@@ -1,4 +1,5 @@
 'use client'
+import { enabled } from '../lib/features'
 import { useUnsavedGuard } from './useUnsavedGuard'
 
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
@@ -27,6 +28,8 @@ import { TeamFields } from './Team'
 import { departments } from '../lib/views'
 import { checkConflict, conflictCopy } from '../lib/workspace'
 import { canEdit, roleOf } from '../lib/team'
+import { fill, type Draft, type DraftFields } from '../lib/drafts'
+import { FillFromText } from './FillFromText'
 
 type Props = {
   kind: Entry['kind']
@@ -263,6 +266,56 @@ export default function Editor({
   const templates = catalog.templates.filter((t) => t.workspace === workspace)
   const groups = catalog.collections.filter((c) => c.workspace === workspace)
   const hasPayments = !!subscription?.payments.length
+  // Fill from text: `fields` is what the untracked inputs start from. A new
+  // round remounts them, so each keeps what the person typed or takes the
+  // draft's value. `drafted` is what drafts put there, to tell the two apart.
+  const form = useRef<HTMLFormElement>(null)
+  const [prefill, setPrefill] = useState<{
+    round: number
+    terms: number
+    fields: DraftFields
+    drafted: DraftFields
+  }>({ round: 0, terms: 0, fields: {}, drafted: {} })
+  function applyDraft(draft: Draft) {
+    if (kind === 'record') return { filled: [], missing: [] }
+    const data = new FormData(form.current!)
+    const text = (key: string) => String(data.get(key) ?? '')
+    const typed: DraftFields = {
+      website: text('website'),
+      access: text('access'),
+      plan: text('plan'),
+      seats: text('seats'),
+      cycle: text('cycle'),
+      renewal: text('renewal'),
+    }
+    // A variable, range or percentage amount is the person's own choice.
+    const exact = text('basis') === 'Exact'
+    const now: DraftFields = {
+      ...typed,
+      name,
+      category,
+      amount: exact ? text('cost') : 'set',
+      currency: text('currency'),
+    }
+    const result = fill(kind, draft, now, {
+      access: initialAccess ?? 'Free',
+      seats: '1',
+      currency: 'GHS',
+      cycle: 'Monthly',
+      ...prefill.drafted,
+    })
+    const { fields } = result
+    if (fields.name) setName(fields.name)
+    if (fields.category) setCategory(fields.category)
+    setPrefill({
+      round: prefill.round + 1,
+      terms: prefill.terms + (fields.amount ? 1 : 0),
+      fields: { ...now, ...fields },
+      drafted: { ...prefill.drafted, ...fields },
+    })
+    mark(true)
+    return result
+  }
 
   useEffect(() => {
     nameInput.current?.focus()
@@ -417,6 +470,7 @@ export default function Editor({
   return (
     <Modal title={heading} styleName="entry-editor" close={requestClose}>
       <form
+        ref={form}
         onSubmit={submit}
         aria-busy={busy}
         onChangeCapture={() => mark(true)}
@@ -429,6 +483,9 @@ export default function Editor({
         }}
       >
         <div className="ed-scroll">
+          {!entry && kind !== 'record' && (
+            <FillFromText kind={kind} workspace={workspace} apply={applyDraft} />
+          )}
           <fieldset disabled={busy} className="ed-grid">
             {kind === 'subscription' && (
               <label className="label ed-full">
@@ -486,10 +543,11 @@ export default function Editor({
                   <input
                     className="input"
                     name="website"
+                    key={prefill.round}
                     type="url"
                     autoCapitalize="none"
                     maxLength={2048}
-                    defaultValue={tool?.website}
+                    defaultValue={prefill.fields.website ?? tool?.website}
                     placeholder="https://example.com"
                   />
                 </label>
@@ -498,7 +556,8 @@ export default function Editor({
                   <select
                     className="input"
                     name="access"
-                    defaultValue={tool?.access ?? initialAccess ?? 'Free'}
+                    key={prefill.round}
+                    defaultValue={prefill.fields.access ?? tool?.access ?? initialAccess ?? 'Free'}
                   >
                     <option>Free</option>
                     <option>Licensed</option>
@@ -514,8 +573,9 @@ export default function Editor({
                   <input
                     className="input"
                     name="plan"
+                    key={prefill.round}
                     maxLength={100}
-                    defaultValue={subscription?.plan}
+                    defaultValue={prefill.fields.plan ?? subscription?.plan}
                     placeholder="e.g. Professional"
                   />
                 </label>
@@ -524,18 +584,29 @@ export default function Editor({
                   <input
                     className="input"
                     name="seats"
+                    key={prefill.round}
                     type="number"
                     inputMode="numeric"
                     required
                     min={1}
                     step={1}
-                    defaultValue={subscription?.seats ?? 1}
+                    defaultValue={prefill.fields.seats ?? subscription?.seats ?? 1}
                   />
                 </label>
-                <PlanTerms initial={subscription} />
+                <PlanTerms
+                  key={prefill.terms}
+                  initial={subscription}
+                  amount={prefill.terms ? prefill.fields.amount : undefined}
+                  money={prefill.terms ? (prefill.fields.currency as Money) : undefined}
+                />
                 <label className="label">
                   Billing cycle
-                  <select className="input" name="cycle" defaultValue={subscription?.cycle ?? 'Monthly'}>
+                  <select
+                    className="input"
+                    name="cycle"
+                    key={prefill.round}
+                    defaultValue={prefill.fields.cycle ?? subscription?.cycle ?? 'Monthly'}
+                  >
                     <option>Weekly</option>
                     <option>Monthly</option>
                     <option>Quarterly</option>
@@ -552,10 +623,11 @@ export default function Editor({
                   <input
                     className="input"
                     name="renewal"
+                    key={prefill.round}
                     type="date"
                     max="9999-12-31"
                     required
-                    defaultValue={subscription?.renewal}
+                    defaultValue={prefill.fields.renewal ?? subscription?.renewal}
                   />
                 </label>
               </>
@@ -670,7 +742,7 @@ export default function Editor({
                   )}
               </fieldset>
             )}
-            <div className="ed-full">
+            <div className="ed-full" hidden={!enabled.files}>
               <AttachmentPicker
                 files={files.filter((f) => f.workspace === workspace && !f.tint && !f.deleted)}
                 selected={attachments}

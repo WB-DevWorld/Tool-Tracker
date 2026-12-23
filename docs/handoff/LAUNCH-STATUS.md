@@ -1,0 +1,73 @@
+# Tool Tracker launch status
+
+**Target:** 26 December 2026 · **Last updated:** 2026-12-23 11:10 UTC
+
+> The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). A scheduled check refreshes it once an hour until launch, which is the most often the scheduler allows. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
+
+## Readiness
+
+**Not ready for production yet.** The app works for real accounts and its tests pass. The owner chose on 23 December to launch on the production server. That needs an address and off-server backups first, and forgotten passwords can't be reset yet.
+
+| Area | State |
+| --- | --- |
+| App features for real accounts | Done, except file attachments |
+| Staging | Built automatically from `staging` after CI passes. Which commit is live has not been confirmed from here since 21 December |
+| Production | Chosen for launch, not deployed. Waits on an address and backup storage |
+
+## What this team owns
+
+The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI and its staging deployment. Sign-in through AccessLobby and file storage in DonLoft belong to those teams.
+
+## Completed
+
+- Accounts, personal and team workspaces, roles, branches, invitation links and handover of open work
+- Tools, subscriptions, payments, renewals, expenses and CSV import
+- Records, templates, approvals, calendar, insights and in-app reminders
+- Collections, read-only share links, backup and restore
+- Email reminders (PR 58) and Fill from text (PR 59): built, and off until their keys exist
+- Launch fixes (PR 60, which includes PRs 45 and 46): each visitor gets their own sign-in limit, no demo wording for real accounts, a faster first load, and staging deployment files with the email settings
+- Signed-in people see their own name, not a sample profile (PR 61)
+- A production package, `deploy/production-server` (PR 61): rehearsed on a throwaway machine and not deployed
+
+## In progress
+
+- Bringing `main` up to date with `staging`, so production can be installed from it
+
+## Outstanding
+
+- Reset a forgotten password and confirm an email address. Changes sign-in, so the owner approves it, and it needs email sending
+- Delete an account and its data from inside the app
+- File attachments
+- A person's keyboard and screen reader check (EA-008)
+
+## Blocked, waiting on the owner
+
+- Production address and off-server backup storage
+- Email sending account (`SMTP_*` and `MAIL_FROM`)
+- AccessLobby client registration for staging
+- AI key and privacy approval for Fill from text
+
+## Dependencies on other teams
+
+| Team | What we need | What we saw on 23 December | Effect on launch |
+| --- | --- | --- | --- |
+| AccessLobby | A registered Tool Tracker client on staging | Its onboarding guide starts with a signed-in person requesting the app | None. Tool Tracker keeps its own accounts for launch |
+| DonLoft | A way for another app to store and read files for a person | Its API accepts browser sessions only; app identities are listed as not built. Its launch status asks nothing of us | Attachments can't launch on 26 December |
+| Commerce repositories | A time on the shared production server that doesn't overlap | No shared code or data. They plan production updates for the same day | The two updates should not run at the same time |
+
+**What other teams need from us:** nothing found in their repositories.
+
+## Risks
+
+- Without password reset, someone who forgets a password is locked out.
+- No production backup exists until its storage is chosen.
+- The production server is shared with other apps, so free memory must be checked on the day.
+
+## Log
+
+| Time (UTC) | Update |
+| --- | --- |
+| 2026-12-23 11:10 | PR 61 merged after all its checks passed. Read the other repositories again: DonLoft, Medusa and ERPNext now publish launch statuses, and none needs anything from us |
+| 2026-12-23 10:54 | PR 60 merged after all its checks passed; PRs 45 and 46 closed with it. The owner chose to launch on the production server |
+| 2026-12-23 10:53 | The production package was rehearsed on a throwaway machine. Checked 17 screens at phone width: nothing runs off the page. Found and fixed a sample name and photo shown to signed-in people |
+| 2026-12-23 10:38 | Audit finished. On the code in `staging` (e678c36): 106 API, 175 tracker and 26 end-to-end tests pass. Read 11 other repositories. Found and fixed a sign-in limit that all visitors shared, and demo wording shown to real accounts; both are waiting for CI |

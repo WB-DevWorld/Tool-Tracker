@@ -1,0 +1,76 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { AccountError, accountMember, accountsEnabled, currentAccount, signIn, signOut, signUp } from '../lib/account.ts'
+
+function fake(status, body, calls = []) {
+  const fetcher = async (url, init) => {
+    calls.push({ url, init })
+    return new Response(body === undefined ? '' : JSON.stringify(body), { status })
+  }
+  return { fetcher, calls }
+}
+const user = { id: 'u1', name: 'Ama', email: 'ama@example.com', image: null, emailVerified: false }
+
+test('accounts turn on only for the server store', () => {
+  assert.equal(accountsEnabled('server'), true)
+  assert.equal(accountsEnabled(' Server '), true)
+  for (const name of [undefined, '', 'browser', 'servers']) assert.equal(accountsEnabled(name), false)
+})
+
+test('signs in on the same origin and keeps only the public fields', async () => {
+  const { fetcher, calls } = fake(200, { user, token: 'secret' })
+  assert.deepEqual(await signIn(' ama@example.com ', 'pw-12345', fetcher), {
+    id: 'u1',
+    name: 'Ama',
+    email: 'ama@example.com',
+  })
+  assert.equal(calls[0].url, '/api/auth/sign-in/email')
+  assert.equal(calls[0].init.method, 'POST')
+  assert.equal(calls[0].init.credentials, 'same-origin')
+  assert.deepEqual(JSON.parse(calls[0].init.body), { email: 'ama@example.com', password: 'pw-12345' })
+})
+
+test('explains failures in plain words', async () => {
+  await assert.rejects(signIn('a@b.c', 'x', fake(401, { code: 'INVALID_EMAIL_OR_PASSWORD' }).fetcher), {
+    message: 'That email and password do not match an account.',
+  })
+  await assert.rejects(
+    signIn('a@b.c', 'x', fake(429).fetcher),
+    (e) => e instanceof AccountError && e.status === 429,
+  )
+  await assert.rejects(
+    signIn('a@b.c', 'x', async () => {
+      throw new TypeError('offline')
+    }),
+    { status: 0 },
+  )
+  await assert.rejects(signUp('Ama', 'a@b.c', 'short', fake(200, { user }).fetcher), { status: 400 })
+  await assert.rejects(signUp(' ', 'a@b.c', 'long-enough', fake(200, { user }).fetcher), { status: 400 })
+  await assert.rejects(
+    signUp('Ama', 'a@b.c', 'long-enough', fake(422, { code: 'USER_ALREADY_EXISTS' }).fetcher),
+    { message: /already exists/ },
+  )
+})
+
+test('reads the session and signs out', async () => {
+  assert.equal(await currentAccount(fake(200, null).fetcher), undefined)
+  assert.equal((await currentAccount(fake(200, { user, session: {} }).fetcher)).email, 'ama@example.com')
+  const { fetcher, calls } = fake(200, { success: true })
+  await signOut(fetcher)
+  assert.equal(calls[0].url, '/api/auth/sign-out')
+})
+
+test('a signed-out real-user build goes to the welcome page instead of failing', async () => {
+  const { loadFailure } = await import('../lib/account.ts')
+  const signedOut = Object.assign(new Error('Sign in again.'), { status: 401 })
+  assert.equal(loadFailure(signedOut, true), 'welcome')
+  assert.equal(loadFailure(signedOut, false), 'Sign in again.')
+  assert.equal(loadFailure(Object.assign(new Error('Server down'), { status: 503 }), true), 'Server down')
+  assert.match(loadFailure('odd', true), /could not load/)
+})
+
+test('a personal profile is the signed-in person, never the sample one', () => {
+  const me = accountMember({ id: 'u1', name: ' Efua Boateng ', email: 'efua@example.com' })
+  assert.deepEqual([me.id, me.name, me.email], ['u1', 'Efua Boateng', 'efua@example.com'])
+  assert.equal(accountMember().name, 'Your account')
+})

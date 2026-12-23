@@ -1,7 +1,11 @@
 import { Injectable } from '@nestjs/common';
 
 import { PrismaService } from '../prisma/index.js';
-import { Prisma, TargetKind } from '../generated/prisma/client.js';
+import {
+  Prisma,
+  TargetKind,
+  WorkspaceRole,
+} from '../generated/prisma/client.js';
 
 import { kindFromDb, kindToDb, recordActivity } from './activity.js';
 import {
@@ -18,12 +22,9 @@ import {
   unavailable,
 } from './paging.js';
 import { Problem } from './problem.js';
+import { snapshot } from './records.service.js';
+import { type Member, canSee, checkChange, seen } from './access.js';
 import { WorkspacesService } from './workspaces.service.js';
-
-const noRecords = () =>
-  new Problem(422, 'VALIDATION_FAILED', 'Some fields need attention.', [
-    { pointer: '/target/kind', code: 'unsupported' },
-  ]);
 
 @Injectable()
 export class OrganizeService {
@@ -33,11 +34,12 @@ export class OrganizeService {
   ) {}
 
   private async exists(
+    member: Member,
     workspaceId: string,
     kind: TargetKind,
     id: string,
   ): Promise<boolean> {
-    const where = { id, workspaceId };
+    const where = { id, workspaceId, ...seen(member) };
     if (kind === TargetKind.TOOL)
       return !!(await this.prisma.workspaceTool.findFirst({
         where,
@@ -48,11 +50,31 @@ export class OrganizeService {
         where,
         select: { id: true },
       }));
-    return false;
+    return !!(await this.prisma.workspaceRecord.findFirst({
+      where,
+      select: { id: true },
+    }));
+  }
+
+  // Entries a member outside their branch can't see, for the activity feed.
+  private async hidden(workspaceId: string, member: Member) {
+    if (member.role === WorkspaceRole.SUPERVISOR) return [];
+    const where = {
+      workspaceId,
+      NOT: seen(member),
+    };
+    const select = { id: true } as const;
+    const rows = await Promise.all([
+      this.prisma.workspaceTool.findMany({ where, select }),
+      this.prisma.workspaceSubscription.findMany({ where, select }),
+      this.prisma.workspaceRecord.findMany({ where, select }),
+    ]);
+    return rows.flat().map((row) => row.id);
   }
 
   async activity(workspaceId: string, userId: string, query: PageQuery) {
-    await this.workspaces.role(workspaceId, userId);
+    const member = await this.workspaces.member(workspaceId, userId);
+    const hidden = await this.hidden(workspaceId, member);
     const limit = query.limit ?? PAGE_DEFAULT;
     const scope = digest(['activity', userId, workspaceId]).slice(0, 24);
     let after: Prisma.WorkspaceActivityWhereInput = {};
@@ -66,7 +88,13 @@ export class OrganizeService {
       };
     }
     const rows = await this.prisma.workspaceActivity.findMany({
-      where: { workspaceId, ...after },
+      where: {
+        workspaceId,
+        ...after,
+        ...(hidden.length
+          ? { OR: [{ targetId: null }, { targetId: { notIn: hidden } }] }
+          : {}),
+      },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: limit + 1,
     });
@@ -95,11 +123,10 @@ export class OrganizeService {
 
   // A personal mark. Any member who can see the item may mark it.
   async favorite(workspaceId: string, userId: string, input: FavoriteInput) {
-    await this.workspaces.role(workspaceId, userId);
-    if (input.target.kind === 'record') throw noRecords();
+    const member = await this.workspaces.member(workspaceId, userId);
     const targetKind = kindToDb[input.target.kind];
     const targetId = input.target.id;
-    if (!(await this.exists(workspaceId, targetKind, targetId)))
+    if (!(await this.exists(member, workspaceId, targetKind, targetId)))
       throw unavailable();
     const key = { workspaceId, userId, targetKind, targetId };
     if (input.favorite)
@@ -111,6 +138,37 @@ export class OrganizeService {
     else await this.prisma.workspaceFavorite.deleteMany({ where: key });
   }
 
+  // Staff move only unassigned records and their own. A record's history gets
+  // the revision that the move creates, so it has no gaps.
+  private async recordArchived(
+    tx: Prisma.TransactionClient,
+    userId: string,
+    role: WorkspaceRole,
+    id: string,
+    where: Prisma.WorkspaceRecordWhereInput,
+  ) {
+    const record = await tx.workspaceRecord.findFirst({ where });
+    if (!record) return;
+    if (
+      role === WorkspaceRole.STAFF &&
+      record.assigneeId &&
+      record.assigneeId !== userId
+    )
+      throw new Problem(
+        403,
+        'ASSIGNED_ELSEWHERE',
+        'This record is assigned to someone else.',
+      );
+    await tx.workspaceRecordRevision.create({
+      data: {
+        recordId: id,
+        revision: record.revision + 1,
+        actorId: userId,
+        snapshot: snapshot(record, record.assigneeId),
+      },
+    });
+  }
+
   // Archives or restores the whole selection or nothing. Every target must
   // be in this workspace, at the stated revision and in the opposite state.
   async archive(
@@ -119,25 +177,20 @@ export class OrganizeService {
     idempotencyKey: string,
     input: ArchiveInput,
   ) {
-    await this.workspaces.editor(workspaceId, userId);
-    const seen = new Set<string>();
+    const member = await this.workspaces.member(workspaceId, userId);
+    if (member.role === WorkspaceRole.VIEWER) throw new Problem(403);
+    const role = member.role;
+    const listed = new Set<string>();
     for (const [index, target] of input.targets.entries()) {
-      if (target.kind === 'record')
-        throw new Problem(
-          422,
-          'VALIDATION_FAILED',
-          'Some fields need attention.',
-          [{ pointer: `/targets/${index}/kind`, code: 'unsupported' }],
-        );
       const key = `${target.kind}:${target.id.toLowerCase()}`;
-      if (seen.has(key))
+      if (listed.has(key))
         throw new Problem(
           422,
           'VALIDATION_FAILED',
           'Some fields need attention.',
           [{ pointer: `/targets/${index}`, code: 'duplicate' }],
         );
-      seen.add(key);
+      listed.add(key);
     }
     const requestHash = digest([
       'archive',
@@ -180,19 +233,35 @@ export class OrganizeService {
             archivedAt: archive ? null : { not: null },
           };
           const data = { archivedAt, revision: { increment: 1 } };
+          // Out of the member's branch is unknown; someone else's is theirs.
+          const placement = {
+            where: { id: target.id, workspaceId },
+            select: { branch: true, assigneeId: true },
+          };
+          const placed =
+            target.kind === 'tool'
+              ? await tx.workspaceTool.findFirst(placement)
+              : target.kind === 'subscription'
+                ? await tx.workspaceSubscription.findFirst(placement)
+                : await tx.workspaceRecord.findFirst(placement);
+          if (placed && !canSee(member, placed)) throw unavailable();
+          if (placed) checkChange(member, placed);
+          if (target.kind === 'record')
+            await this.recordArchived(tx, userId, role, target.id, where);
           const { count } =
             target.kind === 'tool'
               ? await tx.workspaceTool.updateMany({ where, data })
-              : await tx.workspaceSubscription.updateMany({ where, data });
+              : target.kind === 'subscription'
+                ? await tx.workspaceSubscription.updateMany({ where, data })
+                : await tx.workspaceRecord.updateMany({ where, data });
           if (!count) {
+            const lookup = { where: { id: target.id, workspaceId } };
             const current =
               target.kind === 'tool'
-                ? await tx.workspaceTool.findFirst({
-                    where: { id: target.id, workspaceId },
-                  })
-                : await tx.workspaceSubscription.findFirst({
-                    where: { id: target.id, workspaceId },
-                  });
+                ? await tx.workspaceTool.findFirst(lookup)
+                : target.kind === 'subscription'
+                  ? await tx.workspaceSubscription.findFirst(lookup)
+                  : await tx.workspaceRecord.findFirst(lookup);
             if (!current) throw unavailable();
             if (current.revision !== target.revision) throw new Problem(412);
             throw new Problem(

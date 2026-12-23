@@ -23,10 +23,13 @@ const row = {
   description: '',
   category: 'Scheduling',
   department: null,
+  departments: [] as string[],
   website: null,
   access: 'SUBSCRIPTION',
   status: 'ACTIVE',
   archivedAt: null,
+  assigneeId: null,
+  branch: null,
   createdById: 'u1',
   idempotencyKey: K,
   requestHash: '',
@@ -48,7 +51,7 @@ describe('WorkspacesService', () => {
   const prisma = {
     $transaction: vi.fn(),
     workspaceActivity: { create: vi.fn() },
-    workspaceFavorite: { findMany: vi.fn() },
+    workspaceFavorite: { findMany: vi.fn(), deleteMany: vi.fn() },
     workspace: { findUnique: vi.fn(), create: vi.fn() },
     workspaceMember: { findUnique: vi.fn(), findMany: vi.fn() },
     workspaceTool: {
@@ -57,6 +60,7 @@ describe('WorkspacesService', () => {
       findUnique: vi.fn(),
       create: vi.fn(),
       updateMany: vi.fn(),
+      deleteMany: vi.fn(),
     },
   };
   const service = new WorkspacesService(prisma as unknown as PrismaService);
@@ -70,6 +74,27 @@ describe('WorkspacesService', () => {
     );
   });
 
+  it('deletes only archived tools at the stated revision', async () => {
+    member('STAFF');
+    prisma.workspaceTool.findFirst.mockResolvedValue({
+      revision: 2,
+      archivedAt: null,
+    });
+    expect(await status(service.deleteTool(W, 'u1', T, 2))).toBe(409);
+    expect(await status(service.deleteTool(W, 'u1', T, 1))).toBe(412);
+    prisma.workspaceTool.findFirst.mockResolvedValue({
+      revision: 2,
+      archivedAt: new Date(),
+    });
+    prisma.workspaceTool.deleteMany.mockResolvedValue({ count: 1 });
+    await service.deleteTool(W, 'u1', T, 2);
+    expect(prisma.workspaceFavorite.deleteMany).toHaveBeenCalledWith({
+      where: { workspaceId: W, targetKind: 'TOOL', targetId: T },
+    });
+    member('VIEWER');
+    expect(await status(service.deleteTool(W, 'u1', T, 2))).toBe(403);
+  });
+
   it('shapes a tool for the v2 contract', () => {
     expect(toolBody({ ...row })).toEqual({
       id: T,
@@ -79,9 +104,13 @@ describe('WorkspacesService', () => {
       name: 'Studio calendar',
       description: '',
       category: 'Scheduling',
+      departments: [],
       website: null,
+      createdAt: '2026-12-17T00:00:00.000Z',
       access: 'Subscription',
       status: 'Active',
+      assigneeId: null,
+      branch: null,
     });
   });
 

@@ -1,4 +1,5 @@
 'use client'
+import { enabled } from '../lib/features'
 import { useState, useMemo, useRef, useEffect } from 'react'
 import { FileSpreadsheet, ChevronDown, Check } from 'lucide-react'
 import { Modal } from './Kit'
@@ -312,7 +313,7 @@ export function ExpenseImport({ catalog, workspace, save, close }: Props) {
                 <h3>Start with an expense sheet</h3>
                 <p>
                   Choose a CSV with an Item and Amount column. Match the remaining columns and review the
-                  rows before saving. Use fictional data only.
+                  rows before saving.{enabled.demo && ' Use fictional data only.'}
                 </p>
                 <label className="label">
                   UTF-8 CSV · Up to 500 expenses, 2 MB

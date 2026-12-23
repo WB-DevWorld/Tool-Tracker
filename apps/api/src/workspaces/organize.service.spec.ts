@@ -28,8 +28,22 @@ describe('OrganizeService', () => {
     workspaceTool: { updateMany: vi.fn(), findFirst: vi.fn() },
     workspaceSubscription: { updateMany: vi.fn(), findFirst: vi.fn() },
     workspaceFavorite: { upsert: vi.fn(), deleteMany: vi.fn() },
+    workspaceRecord: { updateMany: vi.fn(), findFirst: vi.fn() },
+    workspaceRecordRevision: { create: vi.fn() },
   };
-  const workspaces = { role: vi.fn(), editor: vi.fn() };
+  const workspaces = {
+    role: vi.fn(),
+    editor: vi.fn(),
+    // The member's role is whatever editor() or role() is set to return.
+    member: vi.fn(async (w: string, u: string) => ({
+      userId: u,
+      role:
+        ((await workspaces.editor(w, u)) as string | undefined) ??
+        ((await workspaces.role(w, u)) as string | undefined) ??
+        'SUPERVISOR',
+      branch: null,
+    })),
+  };
   const service = new OrganizeService(
     prisma as unknown as PrismaService,
     workspaces as unknown as WorkspacesService,
@@ -62,7 +76,7 @@ describe('OrganizeService', () => {
     expect(prisma.workspaceOperation.create).toHaveBeenCalled();
   });
 
-  it('rejects duplicates, records, stale revisions and items already archived', async () => {
+  it('rejects duplicates, stale revisions and items already archived', async () => {
     const target = { kind: 'tool' as const, id: T, revision: 2 };
     expect(
       (
@@ -70,16 +84,6 @@ describe('OrganizeService', () => {
           service.archive(W, 'u1', K, {
             action: 'archive',
             targets: [target, { ...target, id: T.toUpperCase() }],
-          }),
-        )
-      ).getStatus(),
-    ).toBe(422);
-    expect(
-      (
-        await problem(
-          service.archive(W, 'u1', K, {
-            action: 'archive',
-            targets: [{ ...target, kind: 'record' }],
           }),
         )
       ).getStatus(),
@@ -102,6 +106,42 @@ describe('OrganizeService', () => {
       ).code,
     ).toBe('ALREADY_ARCHIVED');
     expect(prisma.workspaceOperation.create).not.toHaveBeenCalled();
+  });
+
+  it('lets staff move only unassigned records and their own to Trash', async () => {
+    const target = { kind: 'record' as const, id: T, revision: 4 };
+    workspaces.editor.mockResolvedValue('STAFF');
+    prisma.workspaceRecord.findFirst.mockResolvedValue({
+      revision: 4,
+      assigneeId: 'u2',
+      values: {},
+      status: 'DRAFT',
+      departments: [],
+      occurrences: [],
+    });
+    expect(
+      (
+        await problem(
+          service.archive(W, 'u1', K, { action: 'archive', targets: [target] }),
+        )
+      ).code,
+    ).toBe('ASSIGNED_ELSEWHERE');
+    expect(prisma.workspaceRecord.updateMany).not.toHaveBeenCalled();
+    prisma.workspaceRecord.findFirst.mockResolvedValue({
+      revision: 4,
+      assigneeId: null,
+      values: {},
+      status: 'DRAFT',
+      departments: [],
+      occurrences: [],
+    });
+    prisma.workspaceRecord.updateMany.mockResolvedValue({ count: 1 });
+    await service.archive(W, 'u1', K, { action: 'archive', targets: [target] });
+    expect(prisma.workspaceRecordRevision.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ recordId: T, revision: 5 }),
+      }),
+    );
   });
 
   it('only marks items that exist in the workspace', async () => {

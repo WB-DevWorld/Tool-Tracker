@@ -1498,6 +1498,30 @@
             "required": false
           },
           {
+            "name": "assignee",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "description": "me, none (the supervisor queue) or a member's user ID."
+          },
+          {
+            "name": "review",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "Open",
+                "Submitted",
+                "Returned",
+                "Approved"
+              ]
+            },
+            "in": "query",
+            "required": false
+          },
+          {
             "name": "cursor",
             "schema": {
               "type": "string"
@@ -1789,6 +1813,214 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/RecordInput"
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Records"
+        ],
+        "operationId": "deleteRecord",
+        "summary": "Delete a record that is in Trash, with its revisions and handovers. Staff may delete only unassigned records and their own.",
+        "responses": {
+          "204": {
+            "description": "Completed without a response body.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "private, no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/P400"
+          },
+          "401": {
+            "$ref": "#/components/responses/P401"
+          },
+          "403": {
+            "$ref": "#/components/responses/P403"
+          },
+          "404": {
+            "$ref": "#/components/responses/P404"
+          },
+          "409": {
+            "$ref": "#/components/responses/P409"
+          },
+          "412": {
+            "$ref": "#/components/responses/P412"
+          },
+          "428": {
+            "$ref": "#/components/responses/P428"
+          },
+          "429": {
+            "$ref": "#/components/responses/P429"
+          },
+          "503": {
+            "$ref": "#/components/responses/P503"
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "recordId",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "If-Match",
+            "schema": {
+              "type": "string",
+              "pattern": "^\"[0-9]+\"$"
+            },
+            "in": "header",
+            "required": true,
+            "description": "Quoted current revision of the target resource or parent aggregate from the last read, e.g. \"5\"."
+          }
+        ]
+      }
+    },
+    "/api/v2/workspaces/{workspaceId}/records/{recordId}/reviews": {
+      "post": {
+        "tags": [
+          "Records"
+        ],
+        "operationId": "reviewRecord",
+        "summary": "Submit a complete record for approval (staff: unassigned or their own), or approve, return or reopen it (supervisors). Return and Reopen need a note. A submitted record cannot change; an approved one keeps its signed content and only its progress and completed rounds move on.",
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Record"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Current strong item revision."
+              },
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "private, no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/P400"
+          },
+          "401": {
+            "$ref": "#/components/responses/P401"
+          },
+          "403": {
+            "$ref": "#/components/responses/P403"
+          },
+          "404": {
+            "$ref": "#/components/responses/P404"
+          },
+          "409": {
+            "$ref": "#/components/responses/P409"
+          },
+          "412": {
+            "$ref": "#/components/responses/P412"
+          },
+          "413": {
+            "$ref": "#/components/responses/P413"
+          },
+          "422": {
+            "$ref": "#/components/responses/P422"
+          },
+          "428": {
+            "$ref": "#/components/responses/P428"
+          },
+          "429": {
+            "$ref": "#/components/responses/P429"
+          },
+          "503": {
+            "$ref": "#/components/responses/P503"
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "recordId",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "If-Match",
+            "schema": {
+              "type": "string",
+              "pattern": "^\"[0-9]+\"$"
+            },
+            "in": "header",
+            "required": true,
+            "description": "Quoted current revision of the target resource or parent aggregate from the last read, e.g. \"5\"."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "Submit",
+                      "Approve",
+                      "Return",
+                      "Reopen"
+                    ]
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 2000
+                  }
+                },
+                "required": [
+                  "action"
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -2827,6 +3059,14 @@
             "required": false
           },
           {
+            "name": "archived",
+            "schema": {
+              "type": "boolean"
+            },
+            "in": "query",
+            "required": false
+          },
+          {
             "name": "cursor",
             "schema": {
               "type": "string"
@@ -2934,7 +3174,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Definition"
+                "$ref": "#/components/schemas/TemplateCreate"
               }
             }
           }
@@ -3014,6 +3254,122 @@
             "required": true
           }
         ]
+      }
+    },
+    "/api/v2/workspaces/{workspaceId}/templates/{templateId}/archived": {
+      "put": {
+        "tags": [
+          "Records"
+        ],
+        "operationId": "archiveTemplate",
+        "summary": "Archive or restore a template (supervisors only). An archived template stays readable but takes no new records.",
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Template"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Current strong item revision."
+              },
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "private, no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/P400"
+          },
+          "401": {
+            "$ref": "#/components/responses/P401"
+          },
+          "403": {
+            "$ref": "#/components/responses/P403"
+          },
+          "404": {
+            "$ref": "#/components/responses/P404"
+          },
+          "409": {
+            "$ref": "#/components/responses/P409"
+          },
+          "412": {
+            "$ref": "#/components/responses/P412"
+          },
+          "422": {
+            "$ref": "#/components/responses/P422"
+          },
+          "428": {
+            "$ref": "#/components/responses/P428"
+          },
+          "429": {
+            "$ref": "#/components/responses/P429"
+          },
+          "503": {
+            "$ref": "#/components/responses/P503"
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "templateId",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "If-Match",
+            "schema": {
+              "type": "string",
+              "pattern": "^\"[0-9]+\"$"
+            },
+            "in": "header",
+            "required": true,
+            "description": "Quoted current revision of the target resource or parent aggregate from the last read, e.g. \"5\"."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "archived": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "archived"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
       }
     },
     "/api/v2/workspaces/{workspaceId}/templates/{templateId}/versions/{version}": {
@@ -4612,6 +4968,414 @@
         },
         "security": []
       }
+    },
+    "/api/v2/workspaces/{workspaceId}/records/{recordId}/payments": {
+      "get": {
+        "tags": [
+          "Records"
+        ],
+        "operationId": "listRecordPayments",
+        "summary": "An expense record's payments, waivers and reversals, newest first.",
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordPaymentPage"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "private, no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/P400"
+          },
+          "401": {
+            "$ref": "#/components/responses/P401"
+          },
+          "403": {
+            "$ref": "#/components/responses/P403"
+          },
+          "404": {
+            "$ref": "#/components/responses/P404"
+          },
+          "429": {
+            "$ref": "#/components/responses/P429"
+          },
+          "503": {
+            "$ref": "#/components/responses/P503"
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "recordId",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "cursor",
+            "schema": {
+              "type": "string"
+            },
+            "in": "query",
+            "required": false
+          },
+          {
+            "name": "limit",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 40
+            },
+            "in": "query",
+            "required": false
+          }
+        ]
+      }
+    },
+    "/api/v2/workspaces/{workspaceId}/records/{recordId}/settlements": {
+      "post": {
+        "tags": [
+          "Records"
+        ],
+        "operationId": "settleRecordPayment",
+        "summary": "Pay toward or waive an expense record's current bill. A settled period moves the record's follow-up on; a one-off bill closes.",
+        "responses": {
+          "201": {
+            "description": "Created.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordPayment"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "private, no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/P400"
+          },
+          "401": {
+            "$ref": "#/components/responses/P401"
+          },
+          "403": {
+            "$ref": "#/components/responses/P403"
+          },
+          "404": {
+            "$ref": "#/components/responses/P404"
+          },
+          "409": {
+            "$ref": "#/components/responses/P409"
+          },
+          "412": {
+            "$ref": "#/components/responses/P412"
+          },
+          "422": {
+            "$ref": "#/components/responses/P422"
+          },
+          "428": {
+            "$ref": "#/components/responses/P428"
+          },
+          "429": {
+            "$ref": "#/components/responses/P429"
+          },
+          "503": {
+            "$ref": "#/components/responses/P503"
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "recordId",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "Idempotency-Key",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "header",
+            "required": true,
+            "description": "Reuse only for an identical request in this workspace by this actor."
+          },
+          {
+            "name": "If-Match",
+            "schema": {
+              "type": "string",
+              "pattern": "^\"[0-9]+\"$"
+            },
+            "in": "header",
+            "required": true,
+            "description": "Quoted current revision of the target resource or parent aggregate from the last read, e.g. \"5\"."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Settlement"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/workspaces/{workspaceId}/records/{recordId}/payments/{paymentId}/reversals": {
+      "post": {
+        "tags": [
+          "Records"
+        ],
+        "operationId": "reverseRecordPayment",
+        "summary": "Reverse the latest entry and return the record's follow-up to the period it paid.",
+        "responses": {
+          "201": {
+            "description": "Created.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordPayment"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "private, no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/P400"
+          },
+          "401": {
+            "$ref": "#/components/responses/P401"
+          },
+          "403": {
+            "$ref": "#/components/responses/P403"
+          },
+          "404": {
+            "$ref": "#/components/responses/P404"
+          },
+          "409": {
+            "$ref": "#/components/responses/P409"
+          },
+          "412": {
+            "$ref": "#/components/responses/P412"
+          },
+          "422": {
+            "$ref": "#/components/responses/P422"
+          },
+          "428": {
+            "$ref": "#/components/responses/P428"
+          },
+          "429": {
+            "$ref": "#/components/responses/P429"
+          },
+          "503": {
+            "$ref": "#/components/responses/P503"
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "recordId",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "paymentId",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "Idempotency-Key",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "header",
+            "required": true,
+            "description": "Reuse only for an identical request in this workspace by this actor."
+          },
+          {
+            "name": "If-Match",
+            "schema": {
+              "type": "string",
+              "pattern": "^\"[0-9]+\"$"
+            },
+            "in": "header",
+            "required": true,
+            "description": "Quoted current revision of the target resource or parent aggregate from the last read, e.g. \"5\"."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Reversal"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/workspaces/{workspaceId}/branches": {
+      "put": {
+        "tags": [
+          "Members"
+        ],
+        "operationId": "setBranches",
+        "summary": "Name the workspace's branches (supervisor). A branch still used by a member or item can't be removed (409 BRANCH_IN_USE).",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "branches"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "branches": {
+                    "type": "array",
+                    "maxItems": 100,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "branches": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/P400"
+          },
+          "401": {
+            "$ref": "#/components/responses/P401"
+          },
+          "403": {
+            "$ref": "#/components/responses/P403"
+          },
+          "404": {
+            "$ref": "#/components/responses/P404"
+          },
+          "409": {
+            "$ref": "#/components/responses/P409"
+          },
+          "422": {
+            "$ref": "#/components/responses/P422"
+          },
+          "429": {
+            "$ref": "#/components/responses/P429"
+          },
+          "503": {
+            "$ref": "#/components/responses/P503"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -4714,6 +5478,31 @@
           "defaultCurrency": {
             "type": "string",
             "pattern": "^[A-Z]{3}$"
+          },
+          "branches": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "you": {
+            "type": "object",
+            "properties": {
+              "role": {
+                "type": "string",
+                "enum": [
+                  "Supervisor",
+                  "Staff",
+                  "Viewer"
+                ]
+              },
+              "branch": {
+                "type": "string"
+              },
+              "department": {
+                "type": "string"
+              }
+            }
           }
         },
         "required": [
@@ -4894,6 +5683,21 @@
               "Active",
               "Inactive"
             ]
+          },
+          "branch": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 80,
+            "description": "One of the workspace's branches, or null for none. Staff and viewers in a branch see only its items and those in no branch."
+          },
+          "assigneeId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Who is responsible. Staff change only unassigned items and their own."
           }
         },
         "required": [
@@ -4983,6 +5787,21 @@
               "Active",
               "Inactive"
             ]
+          },
+          "branch": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 80,
+            "description": "One of the workspace's branches, or null for none. Staff and viewers in a branch see only its items and those in no branch."
+          },
+          "assigneeId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Who is responsible. Staff change only unassigned items and their own."
           }
         },
         "required": [
@@ -5080,6 +5899,21 @@
           "seats": {
             "type": "integer",
             "minimum": 1
+          },
+          "branch": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 80,
+            "description": "One of the workspace's branches, or null for none. Staff and viewers in a branch see only its items and those in no branch."
+          },
+          "assigneeId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Who is responsible. Staff change only unassigned items and their own."
           }
         },
         "required": [
@@ -5204,6 +6038,21 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 31
+          },
+          "branch": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 80,
+            "description": "One of the workspace's branches, or null for none. Staff and viewers in a branch see only its items and those in no branch."
+          },
+          "assigneeId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Who is responsible. Staff change only unassigned items and their own."
           }
         },
         "required": [
@@ -5565,13 +6414,23 @@
               "required": {
                 "type": "boolean"
               },
+              "showWhen": {
+                "$ref": "#/components/schemas/ShowWhen"
+              },
               "kind": {
                 "type": "string",
                 "enum": [
                   "text",
+                  "textarea",
+                  "email",
+                  "time",
+                  "tel",
+                  "url",
                   "number",
-                  "date",
-                  "checkbox"
+                  "percent",
+                  "checkbox",
+                  "link",
+                  "file"
                 ]
               }
             },
@@ -5597,6 +6456,89 @@
               },
               "required": {
                 "type": "boolean"
+              },
+              "showWhen": {
+                "$ref": "#/components/schemas/ShowWhen"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "date"
+                ]
+              },
+              "due": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "label",
+              "required",
+              "kind"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "required": {
+                "type": "boolean"
+              },
+              "showWhen": {
+                "$ref": "#/components/schemas/ShowWhen"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "money"
+                ]
+              },
+              "unit": {
+                "type": "string",
+                "enum": [
+                  "GHS",
+                  "USD",
+                  "EUR",
+                  "GBP",
+                  "NGN"
+                ],
+                "description": "Defaults to GHS."
+              }
+            },
+            "required": [
+              "id",
+              "label",
+              "required",
+              "kind"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "required": {
+                "type": "boolean"
+              },
+              "showWhen": {
+                "$ref": "#/components/schemas/ShowWhen"
               },
               "kind": {
                 "type": "string",
@@ -5625,7 +6567,8 @@
             ],
             "additionalProperties": false
           }
-        ]
+        ],
+        "description": "A field inside a group row, or at the top level. A group row cannot hold a calculation."
       },
       "Group": {
         "type": "object",
@@ -5655,6 +6598,9 @@
             },
             "minItems": 1,
             "maxItems": 25
+          },
+          "showWhen": {
+            "$ref": "#/components/schemas/ShowWhen"
           }
         },
         "required": [
@@ -5679,7 +6625,7 @@
             "items": {
               "oneOf": [
                 {
-                  "$ref": "#/components/schemas/Field"
+                  "$ref": "#/components/schemas/TopField"
                 },
                 {
                   "$ref": "#/components/schemas/Group"
@@ -5688,6 +6634,27 @@
             },
             "minItems": 1,
             "maxItems": 100
+          },
+          "featured": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+                },
+                "maxItems": 10,
+                "uniqueItems": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Top-level, non-group field ids shown on record cards, in order. Omitted or null shows the first two fields."
+          },
+          "recordOnly": {
+            "type": "boolean",
+            "description": "A form changed for one record only. It is kept for that record but never becomes the template's latest version or appears in the template list; staff may make one."
           }
         },
         "required": [
@@ -5734,6 +6701,11 @@
             "type": "string",
             "format": "uuid"
           },
+          "key": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+            "description": "An optional client name, fixed at creation and unique in the workspace (409 TEMPLATE_KEY_TAKEN)."
+          },
           "revision": {
             "type": "integer",
             "minimum": 1
@@ -5767,7 +6739,7 @@
             "items": {
               "oneOf": [
                 {
-                  "$ref": "#/components/schemas/Field"
+                  "$ref": "#/components/schemas/TopField"
                 },
                 {
                   "$ref": "#/components/schemas/Group"
@@ -5776,6 +6748,19 @@
             },
             "minItems": 1,
             "maxItems": 100
+          },
+          "featured": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+            },
+            "maxItems": 10,
+            "uniqueItems": true
+          },
+          "recordOnly": {
+            "type": "boolean",
+            "description": "A form changed for one record only. It is kept for that record but never becomes the template's latest version or appears in the template list; staff may make one."
           }
         },
         "required": [
@@ -5889,6 +6874,16 @@
             "minLength": 1,
             "maxLength": 160
           },
+          "departments": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            },
+            "maxItems": 20,
+            "description": "Every department the record concerns; the first is also department."
+          },
           "templateId": {
             "type": "string",
             "format": "uuid"
@@ -5906,6 +6901,66 @@
               "Draft",
               "Complete"
             ]
+          },
+          "followUp": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FollowUp"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FollowUp"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Follow-up progress kept beside an approved record's signed content."
+          },
+          "occurrences": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Occurrence"
+            },
+            "maxItems": 500
+          },
+          "related": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Target"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The tool, subscription or record this one was logged against."
+          },
+          "assigneeId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The member responsible for the next action. Null is the supervisor queue. Staff may only take a record or leave it unassigned; supervisors may assign any member who is not a viewer. Omit on update to keep the current assignee."
+          },
+          "branch": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 80,
+            "description": "One of the workspace's branches, or null for none. Staff and viewers in a branch see only its items and those in no branch."
           }
         },
         "required": [
@@ -5949,6 +7004,10 @@
             "type": "integer",
             "minimum": 1
           },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
           "updatedAt": {
             "type": "string",
             "format": "date-time"
@@ -5983,6 +7042,16 @@
             "minLength": 1,
             "maxLength": 160
           },
+          "departments": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            },
+            "maxItems": 20,
+            "description": "Every department the record concerns; the first is also department."
+          },
           "templateId": {
             "type": "string",
             "format": "uuid"
@@ -6000,11 +7069,118 @@
               "Draft",
               "Complete"
             ]
+          },
+          "followUp": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FollowUp"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FollowUp"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Follow-up progress kept beside an approved record's signed content."
+          },
+          "occurrences": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Occurrence"
+            },
+            "maxItems": 500
+          },
+          "related": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Target"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The tool, subscription or record this one was logged against."
+          },
+          "assigneeId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The member responsible for the next action. Null is the supervisor queue. Staff may only take a record or leave it unassigned; supervisors may assign any member who is not a viewer. Omit on update to keep the current assignee."
+          },
+          "handovers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Handover"
+            }
+          },
+          "review": {
+            "type": "string",
+            "enum": [
+              "Open",
+              "Submitted",
+              "Returned",
+              "Approved"
+            ]
+          },
+          "reviews": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReviewEvent"
+            }
+          },
+          "ledger": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "entries"
+                ],
+                "properties": {
+                  "entries": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "renewal": {
+                    "type": "string",
+                    "format": "date",
+                    "description": "Where an undated bill stands."
+                  }
+                }
+              }
+            ],
+            "description": "Present when an expense record has payment history."
+          },
+          "branch": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 80,
+            "description": "One of the workspace's branches, or null for none. Staff and viewers in a branch see only its items and those in no branch."
           }
         },
         "required": [
           "id",
           "revision",
+          "createdAt",
           "updatedAt",
           "archivedAt",
           "name",
@@ -6012,7 +7188,15 @@
           "templateId",
           "templateVersion",
           "values",
-          "status"
+          "status",
+          "assigneeId",
+          "handovers",
+          "followUp",
+          "progress",
+          "occurrences",
+          "related",
+          "review",
+          "reviews"
         ],
         "additionalProperties": false
       },
@@ -6652,6 +7836,515 @@
           "period",
           "loggedPayments",
           "loggedReversals"
+        ],
+        "additionalProperties": false
+      },
+      "Handover": {
+        "type": "object",
+        "properties": {
+          "fromUserId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "toUserId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "byUserId": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 160
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "fromUserId",
+          "toUserId",
+          "byUserId",
+          "reason",
+          "at"
+        ],
+        "additionalProperties": false,
+        "description": "A change of assignee. Removing a member, leaving, or becoming a viewer hands their open records to a chosen member or the supervisor queue."
+      },
+      "ShowWhen": {
+        "type": "object",
+        "description": "The field shows only when its source field (a plain field beside it) has this value as text; a checkbox reads \"true\" or \"false\". Hidden values are not stored.",
+        "properties": {
+          "source": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+          },
+          "equals": {
+            "type": "string",
+            "maxLength": 160
+          }
+        },
+        "required": [
+          "source",
+          "equals"
+        ],
+        "additionalProperties": false
+      },
+      "Formula": {
+        "type": "object",
+        "description": "A declarative calculation, never an expression. multiply and percent read two numeric fields; sum and sumProduct total the rows of a group. The server works out the result and ignores any value a client sends for it.",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "multiply",
+              "percent",
+              "sum",
+              "sumProduct"
+            ]
+          },
+          "left": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+          },
+          "right": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+          },
+          "group": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+          }
+        },
+        "required": [
+          "mode",
+          "left"
+        ],
+        "additionalProperties": false
+      },
+      "TopField": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/Field"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "required": {
+                "type": "boolean"
+              },
+              "showWhen": {
+                "$ref": "#/components/schemas/ShowWhen"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "calculation"
+                ]
+              },
+              "unit": {
+                "type": "string",
+                "enum": [
+                  "GHS",
+                  "USD",
+                  "EUR",
+                  "GBP",
+                  "NGN"
+                ],
+                "description": "Defaults to GHS."
+              },
+              "formula": {
+                "$ref": "#/components/schemas/Formula"
+              }
+            },
+            "required": [
+              "id",
+              "label",
+              "required",
+              "kind",
+              "formula"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "FollowUp": {
+        "type": "object",
+        "description": "When the record is next due, how it repeats and how many days early to remind. source is off, manual, event or the id of a date field in the pinned template version.",
+        "properties": {
+          "source": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "string",
+                "enum": [
+                  ""
+                ]
+              }
+            ]
+          },
+          "repeat": {
+            "type": "string",
+            "enum": [
+              "Once",
+              "Daily",
+              "Weekly",
+              "Monthly",
+              "Month end",
+              "Quarterly",
+              "Yearly"
+            ]
+          },
+          "lead": {
+            "type": "integer",
+            "enum": [
+              0,
+              1,
+              3,
+              7,
+              14,
+              30
+            ]
+          },
+          "anchor": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 31
+          },
+          "snooze": {
+            "type": "string",
+            "format": "date"
+          },
+          "closed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "source",
+          "date",
+          "repeat",
+          "lead"
+        ],
+        "additionalProperties": false
+      },
+      "Occurrence": {
+        "type": "object",
+        "description": "A completed round of a repeating record.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "approvedAt": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Milliseconds since the epoch."
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "due": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "string",
+                "enum": [
+                  ""
+                ]
+              }
+            ]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 160
+          },
+          "by": {
+            "type": "string",
+            "maxLength": 160
+          }
+        },
+        "required": [
+          "date",
+          "due",
+          "note",
+          "label"
+        ],
+        "additionalProperties": false
+      },
+      "TemplateCreate": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/TopField"
+                },
+                {
+                  "$ref": "#/components/schemas/Group"
+                }
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 100
+          },
+          "featured": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+                },
+                "maxItems": 10,
+                "uniqueItems": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Top-level, non-group field ids shown on record cards, in order. Omitted or null shows the first two fields."
+          },
+          "key": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+            "description": "An optional client name, fixed at creation and unique in the workspace (409 TEMPLATE_KEY_TAKEN)."
+          },
+          "recordOnly": {
+            "type": "boolean",
+            "description": "A form changed for one record only. It is kept for that record but never becomes the template's latest version or appears in the template list; staff may make one."
+          }
+        },
+        "required": [
+          "name",
+          "fields"
+        ],
+        "additionalProperties": false
+      },
+      "ReviewEvent": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "Submitted",
+              "Returned",
+              "Approved"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "byUserId": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The record revision whose snapshot this decision applies to."
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "state",
+          "note",
+          "byUserId",
+          "revision",
+          "at"
+        ],
+        "additionalProperties": false
+      },
+      "Settlement": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "date",
+          "amount"
+        ],
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^[0-9]+(\\.[0-9]{1,2})?$",
+            "description": "Zero with waive."
+          },
+          "actual": {
+            "type": "string",
+            "pattern": "^[0-9]+(\\.[0-9]{1,2})?$",
+            "description": "This period's bill, when the amount is not exact."
+          },
+          "billBase": {
+            "type": "string",
+            "pattern": "^[0-9]+(\\.[0-9]{1,2})?$",
+            "description": "For a percentage bill, the base it was worked out from."
+          },
+          "waive": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 4000,
+            "description": "Required to waive."
+          }
+        }
+      },
+      "RecordPayment": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "actorId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "amount": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 4000
+          },
+          "reversesId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "recordId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sequence": {
+            "type": "integer"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "Payment",
+              "Waiver",
+              "Reversal"
+            ]
+          },
+          "dueOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "actual": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "waived": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "movedTo": {
+            "type": "string",
+            "format": "date"
+          },
+          "billBase": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "billRate": {
+            "type": "string"
+          },
+          "cycleAtEntry": {
+            "type": "string",
+            "enum": [
+              "Weekly",
+              "Monthly",
+              "Quarterly",
+              "Yearly"
+            ]
+          },
+          "originalAnchor": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "recordId",
+          "createdAt",
+          "actorId",
+          "date",
+          "amount",
+          "sequence",
+          "action"
+        ],
+        "additionalProperties": false,
+        "description": "One line of an expense record's payment history. Nothing is charged or refunded."
+      },
+      "RecordPaymentPage": {
+        "type": "object",
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecordPayment"
+            }
+          },
+          "nextCursor": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "entries"
         ],
         "additionalProperties": false
       }

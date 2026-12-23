@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 
 import { PrismaService } from '../prisma/index.js';
 import {
+  AmountBasis,
   BillingCycle,
   Prisma,
   TargetKind,
@@ -9,6 +10,7 @@ import {
 } from '../generated/prisma/client.js';
 
 import {
+  type AmountBasisName,
   type Cycle,
   PAGE_DEFAULT,
   type SubscriptionInput,
@@ -24,6 +26,13 @@ import {
 } from './paging.js';
 import { recordActivity } from './activity.js';
 import { Problem, type ProblemField } from './problem.js';
+import {
+  canSee,
+  checkAssignee,
+  checkBranch,
+  checkChange,
+  seen,
+} from './access.js';
 import { WorkspacesService } from './workspaces.service.js';
 
 const statusToDb: Record<SubscriptionStatusName, SubscriptionStatus> = {
@@ -49,6 +58,18 @@ const cycleFromDb: Record<BillingCycle, Cycle> = {
   YEARLY: 'Yearly',
 };
 
+const basisToDb: Record<AmountBasisName, AmountBasis> = {
+  Exact: AmountBasis.EXACT,
+  Estimate: AmountBasis.ESTIMATE,
+  Variable: AmountBasis.VARIABLE,
+  Range: AmountBasis.RANGE,
+  Unknown: AmountBasis.UNKNOWN,
+  Percentage: AmountBasis.PERCENTAGE,
+};
+const basisFromDb = Object.fromEntries(
+  Object.entries(basisToDb).map(([name, value]) => [value, name]),
+) as Record<AmountBasis, AmountBasisName>;
+
 const currencies = new Set(Intl.supportedValuesOf('currency'));
 
 // Minor-unit digits for an ISO 4217 currency, or undefined when unknown.
@@ -68,6 +89,9 @@ export function calendarDate(value: string) {
     ? undefined
     : date;
 }
+
+const fixed = (value: Prisma.Decimal, currency: string) =>
+  value.toFixed(currencyDigits(currency) ?? 2);
 
 type SubscriptionRow = Prisma.WorkspaceSubscriptionGetPayload<object>;
 
@@ -92,6 +116,16 @@ export function subscriptionBody(row: SubscriptionRow) {
     plan: row.plan,
     seats: row.seats,
     anchorDay: row.anchorDay,
+    basis: basisFromDb[row.basis],
+    ...(row.upperAmount ? { upper: fixed(row.upperAmount, row.currency) } : {}),
+    ...(row.rate ? { rate: row.rate.toFixed(2) } : {}),
+    ...(row.baseAmount
+      ? { baseAmount: fixed(row.baseAmount, row.currency) }
+      : {}),
+    departments: row.departments,
+    createdAt: row.createdAt.toISOString(),
+    assigneeId: row.assigneeId,
+    branch: row.branch,
   };
 }
 
@@ -113,6 +147,48 @@ export class SubscriptionsService {
       errors.push({ pointer: '/cost/amount', code: 'precision' });
     const renewal = calendarDate(input.renewal);
     if (!renewal) errors.push({ pointer: '/renewal', code: 'invalidDate' });
+    const basis = input.basis ?? 'Exact';
+    const precise = (value: string | undefined, pointer: string) => {
+      if (
+        value !== undefined &&
+        digits !== undefined &&
+        (value.split('.')[1] ?? '').length > digits
+      )
+        errors.push({ pointer, code: 'precision' });
+    };
+    precise(input.upper, '/upper');
+    precise(input.baseAmount, '/baseAmount');
+    let cost = new Prisma.Decimal(input.cost.amount);
+    let upper: Prisma.Decimal | null = null;
+    let rate: Prisma.Decimal | null = null;
+    let baseAmount: Prisma.Decimal | null = null;
+    if (basis === 'Range') {
+      if (input.upper === undefined)
+        errors.push({ pointer: '/upper', code: 'required' });
+      else if (new Prisma.Decimal(input.upper).lt(cost))
+        errors.push({ pointer: '/upper', code: 'belowMinimum' });
+      else upper = new Prisma.Decimal(input.upper);
+    }
+    if (basis === 'Percentage') {
+      if (input.rate === undefined || new Prisma.Decimal(input.rate).lte(0))
+        errors.push({ pointer: '/rate', code: 'required' });
+      if (input.baseAmount === undefined)
+        errors.push({ pointer: '/baseAmount', code: 'required' });
+      if (input.rate !== undefined && input.baseAmount !== undefined) {
+        rate = new Prisma.Decimal(input.rate);
+        baseAmount = new Prisma.Decimal(input.baseAmount);
+        cost = baseAmount
+          .mul(rate)
+          .div(100)
+          .toDecimalPlaces(digits ?? 2, Prisma.Decimal.ROUND_HALF_UP);
+      }
+    }
+    if (basis === 'Unknown') cost = new Prisma.Decimal(0);
+    const departments = [
+      ...new Set(
+        input.departments ?? (input.department ? [input.department] : []),
+      ),
+    ];
     const toolId = input.toolId ?? null;
     if (
       toolId &&
@@ -133,10 +209,15 @@ export class SubscriptionsService {
       name: input.name,
       description: input.description ?? '',
       category: input.category,
-      department: input.department ?? null,
+      department: departments[0] ?? null,
+      departments,
       toolId,
       status: statusToDb[input.status],
-      costAmount: new Prisma.Decimal(input.cost.amount),
+      costAmount: cost,
+      basis: basisToDb[basis],
+      upperAmount: upper,
+      rate,
+      baseAmount,
       currency: input.cost.currency,
       cycle: cycleToDb[input.cycle],
       renewal,
@@ -150,11 +231,12 @@ export class SubscriptionsService {
     userId: string,
     query: SubscriptionListQuery,
   ) {
-    await this.workspaces.role(workspaceId, userId);
+    const member = await this.workspaces.member(workspaceId, userId);
     const limit = query.limit ?? PAGE_DEFAULT;
     const sort = query.sort ?? 'modified';
     const filters: Prisma.WorkspaceSubscriptionWhereInput[] = [
       { workspaceId },
+      seen(member),
       { archivedAt: query.archived ? { not: null } : null },
     ];
     if (query.q)
@@ -251,9 +333,9 @@ export class SubscriptionsService {
   }
 
   async get(workspaceId: string, userId: string, id: string) {
-    await this.workspaces.role(workspaceId, userId);
+    const member = await this.workspaces.member(workspaceId, userId);
     const row = await this.prisma.workspaceSubscription.findFirst({
-      where: { id, workspaceId },
+      where: { id, workspaceId, ...seen(member) },
     });
     if (!row) throw unavailable();
     return row;
@@ -265,8 +347,13 @@ export class SubscriptionsService {
     idempotencyKey: string,
     input: SubscriptionInput,
   ) {
-    await this.workspaces.editor(workspaceId, userId);
-    const data = await this.fields(workspaceId, input);
+    const member = await this.workspaces.member(workspaceId, userId);
+    checkChange(member, { assigneeId: null });
+    const data = {
+      ...(await this.fields(workspaceId, input)),
+      branch: input.branch ?? null,
+      assigneeId: input.assigneeId ?? null,
+    };
     const requestHash = digest({
       ...data,
       costAmount: data.costAmount.toString(),
@@ -294,6 +381,8 @@ export class SubscriptionsService {
     if (earlier) return earlier;
     try {
       return await this.prisma.$transaction(async (tx) => {
+        await checkBranch(tx, workspaceId, member, data.branch);
+        await checkAssignee(tx, workspaceId, member, data.assigneeId);
         const row = await tx.workspaceSubscription.create({
           data: {
             ...data,
@@ -329,19 +418,36 @@ export class SubscriptionsService {
     expectedRevision: number,
     input: SubscriptionInput,
   ) {
-    await this.workspaces.editor(workspaceId, userId);
+    const member = await this.workspaces.member(workspaceId, userId);
+    checkChange(member, { assigneeId: null });
     const current = await this.prisma.workspaceSubscription.findFirst({
       where: { id, workspaceId },
     });
-    if (!current) throw unavailable();
+    if (!current || !canSee(member, current)) throw unavailable();
+    checkChange(member, current);
     if (current.revision !== expectedRevision) throw new Problem(412);
-    const data = await this.fields(workspaceId, input);
+    const branch = input.branch === undefined ? current.branch : input.branch;
+    const assigneeId =
+      input.assigneeId === undefined ? current.assigneeId : input.assigneeId;
+    const data = {
+      ...(await this.fields(workspaceId, input)),
+      branch,
+      assigneeId,
+    };
     // Setting a new renewal date explicitly also sets a new anchor day.
     const anchorDay =
       data.renewal.getTime() === current.renewal.getTime()
         ? current.anchorDay
         : data.renewal.getUTCDate();
     const count = await this.prisma.$transaction(async (tx) => {
+      await checkBranch(tx, workspaceId, member, branch, current.branch);
+      await checkAssignee(
+        tx,
+        workspaceId,
+        member,
+        assigneeId,
+        current.assigneeId,
+      );
       const result = await tx.workspaceSubscription.updateMany({
         where: { id, workspaceId, revision: expectedRevision },
         data: { ...data, anchorDay, revision: { increment: 1 } },
@@ -355,5 +461,54 @@ export class SubscriptionsService {
     });
     if (!count) throw new Problem(412);
     return this.get(workspaceId, userId, id);
+  }
+
+  async remove(
+    workspaceId: string,
+    userId: string,
+    id: string,
+    expectedRevision: number,
+  ) {
+    const member = await this.workspaces.member(workspaceId, userId);
+    checkChange(member, { assigneeId: null });
+    await this.prisma.$transaction(async (tx) => {
+      const row = await tx.workspaceSubscription.findFirst({
+        where: { id, workspaceId },
+        select: {
+          revision: true,
+          archivedAt: true,
+          branch: true,
+          assigneeId: true,
+          _count: { select: { payments: true } },
+        },
+      });
+      if (!row || !canSee(member, row)) throw unavailable();
+      checkChange(member, row);
+      if (row.revision !== expectedRevision) throw new Problem(412);
+      if (!row.archivedAt)
+        throw new Problem(
+          409,
+          'NOT_ARCHIVED',
+          'Move the subscription to Trash before deleting it.',
+        );
+      if (row._count.payments)
+        throw new Problem(
+          409,
+          'HAS_PAYMENTS',
+          'A subscription with payment history stays in Trash so its records are kept.',
+        );
+      const { count } = await tx.workspaceSubscription.deleteMany({
+        where: { id, workspaceId, revision: expectedRevision },
+      });
+      if (!count) throw new Problem(412);
+      await tx.workspaceFavorite.deleteMany({
+        where: {
+          workspaceId,
+          targetKind: TargetKind.SUBSCRIPTION,
+          targetId: id,
+        },
+      });
+      await recordActivity(tx, workspaceId, userId, 'subscription.deleted');
+    });
   }
 }

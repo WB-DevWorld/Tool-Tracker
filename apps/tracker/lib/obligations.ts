@@ -8,6 +8,7 @@ import {
   type Catalog,
 } from './tracker.ts'
 import { amountTypes, type AmountBasis, hasPartial, latestEntry, percentageCost } from './finance.ts'
+import { enabled } from './features.ts'
 import { activeRecord, scheduleOf, isDate, putSchedule } from './schedule.ts'
 import { canEdit, identity, reviewState, visibleToMember } from './team.ts'
 
@@ -99,8 +100,11 @@ export function expensePlan(row: RecordItem): Subscription {
     payments: previous?.payments ?? [],
   }
 }
+// Payments need the Expenses view, which a build may leave off
+// (lib/features.ts).
 export function canPayExpense(row: RecordItem) {
   return (
+    enabled.view('expenses') &&
     isExpense(row) &&
     activeRecord(row) &&
     !scheduleOf(row).closed &&

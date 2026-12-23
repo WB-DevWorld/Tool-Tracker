@@ -1,4 +1,5 @@
 'use client'
+import { enabled } from '../lib/features'
 import { useActionFocus } from './Kit'
 import { useEffect, useState, useRef, type ReactNode } from 'react'
 import {
@@ -73,7 +74,8 @@ import Editor from './Editor'
 import Detail from './Detail'
 import SharePanel from './SharePanel'
 import './tracker.css'
-import { Team, Explore } from './Team'
+import { Team, Explore, type TeamServer } from './Team'
+import { type Account, accountMember } from '../lib/account'
 import { roleOf, identity, canEdit, reviewState } from '../lib/team'
 import { isolate, mergeScope, scoped, pinEvidence, planProtected } from '../lib/workspace'
 import { chargeLabel } from '../lib/finance'
@@ -112,6 +114,10 @@ type Props = {
   commit: (items: Item[], action: string, catalog?: Catalog) => Promise<void>
   switchSpace: (w: Workspace) => void
   notify: (s: string) => void
+  // Real-user builds: team membership changes on the server.
+  team?: TeamServer
+  // Real-user builds: who is signed in.
+  account?: Account
 }
 type Dialog = {
   version?: string
@@ -189,8 +195,41 @@ function csv(rows: Entry[], title: string) {
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 30000)
 }
+type Preview = { name: string; tools: { name: string; category: string }[] }
+// Real-user builds read the link from the server, so it works for anyone,
+// signed in or not.
+function useSharedCollection(token: string) {
+  const [state, set] = useState<{ loading: boolean; safe?: Preview }>({ loading: true })
+  useEffect(() => {
+    let live = true
+    fetch('/api/v2/shared-collections/' + encodeURIComponent(token), { credentials: 'omit' })
+      .then((r) => (r.ok ? (r.json() as Promise<Preview>) : undefined))
+      .catch(() => undefined)
+      .then((safe) => live && set({ loading: false, safe }))
+    return () => {
+      live = false
+    }
+  }, [token])
+  return state
+}
 export function CollectionPreview({ catalog, token }: { catalog: Catalog; token: string }) {
-  const safe = collectionPublic(catalog, token)
+  return enabled.demo ? (
+    <PreviewBody safe={collectionPublic(catalog, token)} local />
+  ) : (
+    <ServerPreview token={token} />
+  )
+}
+function ServerPreview({ token }: { token: string }) {
+  const { loading, safe } = useSharedCollection(token)
+  return loading ? (
+    <main className="recipient" aria-busy>
+      <p>Loading…</p>
+    </main>
+  ) : (
+    <PreviewBody safe={safe} />
+  )
+}
+function PreviewBody({ safe, local = false }: { safe?: Preview; local?: boolean }) {
   return (
     <main className="recipient">
       <header>
@@ -202,8 +241,11 @@ export function CollectionPreview({ catalog, token }: { catalog: Catalog; token:
       <h1>{safe?.name || 'Collection unavailable'}</h1>
       <p>
         {safe
-          ? 'Read-only preview · Tool names and categories only. This local link works in the original browser.'
-          : 'This link was revoked or created in another browser.'}
+          ? 'Read-only preview · Tool names and categories only.' +
+            (local ? ' This local link works in the original browser.' : '')
+          : local
+            ? 'This link was revoked or created in another browser.'
+            : 'This link was revoked or does not exist.'}
       </p>
       {safe?.tools.map((x, i) => (
         <div className="metric" key={i}>
@@ -229,14 +271,17 @@ export default function Tracker({
   notify,
   commit,
   switchSpace,
+  team,
+  account,
 }: Props) {
   const catalog = data.catalog!
   const whole = isolate(catalog, workspace)
   const local = scoped(whole)
   const readOnly = roleOf(local) === 'Viewer',
     manager = roleOf(local) === 'Supervisor'
-  const person = identity(local)
-  const profileName = localStorage.getItem('tt03-name') || 'Alex Morgan'
+  const person = !enabled.demo && !local.team ? accountMember(account) : identity(local)
+  // The demo's sample person can be renamed in Preferences.
+  const profileName = enabled.demo ? localStorage.getItem('tt03-name') || 'Alex Morgan' : person.name
   const ledger = ledgerRows(local.entries)
   const [undoImport, setUndoImport] = useState<Entry[]>([])
   const [query, setQuery] = useState<Query>(emptyQuery)
@@ -866,13 +911,20 @@ export default function Tracker({
         </span>
         <span>
           <b>{spaces[workspace]}</b>
-          <small>{workspace === 'team' ? person.role + ' · Demo' : 'Personal · Local'}</small>
+          <small>
+            {workspace === 'team'
+              ? (whole.team || enabled.demo ? person.role : 'Not set up') + (enabled.demo ? ' · Demo' : '')
+              : enabled.demo
+                ? 'Personal · Local'
+                : 'Personal'}
+          </small>
         </span>
         <ChevronsUpDown size={17} />
       </button>
       <nav aria-label="Workspace">
         {nav
           .filter(([k]) => workspace === 'team' || !['team', 'explore'].includes(k))
+          .filter(([k]) => enabled.view(k))
           .map(([key, name, Glyph]) => (
             <button
               key={key}
@@ -898,6 +950,7 @@ export default function Tracker({
             </button>
           ))}
       </nav>
+{enabled.collections && (
       <nav className="pinned" aria-label="Collections">
         <div className="navtitle row">
           Collections
@@ -921,12 +974,15 @@ export default function Tracker({
           <button onClick={() => startCollection()}>Create a collection</button>
         )}
       </nav>
+      )}
       <div className="bottomside">
         <nav aria-label="Workspace options">
-          <button onClick={() => go('files')}>
-            <Paperclip />
-            DonLoft files
-          </button>
+          {enabled.files && (
+            <button onClick={() => go('files')}>
+              <Paperclip />
+              DonLoft files
+            </button>
+          )}
           <button onClick={() => go('bin')} aria-current={inTrash ? 'page' : undefined}>
             <Trash2 />
             Trash
@@ -1116,7 +1172,7 @@ export default function Tracker({
             />
           )}
           {special && view === 'team' && workspace === 'team' && (
-            <Team catalog={whole} update={update} open={open} />
+            <Team catalog={whole} update={update} open={open} server={team} />
           )}
           {special && view === 'explore' && workspace === 'team' && (
             <Explore catalog={whole} update={update} />
@@ -1125,7 +1181,7 @@ export default function Tracker({
             <div className="panel empty">
               <p>Switch to your team workspace to continue.</p>
               <button className="btn" onClick={() => switchSpace('team')}>
-                Switch to Studio North
+                Switch to {spaces.team}
               </button>
             </div>
           )}
@@ -1314,7 +1370,7 @@ export default function Tracker({
                       </Icon>
                     ) : (
                       <>
-                        {manager && (
+                        {manager && enabled.collections && (
                           <Icon label="Collect selected" onClick={() => adjust('Collect', ids)}>
                             <FolderPlus />
                           </Icon>
@@ -1429,14 +1485,18 @@ export default function Tracker({
           {menu.key === 'new' && (
             <>
               {menuButton('Add tool', <Boxes />, () => add('tool'))}
-              {menuButton('Add subscription', <CreditCard />, () => add('subscription'))}
-              {menuButton('New expense', <ReceiptText />, () => {
-                setMenu(undefined)
-                createExpense()
-              })}
-              {menuButton('New record', <ClipboardList />, () => add('record'))}
-              <hr />
-              {manager && menuButton('New collection', <FolderPlus />, () => startCollection())}
+              {enabled.kind('subscription') &&
+                menuButton('Add subscription', <CreditCard />, () => add('subscription'))}
+              {enabled.kind('record') &&
+                menuButton('New expense', <ReceiptText />, () => {
+                  setMenu(undefined)
+                  createExpense()
+                })}
+              {enabled.kind('record') && menuButton('New record', <ClipboardList />, () => add('record'))}
+              {enabled.collections && <hr />}
+              {enabled.collections &&
+                manager &&
+                menuButton('New collection', <FolderPlus />, () => startCollection())}
             </>
           )}
           {menu.key === 'sort' &&
@@ -1453,7 +1513,7 @@ export default function Tracker({
           {menu.key === 'workspace' && (
             <>
               <small>Switch workspace</small>
-              {(['team', 'personal'] as const).map((w) =>
+              {(['team', 'personal'] as const).filter((w) => enabled.teamWorkspace || w === 'personal').map((w) =>
                 menuButton(
                   spaces[w],
                   w === workspace ? <Check /> : w === 'team' ? <Building2 /> : <UserRound />,
@@ -1468,9 +1528,11 @@ export default function Tracker({
           {menu.key === 'profile' && (
             <>
               <b className="pop-name">{person.id === 'alex' ? profileName : person.name}</b>
-              <small>{workspace === 'personal' ? 'Personal' : person.role} · Local sample</small>
+              <small>{workspace === 'personal' ? 'Personal' : person.role}
+                {enabled.demo ? ' · Local sample' : ''}
+              </small>
               {menuButton('Profile & appearance', <SlidersHorizontal />, () => modal('Profile'))}
-              {menuButton('Connections', <Link2 />, () => modal('Connections'))}
+              {enabled.connections && menuButton('Connections', <Link2 />, () => modal('Connections'))}
               <hr />
               {menuButton('Settings', <Settings />, () => modal('Settings'))}
               {manager && menuButton('Activity', <Activity />, () => modal('Activity'))}
@@ -1508,11 +1570,13 @@ export default function Tracker({
                   popupRow.status === 'Active' &&
                   menuButton('Record payment', <CalendarCheck />, () => modal('payment', popupRow.id))}
                 {popupRow.kind === 'tool' &&
+                  enabled.kind('subscription') &&
                   menuButton('Add subscription', <CreditCard />, () => add('subscription', popupRow.id))}
                 {menuButton(popupRow.favorite ? 'Remove star' : 'Star', <Star />, () =>
                   toggle(popupRow),
                 )}
                 {manager &&
+                  enabled.collections &&
                   menuButton('Add to collection', <FolderPlus />, () =>
                     adjust('Collect', [popupRow.id]),
                   )}
@@ -1632,6 +1696,7 @@ export default function Tracker({
       )}
       {dlg && ['Profile', 'Connections', 'Help'].includes(dlg.kind) && (
         <Preferences
+          person={person}
           workspace={workspace}
           rows={rows}
           close={close}
@@ -1751,9 +1816,11 @@ export default function Tracker({
                     </label>
                   ))}
                 </div>
+                {enabled.sharing && (
+                <>
                 <label className="row share-toggle">
                   <input type="checkbox" name="shared" defaultChecked={c?.shared} />
-                  Enable local read-only link
+                  {enabled.demo ? 'Enable local read-only link' : 'Enable read-only link'}
                 </label>
                 <small>
                   Only tool names and categories appear in the preview. Clearing this box revokes the
@@ -1762,7 +1829,7 @@ export default function Tracker({
                 {c?.shared && (
                   <div className="share-links">
                     <a className="text-btn" href={'#/collection-preview/' + c.shareId}>
-                      Open local link
+                      {enabled.demo ? 'Open local link' : 'Open link'}
                     </a>
                     <button
                       type="button"
@@ -1770,13 +1837,15 @@ export default function Tracker({
                       onClick={() =>
                         navigator.clipboard
                           ?.writeText(new URL('#/collection-preview/' + c.shareId, location.href).href)
-                          .then(() => notify('Local link copied'))
+                          .then(() => notify(enabled.demo ? 'Local link copied' : 'Link copied'))
                           .catch(() => warn('Open the link and copy its address.'))
                       }
                     >
                       Copy link
                     </button>
                   </div>
+                )}
+                </>
                 )}
                 <footer>
                   {c && (
@@ -1800,7 +1869,7 @@ export default function Tracker({
             )}
             {manager && dlg.kind === 'Delete collection' && c && (
               <>
-                <p>Remove {c.name} and revoke its local link? All items will stay in your workspace.</p>
+                <p>Remove {c.name} and revoke its {enabled.demo ? 'local ' : ''}link? All items will stay in your workspace.</p>
                 <footer>
                   <button className="btn" onClick={close}>
                     Cancel
@@ -1888,7 +1957,10 @@ export default function Tracker({
                   )}
                   <div>
                     <b>{profileName}</b>
-                    <small>Sample profile · {spaces[workspace]}</small>
+                    <small>
+                      {enabled.demo ? 'Sample profile · ' : ''}
+                      {spaces[workspace]}
+                    </small>
                   </div>
                 </div>
                 <div className="metric">
@@ -1910,19 +1982,23 @@ export default function Tracker({
                 <button className="wide metric" onClick={() => modal('Profile')}>
                   Profile and appearance <ChevronRight size={17} />
                 </button>
-                <button className="wide metric" onClick={() => modal('Connections')}>
-                  Connections <ChevronRight size={17} />
-                </button>
-                <button className="wide metric" onClick={() => go('files')}>
-                  DonLoft files · Local preview
-                  <ChevronRight size={17} />
-                </button>
-                {manager && (
+                {enabled.connections && (
+                  <button className="wide metric" onClick={() => modal('Connections')}>
+                    Connections <ChevronRight size={17} />
+                  </button>
+                )}
+                {enabled.files && (
+                  <button className="wide metric" onClick={() => go('files')}>
+                    DonLoft files · Local preview
+                    <ChevronRight size={17} />
+                  </button>
+                )}
+                {manager && enabled.backup && (
                   <button className="wide metric" onClick={() => modal('Backup')}>
                     Backup and restore <ArchiveRestore size={17} />
                   </button>
                 )}
-                {manager && workspace === 'team' && (
+                {manager && workspace === 'team' && enabled.demo && (
                   <button className="wide metric" onClick={() => modal('resetDemo')}>
                     Reset Studio North demo <ResetIcon size={17} />
                   </button>
@@ -1933,11 +2009,15 @@ export default function Tracker({
                     <ChevronRight size={17} />
                   </button>
                 )}
-                <h3>Local review</h3>
-                <p>
-                  Anyone using this browser profile can reopen your workspace. Clearing site data deletes
-                  changes. Use test data only. AccessLobby and DonLoft are not connected.
-                </p>
+                {enabled.demo && (
+                  <>
+                    <h3>Local review</h3>
+                    <p>
+                      Anyone using this browser profile can reopen your workspace. Clearing site data
+                      deletes changes. Use test data only. AccessLobby and DonLoft are not connected.
+                    </p>
+                  </>
+                )}
                 <small>
                   {offline ? 'Offline shell is ready.' : 'Offline shell is not confirmed yet.'} Use
                   Install app or Add to Home Screen if available.

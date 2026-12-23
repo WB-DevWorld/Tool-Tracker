@@ -37,7 +37,15 @@ describe('MembersService', () => {
     },
     workspaceActivity: { create: vi.fn() },
   };
-  const workspaces = { role: vi.fn() };
+  const workspaces = {
+    role: vi.fn(),
+    member: vi.fn(async (w: string, u: string) => ({
+      userId: u,
+      role:
+        ((await workspaces.role(w, u)) as string | undefined) ?? 'SUPERVISOR',
+      branch: null,
+    })),
+  };
   const service = new MembersService(
     prisma as unknown as PrismaService,
     workspaces as unknown as WorkspacesService,
@@ -73,7 +81,8 @@ describe('MembersService', () => {
     prisma.$queryRaw.mockResolvedValue([{ userId: 'u1' }]);
     prisma.workspaceMember.findUnique.mockResolvedValue({ role: 'SUPERVISOR' });
     expect(
-      (await problem(service.changeRole(W, 'u1', 'u1', 'Staff'))).code,
+      (await problem(service.changeRole(W, 'u1', 'u1', { role: 'Staff' })))
+        .code,
     ).toBe('LAST_SUPERVISOR');
     expect((await problem(service.remove(W, 'u1', 'u1'))).code).toBe(
       'LAST_SUPERVISOR',
@@ -84,26 +93,35 @@ describe('MembersService', () => {
 
   it('keeps personal workspaces to one member and staff out of member admin', async () => {
     prisma.workspace.findUniqueOrThrow.mockResolvedValue({ kind: 'PERSONAL' });
-    expect((await problem(service.invite(W, 'u1', 'Staff'))).code).toBe(
-      'PERSONAL_WORKSPACE',
-    );
+    expect(
+      (await problem(service.invite(W, 'u1', { role: 'Staff' }))).code,
+    ).toBe('PERSONAL_WORKSPACE');
     workspaces.role.mockResolvedValue('STAFF');
     expect(
-      (await problem(service.changeRole(W, 'u2', 'u3', 'Viewer'))).getStatus(),
+      (
+        await problem(service.changeRole(W, 'u2', 'u3', { role: 'Viewer' }))
+      ).getStatus(),
     ).toBe(403);
   });
 
   it('stores only a hash of the invitation token', async () => {
     prisma.workspaceInvitation.create.mockImplementation(({ data }) => ({
       id: 'i1',
+      createdAt: new Date(),
       ...data,
     }));
-    const invitation = await service.invite(W, 'u1', 'Viewer');
+    const invitation = await service.invite(W, 'u1', {
+      role: 'Viewer',
+      name: 'Ama',
+      email: 'Ama@Example.com',
+    });
     const stored = prisma.workspaceInvitation.create.mock.calls[0][0].data;
     expect(invitation.token).toHaveLength(43);
     expect(stored.tokenHash).toHaveLength(64);
     expect(stored.tokenHash).not.toContain(invitation.token);
     expect(stored.role).toBe('VIEWER');
+    expect(stored.email).toBe('ama@example.com');
+    expect(invitation).toMatchObject({ name: 'Ama', role: 'Viewer' });
   });
 
   it('treats used, revoked and expired invitations as unknown', async () => {

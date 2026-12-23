@@ -41,6 +41,8 @@ export type Base = {
   created?: number
   departments?: string[]
   assignee?: string
+  // Assignment changes, kept so earlier attribution stays readable after a handover.
+  handovers?: import('./team.ts').Handover[]
   branch?: string
   pins?: Record<string, string>
   relatedId?: string

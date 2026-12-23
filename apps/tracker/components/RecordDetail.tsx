@@ -23,6 +23,7 @@ import { type Item, id, when } from '../lib/types'
 import { Logo, calendar, relative } from './Overview'
 import { Modal, Icon, TypeIcon } from './Kit'
 import { RecordValues } from './RecordFields'
+import { EmailChoiceSection } from './ReminderEmails'
 export function RecordDetail({
   row,
   catalog,
@@ -162,6 +163,9 @@ export function RecordDetail({
             </p>
           )}
           <ScheduleDetail row={row} save={saveRecord} readOnly={!operational} />
+          {!['off', 'event'].includes(scheduleOf(row).source) && (
+            <EmailChoiceSection target={{ id: row.id, kind: 'record', workspace: row.workspace }} />
+          )}
           {bill && (
             <section className="expense-finance">
               <div className="metric">
@@ -221,6 +225,9 @@ export function RecordDetail({
               {calendar(row.renewal)} {row.status === 'Active' ? ' · ' + relative(row.renewal) : ''}
             </b>
           </div>
+          {row.status === 'Active' && (
+            <EmailChoiceSection target={{ id: row.id, kind: 'subscription', workspace: row.workspace }} />
+          )}
           {!readOnly && row.status === 'Active' && (
             <button className="btn primary wide record-pay" onClick={() => set(true)}>
               <CalendarCheck />

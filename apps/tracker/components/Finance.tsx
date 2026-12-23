@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { enabled } from '../lib/features'
 import type { Receipt } from '../lib/finance'
 import type { Item } from '../lib/types'
 import { useUnsavedGuard } from './useUnsavedGuard'
@@ -43,13 +44,23 @@ const hint: Partial<Record<AmountBasis, string>> = {
   Percentage: 'The base is a planning figure. Confirm the bill before recording a payment.',
 }
 
-export function PlanTerms({ initial }: { initial?: Subscription }) {
+export function PlanTerms({
+  initial,
+  amount,
+  money: chosen,
+}: {
+  initial?: Subscription
+  // An exact price and its currency to start from, for a new subscription.
+  amount?: string
+  money?: Money
+}) {
   const [basis, setBasis] = useState<AmountBasis>(initial?.basis ?? 'Exact')
-  const [currency, changeCurrency] = useState<Money>(initial?.currency ?? 'GHS')
+  const [currency, changeCurrency] = useState<Money>(chosen ?? initial?.currency ?? 'GHS')
   const [base, setBase] = useState(String(initial?.baseAmount ?? ''))
   const [rate, setRate] = useState(String(initial?.rate ?? ''))
   const [flat, setFlat] = useState(
-    String(initial?.basis === 'Unknown' || initial?.basis === 'Percentage' ? '' : (initial?.cost ?? '')),
+    amount ??
+      String(initial?.basis === 'Unknown' || initial?.basis === 'Percentage' ? '' : (initial?.cost ?? '')),
   )
   let forecast = ''
   if (basis === 'Percentage' && base && rate) {
@@ -67,7 +78,7 @@ export function PlanTerms({ initial }: { initial?: Subscription }) {
           <select
             name="currency"
             className="input"
-            defaultValue={initial?.currency ?? 'GHS'}
+            defaultValue={chosen ?? initial?.currency ?? 'GHS'}
             disabled={!!initial?.payments.length}
             onChange={(e) => changeCurrency(e.target.value as Money)}
           >
@@ -241,7 +252,7 @@ export function PaymentForm({ row, save, close, files = [] }: PaymentProps & { c
         </div>
         <strong>{chargeLabel(row)}</strong>
       </div>
-      <p>Save a local entry. No money moves.</p>
+      <p>{enabled.demo ? 'Save a local entry. No money moves.' : 'Records the payment in your account. No money moves.'}</p>
       <form
         className="pay-form finance-form"
         onChange={() => {
@@ -403,6 +414,7 @@ export function PaymentForm({ row, save, close, files = [] }: PaymentProps & { c
             placeholder={waive ? 'Why is the rest waived?' : 'Payment reference'}
           />
         </label>
+        {enabled.files && (
         <label className="label">
           Supporting file · DonLoft preview (optional)
           <select
@@ -429,6 +441,7 @@ export function PaymentForm({ row, save, close, files = [] }: PaymentProps & { c
                 : 'Add a file in DonLoft to use it here.'}
           </small>
         </label>
+        )}
         <div className="finance-preview" aria-live="polite">
           {preview}
         </div>

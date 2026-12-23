@@ -8,15 +8,24 @@ import {
   Param,
   Patch,
   Post,
+  Put,
+  Query,
   UseFilters,
 } from '@nestjs/common';
 
 import { Session } from '@thallesp/nestjs-better-auth';
 import type { UserSession } from '@thallesp/nestjs-better-auth';
 
-import { AcceptInput, RoleInput, WorkspaceInput } from './dto.js';
+import {
+  AcceptInput,
+  InvitationInput,
+  MemberInput,
+  BranchesInput,
+  MemberRemovalQuery,
+  WorkspaceInput,
+} from './dto.js';
 import { MembersService, workspaceBody } from './members.service.js';
-import { body, uuid } from './pipes.js';
+import { body, query, uuid } from './pipes.js';
 import { ProblemFilter } from './problem.js';
 
 // Organization workspaces: creation, members, roles and invitation links.
@@ -51,13 +60,27 @@ export class MembersController {
     @Session() session: UserSession,
     @Param('workspaceId', uuid) workspaceId: string,
     @Param('userId') memberId: string,
-    @Body(body) input: RoleInput,
+    @Body(body) input: MemberInput,
   ) {
     return this.members.changeRole(
       workspaceId,
       session.user.id,
       memberId,
-      input.role,
+      input,
+    );
+  }
+
+  @Put('workspaces/:workspaceId/branches')
+  @Header('Cache-Control', 'private, no-store')
+  branches(
+    @Session() session: UserSession,
+    @Param('workspaceId', uuid) workspaceId: string,
+    @Body(body) input: BranchesInput,
+  ) {
+    return this.members.setBranches(
+      workspaceId,
+      session.user.id,
+      input.branches,
     );
   }
 
@@ -67,8 +90,14 @@ export class MembersController {
     @Session() session: UserSession,
     @Param('workspaceId', uuid) workspaceId: string,
     @Param('userId') memberId: string,
+    @Query(query) options: MemberRemovalQuery,
   ) {
-    await this.members.remove(workspaceId, session.user.id, memberId);
+    await this.members.remove(
+      workspaceId,
+      session.user.id,
+      memberId,
+      options.handTo,
+    );
   }
 
   @Post('workspaces/:workspaceId/invitations')
@@ -77,9 +106,9 @@ export class MembersController {
   invite(
     @Session() session: UserSession,
     @Param('workspaceId', uuid) workspaceId: string,
-    @Body(body) input: RoleInput,
+    @Body(body) input: InvitationInput,
   ) {
-    return this.members.invite(workspaceId, session.user.id, input.role);
+    return this.members.invite(workspaceId, session.user.id, input);
   }
 
   @Get('workspaces/:workspaceId/invitations')

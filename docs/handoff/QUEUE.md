@@ -4,17 +4,32 @@ Take the first unfinished item after confirming it still applies. One PR at a ti
 
 ## Now
 
-- [ ] Package `apps/tracker` for staging alongside the existing stack. **owner** (deployment configuration, needs a staging server)
+- [x] Package `apps/tracker` for staging alongside the existing stack (2026-12-21): staging serves the tracker and its API, and deploys the staging branch once CI passes.
 
 ## Next
 
-- [ ] Server store in `apps/tracker` (`lib/store.ts`) backed by `/api/v2`, switchable per feature.
-- [ ] Sign-in in `apps/tracker` through the existing Better Auth endpoints. Needs a server build or reverse proxy instead of the static export.
-- [ ] Collections, shares and attachments under `/api/v2`. **owner** (schema)
-- [ ] Expense register and import. **owner** (schema)
-- [ ] Templates, records, revisions and approvals. **owner** (schema)
-- [ ] Calendar, reminders and reporting.
-- [ ] Retire `apps/web` once every capability is covered.
+- [x] Server store in `apps/tracker` (`lib/serverStore.ts`) backed by `/api/v2`, switched on per feature in `lib/features.ts`.
+- [x] Sign-in in `apps/tracker` through the existing Better Auth endpoints, behind the tracker's reverse proxy. Moving to AccessLobby sign-in waits on a registered staging client (see `docs/identity`).
+- [x] Collections under `/api/v2`, on in real-user builds (2026-12-22): only the owner (a supervisor) creates, changes and deletes them; a listed collection lets members add tools they can work on and take back their own.
+- [x] Read-only share links for collections under `/api/v2`, on in real-user builds (2026-12-22).
+- [ ] Attachments and file shares: they can keep file details, but the files themselves wait on the owner's DonLoft setup.
+- [x] Expense payments on records under `/api/v2`, with the tracker's Expenses view on in real-user builds (2026-12-22). Payment history keeps the subscription ledger's rules; each line moves the record's follow-up.
+- [x] Expense import: CSV rows become ordinary expense records, so it needs no new tables. It is on in real-user builds (2026-12-22).
+- [x] Templates, records and revisions under `/api/v2`, with assignees and handover of open work when a member leaves, is removed or becomes a viewer (2026-12-21).
+- [x] Record approvals (submit, return, approve, reopen) under `/api/v2` (2026-12-22), used by the tracker's team workspace.
+- [x] Template field types, conditions and calculations match the tracker's template editor (2026-12-21).
+- [x] Records in Trash and favourites, template archive and featured fields under `/api/v2` (2026-12-21).
+- [x] Record follow-ups, departments, related items and template keys under `/api/v2` (2026-12-21).
+- [x] Connect the tracker's Records and Templates views to `/api/v2` in real-user builds (2026-12-21). Expense payments and record approvals stay demo-only until their APIs land.
+- [x] Branches, member branch and department, and assignees on tools and subscriptions under `/api/v2`. Staff and viewers see only their branch and unbranched items, and staff change only unassigned items and their own (2026-12-22).
+- [x] Team workspace in the tracker's real-user builds, backed by the person's organization workspace: start or join a team, invitation links, access, branches, removal with handover, team items and approvals (2026-12-22). Invitations are links; email delivery waits for an email provider.
+- [x] Backup and restore in real-user builds (2026-12-22). Restoring on the server moves items missing from the backup to Trash and keeps payment and approval history, which can't be undone.
+- [x] Calendar, in-app reminders and reporting in real-user builds (2026-12-22): they read follow-ups that the server keeps (date, repeat, lead time, snooze), so nothing stays only in the browser.
+- [x] Email reminders (2026-12-22): each person turns them on and picks days (at most 5 before the due date and 3 after) for everything they are responsible for, and can choose no emails or other days for any one reminder. Sent over SMTP once `SMTP_HOST` and `MAIL_FROM` are set; off until then.
+- [x] Fill from text (2026-12-23): paste a receipt, invoice or email and AI fills in the add form for tools and subscriptions. Off until `ANTHROPIC_API_KEY` is set.
+- [ ] Turn Fill from text on in staging: pass `ANTHROPIC_API_KEY` to the API in the deployment settings. **owner** (key and cost)
+- [ ] AI spend history, a monthly budget and admin switches. Needs new tables. **owner**
+- [ ] Retire `apps/web` once every capability is covered. **owner** (goes with the production plan)
 
 ## Completed 2026-12-17
 

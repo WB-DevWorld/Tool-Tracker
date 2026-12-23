@@ -14,16 +14,22 @@ import {
   Lightbulb,
   Download,
   CheckCircle2,
+  Mail,
 } from 'lucide-react'
 import { Modal } from './Kit'
+import { EmailDefaultsForm } from './ReminderEmails'
+import { enabled } from '../lib/features'
 import { spaces } from '../lib/seed'
 import type { Workspace } from '../lib/types'
 import type { Entry } from '../lib/tracker'
+import type { Member } from '../lib/team'
 import './public.css'
 
 type Theme = 'light' | 'dark' | 'system'
-type Page = 'Profile' | 'Connections' | 'Help'
+type Page = 'Profile' | 'Reminders' | 'Connections' | 'Help'
 type Prefs = {
+  // Who is signed in, in real-user builds.
+  person?: Member
   workspace: Workspace
   close: () => void
   rows?: Entry[]
@@ -33,6 +39,7 @@ type Prefs = {
 }
 const pages = [
   ['Profile', UserRound],
+  ['Reminders', Mail],
   ['Connections', Blocks],
   ['Help', HelpCircle],
 ] as const
@@ -77,9 +84,9 @@ export function useAppearance() {
   }, [])
 }
 
-export function Preferences({ workspace, close, notify, section = 'Profile', rows = [], go }: Prefs) {
+export function Preferences({ workspace, close, notify, person, section = 'Profile', rows = [], go }: Prefs) {
   const [page, setPage] = useState<Page>(section)
-  const [name, setName] = useState(() => read('tt03-name') || 'Alex Morgan')
+  const [name, setName] = useState(() => (enabled.demo ? read('tt03-name') || 'Alex Morgan' : (person?.name ?? '')))
   const [theme, setTheme] = useState(savedAppearance)
   const [error, warn] = useState('')
   const active = rows.filter((x) => x.workspace === workspace && !x.deleted)
@@ -88,9 +95,9 @@ export function Preferences({ workspace, close, notify, section = 'Profile', row
     go?.(path)
   }
   function save() {
-    if (!name.trim()) return warn('Enter a display name.')
+    if (enabled.demo && !name.trim()) return warn('Enter a display name.')
     try {
-      localStorage.setItem('tt03-name', name.trim())
+      if (enabled.demo) localStorage.setItem('tt03-name', name.trim())
       localStorage.setItem('tt03-theme', theme)
       applyTheme(theme)
       close()
@@ -102,7 +109,7 @@ export function Preferences({ workspace, close, notify, section = 'Profile', row
   return (
     <Modal title="Preferences" close={close} styleName="tt-prefs">
       <nav className="tt-prefs-tabs" aria-label="Preferences">
-        {pages.map(([label, Icon]) => (
+        {pages.filter(([label]) => label !== 'Connections' || enabled.connections).map(([label, Icon]) => (
           <button key={label} aria-pressed={page === label} onClick={() => setPage(label)}>
             <Icon size={17} />
             {label}
@@ -127,29 +134,34 @@ export function Preferences({ workspace, close, notify, section = 'Profile', row
                 .toUpperCase() || '?'}
             </span>
             <div>
-              <b>{spaces[workspace]}</b>
+              <b>{enabled.demo ? spaces[workspace] : name}</b>
               <small>
-                Local profile · {active.length} {active.length === 1 ? 'entry' : 'entries'}
+                {enabled.demo ? 'Local profile' : person?.email || spaces[workspace]} · {active.length} {active.length === 1 ? 'entry' : 'entries'}
               </small>
             </div>
           </div>
-          <label className="label">
-            Display name
-            <input
-              className="input"
-              maxLength={48}
-              autoComplete="off"
-              value={name}
-              onChange={(e) => {
-                warn('')
-                setName(e.target.value)
-              }}
-              required
-            />
-          </label>
-          <small className="tt-prefs-tip">
-            Use a sample name. This label applies to this browser and leaves team roles unchanged.
-          </small>
+          {enabled.demo && (
+            <>
+              <label className="label">
+                Display name
+                <input
+                  className="input"
+                  maxLength={48}
+                  autoComplete="off"
+                  value={name}
+                  onChange={(e) => {
+                    warn('')
+                    setName(e.target.value)
+                  }}
+                  required
+                />
+              </label>
+              <small className="tt-prefs-tip">
+                Use a sample name. This label applies to this browser and leaves team roles
+                unchanged.
+              </small>
+            </>
+          )}
           <fieldset className="tt-prefs-theme">
             <legend>Appearance</legend>
             <div>
@@ -183,6 +195,7 @@ export function Preferences({ workspace, close, notify, section = 'Profile', row
           </footer>
         </form>
       )}
+      {page === 'Reminders' && <EmailDefaultsForm notify={notify} />}
       {page === 'Help' && <Help open={go ? visit : undefined} />}
       {page === 'Connections' && <Connections entries={active} open={go ? visit : undefined} />}
     </Modal>
@@ -211,7 +224,7 @@ const help = [
   ],
   [
     'Find an upcoming commitment',
-    'Compare your schedule with the amount actually paid. Recording a payment updates this demo only. It never charges an account.',
+    'Compare your schedule with the amount actually paid. Recording a payment never charges an account.',
     'calendar',
     'Open calendar',
   ],
@@ -240,10 +253,14 @@ const help = [
     '',
   ],
 ] as const
+// Tips for parts a real-user build does not have yet, or that only describe
+// the browser-only demo, are left out there.
+const DEMO_ONLY = new Set(['Work with files', 'Protect local data'])
 function Help({ open }: { open?: (path: string) => void }) {
+  const tips = help.filter(([title, , path]) => (enabled.demo || !DEMO_ONLY.has(title)) && (!path || enabled.view(path)))
   return (
     <div className="tt-prefs-help">
-      {help.map(([title, description, path, action]) => (
+      {tips.map(([title, description, path, action]) => (
         <details key={title}>
           <summary>{title}</summary>
           <p>{description}</p>

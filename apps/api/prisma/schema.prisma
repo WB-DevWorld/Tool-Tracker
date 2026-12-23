@@ -1,4 +1,3 @@
-
 generator client {
   provider     = "prisma-client"
   output       = "../src/generated/prisma"
@@ -38,10 +37,10 @@ model Category {
 }
 
 model Tool {
-  id          String     @id @default(uuid()) @db.Uuid
+  id String @id @default(uuid()) @db.Uuid
 
   //Scaler ID no FK
-  userId      String
+  userId String
 
   name        String
   description String?
@@ -49,9 +48,9 @@ model Tool {
   accessType  AccessType
 
   // Internal Tool Management relationship.
-  categoryId  String   @db.Uuid
-  category    Category @relation(fields: [categoryId],references: [id], onDelete: Restrict)
-  toolTags    ToolTag[]
+  categoryId String    @db.Uuid
+  category   Category  @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  toolTags   ToolTag[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -60,19 +59,18 @@ model Tool {
   @@index([userId, accessType])
   @@index([userId, categoryId])
   @@index([userId, updatedAt])
-
   @@map("tools")
 }
 
 model Tag {
-  id        String   @id @default(uuid()) @db.Uuid
+  id        String    @id @default(uuid()) @db.Uuid
   // The migration enforces case-insensitive name uniqueness.
   name      String
-  slug      String   @unique
+  slug      String    @unique
   kind      TagKind
-  isSystem  Boolean  @default(false)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  isSystem  Boolean   @default(false)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
   toolTags  ToolTag[]
 
   @@map("tags")
@@ -90,18 +88,18 @@ model ToolTag {
 }
 
 model Collection {
-  id          String               @id @default(uuid()) @db.Uuid
-  userId      String
-  name        String
-  description String?
-  visibility  CollectionVisibility @default(PRIVATE)
+  id                 String               @id @default(uuid()) @db.Uuid
+  userId             String
+  name               String
+  description        String?
+  visibility         CollectionVisibility @default(PRIVATE)
   // Owner settings for a public collection: others may add tools, and
   // signed-in readers may comment. Only the owner removes tools.
-  allowContributions Boolean @default(false)
-  commentsEnabled    Boolean @default(false)
-  createdAt   DateTime             @default(now())
-  updatedAt   DateTime             @updatedAt
-  comments    CollectionComment[]
+  allowContributions Boolean              @default(false)
+  commentsEnabled    Boolean              @default(false)
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
+  comments           CollectionComment[]
 
   @@index([userId])
   @@map("collections")
@@ -223,16 +221,24 @@ model Workspace {
   defaultCurrency String        @default("USD") @db.Char(3)
   // Set only on a personal workspace: each person has at most one.
   personalOwnerId String?       @unique
+  // Branches entries and members can belong to. Staff and viewers in a
+  // branch see only that branch's entries and those in no branch.
+  branches        String[]      @default([]) @db.VarChar(80)
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
 
-  members       WorkspaceMember[]
-  tools         WorkspaceTool[]
-  subscriptions WorkspaceSubscription[]
-  activity      WorkspaceActivity[]
-  favorites     WorkspaceFavorite[]
-  operations    WorkspaceOperation[]
-  invitations   WorkspaceInvitation[]
+  members            WorkspaceMember[]
+  tools              WorkspaceTool[]
+  subscriptions      WorkspaceSubscription[]
+  activity           WorkspaceActivity[]
+  favorites          WorkspaceFavorite[]
+  operations         WorkspaceOperation[]
+  invitations        WorkspaceInvitation[]
+  templates          WorkspaceTemplate[]
+  records            WorkspaceRecord[]
+  collections        WorkspaceCollection[]
+  reminderEmails     ReminderEmailSetting[]
+  reminderEmailsSent ReminderEmailDelivery[]
 
   @@map("workspaces")
 }
@@ -242,6 +248,9 @@ model WorkspaceMember {
   // Scalar user ID; the auth module owns users.
   userId      String
   role        WorkspaceRole
+  // One of the workspace's branches, or null for none.
+  branch      String?       @db.VarChar(80)
+  department  String?       @db.VarChar(160)
   createdAt   DateTime      @default(now())
   workspace   Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
@@ -251,24 +260,29 @@ model WorkspaceMember {
 }
 
 model WorkspaceTool {
-  id             String            @id @default(uuid()) @db.Uuid
-  workspaceId    String            @db.Uuid
-  workspace      Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  revision       Int               @default(1)
-  name           String            @db.VarChar(160)
-  description    String            @default("") @db.VarChar(4000)
-  category       String            @db.VarChar(160)
-  department     String?           @db.VarChar(160)
-  website        String?           @db.VarChar(2048)
+  id             String                  @id @default(uuid()) @db.Uuid
+  workspaceId    String                  @db.Uuid
+  workspace      Workspace               @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  revision       Int                     @default(1)
+  name           String                  @db.VarChar(160)
+  description    String                  @default("") @db.VarChar(4000)
+  category       String                  @db.VarChar(160)
+  department     String?                 @db.VarChar(160)
+  // Every department that uses the tool, the primary one first.
+  departments    String[]                @default([]) @db.VarChar(160)
+  website        String?                 @db.VarChar(2048)
   access         AccessType
   status         TrackerToolStatus
+  // Who is responsible, and which branch it belongs to (null: none).
+  assigneeId     String?
+  branch         String?                 @db.VarChar(80)
   archivedAt     DateTime?
   createdById    String
   // Replays of POST with the same Idempotency-Key return the first result.
-  idempotencyKey String            @db.Uuid
-  requestHash    String            @db.Char(64)
-  createdAt      DateTime          @default(now())
-  updatedAt      DateTime          @updatedAt
+  idempotencyKey String                  @db.Uuid
+  requestHash    String                  @db.Char(64)
+  createdAt      DateTime                @default(now())
+  updatedAt      DateTime                @updatedAt
   subscriptions  WorkspaceSubscription[]
 
   @@unique([workspaceId, createdById, idempotencyKey])
@@ -293,31 +307,41 @@ enum BillingCycle {
 // An agreement the workspace pays for. It can stand alone or point at one tool
 // in the same workspace. Cost is per billing cycle for the whole agreement.
 model WorkspaceSubscription {
-  id             String             @id @default(uuid()) @db.Uuid
-  workspaceId    String             @db.Uuid
-  workspace      Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  toolId         String?            @db.Uuid
-  tool           WorkspaceTool?     @relation(fields: [toolId], references: [id], onDelete: SetNull)
-  revision       Int                @default(1)
-  name           String             @db.VarChar(160)
-  description    String             @default("") @db.VarChar(4000)
-  category       String             @db.VarChar(160)
-  department     String?            @db.VarChar(160)
+  id             String                @id @default(uuid()) @db.Uuid
+  workspaceId    String                @db.Uuid
+  workspace      Workspace             @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  toolId         String?               @db.Uuid
+  tool           WorkspaceTool?        @relation(fields: [toolId], references: [id], onDelete: SetNull)
+  revision       Int                   @default(1)
+  name           String                @db.VarChar(160)
+  description    String                @default("") @db.VarChar(4000)
+  category       String                @db.VarChar(160)
+  department     String?               @db.VarChar(160)
   status         SubscriptionStatus
-  costAmount     Decimal            @db.Decimal(20, 6)
-  currency       String             @db.Char(3)
+  costAmount     Decimal               @db.Decimal(20, 6)
+  currency       String                @db.Char(3)
+  // How certain the cost is. For PERCENTAGE, cost is rate × baseAmount;
+  // for RANGE, cost is the minimum and upperAmount the maximum.
+  basis          AmountBasis           @default(EXACT)
+  upperAmount    Decimal?              @db.Decimal(20, 6)
+  rate           Decimal?              @db.Decimal(7, 2)
+  baseAmount     Decimal?              @db.Decimal(20, 6)
+  departments    String[]              @default([]) @db.VarChar(160)
   cycle          BillingCycle
-  renewal        DateTime           @db.Date
+  renewal        DateTime              @db.Date
   // Day of month the schedule keeps after a short month.
   anchorDay      Int
-  plan           String             @db.VarChar(160)
+  plan           String                @db.VarChar(160)
   seats          Int
+  // Who is responsible, and which branch it belongs to (null: none).
+  assigneeId     String?
+  branch         String?               @db.VarChar(80)
   archivedAt     DateTime?
   createdById    String
-  idempotencyKey String             @db.Uuid
-  requestHash    String             @db.Char(64)
-  createdAt      DateTime           @default(now())
-  updatedAt      DateTime           @updatedAt
+  idempotencyKey String                @db.Uuid
+  requestHash    String                @db.Char(64)
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
   payments       SubscriptionPayment[]
   renewals       SubscriptionRenewal[]
 
@@ -344,6 +368,21 @@ model SubscriptionPayment {
   reverses       SubscriptionPayment?  @relation("Reversal", fields: [reversesId], references: [id], onDelete: Cascade)
   reversedBy     SubscriptionPayment?  @relation("Reversal")
   reason         String?               @db.VarChar(160)
+  // Order within the subscription's ledger, assigned under the revision lock.
+  sequence       Int                   @default(0)
+  action         LedgerAction          @default(PAYMENT)
+  // Settlement details: the period paid, the bill for that period, any
+  // waived remainder and where the schedule moved once it was settled.
+  dueOn          DateTime?             @db.Date
+  actualAmount   Decimal?              @db.Decimal(20, 6)
+  waivedAmount   Decimal?              @db.Decimal(20, 6)
+  movedTo        DateTime?             @db.Date
+  billBase       Decimal?              @db.Decimal(20, 6)
+  billRate       Decimal?              @db.Decimal(7, 2)
+  cycleAtEntry   BillingCycle?
+  originalAnchor Int?
+  planName       String?               @db.VarChar(160)
+  planLabel      String?               @db.VarChar(160)
   renewal        SubscriptionRenewal?
   // Null for a payment recorded as part of a renewal request.
   idempotencyKey String?               @db.Uuid
@@ -433,6 +472,11 @@ model WorkspaceInvitation {
   workspaceId  String        @db.Uuid
   workspace    Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   role         WorkspaceRole
+  // Who the link is meant for, and where they start; shown to supervisors.
+  name         String        @default("") @db.VarChar(80)
+  email        String?       @db.VarChar(254)
+  branch       String?       @db.VarChar(80)
+  department   String?       @db.VarChar(160)
   tokenHash    String        @unique @db.Char(64)
   createdById  String
   expiresAt    DateTime
@@ -443,4 +487,316 @@ model WorkspaceInvitation {
 
   @@index([workspaceId, createdAt])
   @@map("workspace_invitations")
+}
+
+enum AmountBasis {
+  EXACT
+  ESTIMATE
+  VARIABLE
+  RANGE
+  UNKNOWN
+  PERCENTAGE
+}
+
+enum LedgerAction {
+  PAYMENT
+  WAIVER
+  REVERSAL
+}
+
+// A form definition. The template ID is stable; each published version is an
+// immutable copy of its fields, so older records keep the layout they used.
+model WorkspaceTemplate {
+  id             String    @id @default(uuid()) @db.Uuid
+  workspaceId    String    @db.Uuid
+  workspace      Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  revision       Int       @default(1)
+  version        Int       @default(1)
+  name           String    @db.VarChar(160)
+  // An optional client name for the template, fixed at creation and unique in
+  // the workspace, so a starter template keeps the name the tracker knows it by.
+  key            String?   @db.VarChar(64)
+  // Made for a single record's own form: kept for that record, never listed.
+  recordOnly     Boolean   @default(false)
+  archivedAt     DateTime?
+  createdById    String
+  idempotencyKey String    @db.Uuid
+  requestHash    String    @db.Char(64)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  versions WorkspaceTemplateVersion[]
+  records  WorkspaceRecord[]
+
+  @@unique([workspaceId, key])
+  @@unique([workspaceId, createdById, idempotencyKey])
+  @@index([workspaceId, updatedAt, id])
+  @@map("workspace_templates")
+}
+
+model WorkspaceTemplateVersion {
+  templateId     String            @db.Uuid
+  template       WorkspaceTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  version        Int
+  name           String            @db.VarChar(160)
+  fields         Json
+  // Top-level field ids shown on record cards, in order. Null shows the first two.
+  featured       Json?
+  // A form changed for one record only. It never becomes the latest version.
+  recordOnly     Boolean           @default(false)
+  createdById    String
+  // Replays of POST .../versions with the same key return the first result.
+  idempotencyKey String            @db.Uuid
+  requestHash    String            @db.Char(64)
+  createdAt      DateTime          @default(now())
+
+  @@id([templateId, version])
+  @@unique([templateId, createdById, idempotencyKey])
+  @@map("workspace_template_versions")
+}
+
+enum RecordStatus {
+  DRAFT
+  COMPLETE
+}
+
+// Where a record is in its approval: Open (never submitted), Submitted
+// (waiting for a supervisor), Returned (changes asked) or Approved.
+enum ReviewState {
+  OPEN
+  SUBMITTED
+  RETURNED
+  APPROVED
+}
+
+// One filled-in form. Values are validated against the pinned template version.
+model WorkspaceRecord {
+  id              String            @id @default(uuid()) @db.Uuid
+  workspaceId     String            @db.Uuid
+  workspace       Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  templateId      String            @db.Uuid
+  template        WorkspaceTemplate @relation(fields: [templateId], references: [id], onDelete: NoAction)
+  templateVersion Int
+  revision        Int               @default(1)
+  name            String            @db.VarChar(160)
+  description     String            @default("") @db.VarChar(4000)
+  category        String            @db.VarChar(160)
+  department      String?           @db.VarChar(160)
+  // Every department the record concerns; the first is also department.
+  departments     String[]          @default([]) @db.VarChar(160)
+  values          Json
+  status          RecordStatus
+  // When the record is next due, how it repeats and how early to remind
+  // (followups.ts). Null lets the tracker work it out from the values.
+  followUp        Json?
+  // Follow-up progress kept beside an approved record's signed content.
+  progress        Json?
+  // Completed rounds of a repeating record, oldest first.
+  occurrences     Json              @default("[]")
+  // The tool, subscription or record this one was logged against.
+  relatedKind     TargetKind?
+  relatedId       String?           @db.Uuid
+  // The member responsible for the next action. Null means the supervisor queue.
+  assigneeId      String?
+  // The branch it belongs to (null: none).
+  branch          String?           @db.VarChar(80)
+  archivedAt      DateTime?
+  createdById     String
+  idempotencyKey  String            @db.Uuid
+  requestHash     String            @db.Char(64)
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  // The latest review decision, kept here so the approval queue is one query.
+  review ReviewState @default(OPEN)
+
+  revisions WorkspaceRecordRevision[]
+  handovers WorkspaceRecordHandover[]
+  reviews   WorkspaceRecordReview[]
+  payments  WorkspaceRecordPayment[]
+
+  @@unique([workspaceId, createdById, idempotencyKey])
+  @@index([workspaceId, updatedAt, id])
+  @@index([workspaceId, assigneeId])
+  @@index([workspaceId, review])
+  @@map("workspace_records")
+}
+
+// Append-only history: one snapshot per saved revision.
+model WorkspaceRecordRevision {
+  recordId  String          @db.Uuid
+  record    WorkspaceRecord @relation(fields: [recordId], references: [id], onDelete: Cascade)
+  revision  Int
+  actorId   String
+  snapshot  Json
+  createdAt DateTime        @default(now())
+
+  @@id([recordId, revision])
+  @@map("workspace_record_revisions")
+}
+
+// Who handed a record's next action to whom, and why. Kept so attribution
+// stays readable after a member leaves or loses edit access.
+model WorkspaceRecordHandover {
+  id         String          @id @default(uuid()) @db.Uuid
+  recordId   String          @db.Uuid
+  record     WorkspaceRecord @relation(fields: [recordId], references: [id], onDelete: Cascade)
+  fromUserId String?
+  toUserId   String?
+  byUserId   String
+  reason     String          @db.VarChar(160)
+  createdAt  DateTime        @default(now())
+
+  @@index([recordId, createdAt])
+  @@map("workspace_record_handovers")
+}
+
+// Append-only approval history. A submission names the record revision
+// whose snapshot was submitted, so later edits cannot change what was signed.
+model WorkspaceRecordReview {
+  id        String          @id @default(uuid()) @db.Uuid
+  recordId  String          @db.Uuid
+  record    WorkspaceRecord @relation(fields: [recordId], references: [id], onDelete: Cascade)
+  state     ReviewState
+  note      String          @default("") @db.VarChar(2000)
+  byUserId  String
+  revision  Int
+  createdAt DateTime        @default(now())
+
+  @@index([recordId, createdAt])
+  @@map("workspace_record_reviews")
+}
+
+// One line of an expense record's payment ledger. The rules are a
+// subscription's (ledger.ts); the schedule they move is the record's
+// follow-up (expenses.ts).
+model WorkspaceRecordPayment {
+  id             String                  @id @default(uuid()) @db.Uuid
+  recordId       String                  @db.Uuid
+  record         WorkspaceRecord         @relation(fields: [recordId], references: [id], onDelete: Cascade)
+  actorId        String
+  date           DateTime                @db.Date
+  amount         Decimal                 @db.Decimal(20, 6)
+  currency       String                  @db.Char(3)
+  note           String                  @default("") @db.VarChar(4000)
+  reversesId     String?                 @unique @db.Uuid
+  reverses       WorkspaceRecordPayment? @relation("RecordReversal", fields: [reversesId], references: [id], onDelete: Cascade)
+  reversedBy     WorkspaceRecordPayment? @relation("RecordReversal")
+  reason         String?                 @db.VarChar(160)
+  sequence       Int
+  action         LedgerAction            @default(PAYMENT)
+  dueOn          DateTime?               @db.Date
+  actualAmount   Decimal?                @db.Decimal(20, 6)
+  waivedAmount   Decimal?                @db.Decimal(20, 6)
+  movedTo        DateTime?               @db.Date
+  billBase       Decimal?                @db.Decimal(20, 6)
+  billRate       Decimal?                @db.Decimal(7, 2)
+  cycleAtEntry   BillingCycle?
+  originalAnchor Int?
+  idempotencyKey String                  @db.Uuid
+  requestHash    String                  @db.Char(64)
+  createdAt      DateTime                @default(now())
+
+  @@unique([recordId, actorId, idempotencyKey])
+  @@unique([recordId, sequence])
+  @@index([recordId, createdAt, id])
+  @@map("workspace_record_payments")
+}
+
+// A named group of a workspace's items. Supervisors (the owner of a personal
+// workspace) create, change and delete it. A listed collection is visible to
+// every member, and members who can work on a tool may add it; they remove
+// only what they added.
+model WorkspaceCollection {
+  id             String                    @id @default(uuid()) @db.Uuid
+  workspaceId    String                    @db.Uuid
+  workspace      Workspace                 @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  name           String                    @db.VarChar(60)
+  color          String                    @db.VarChar(16)
+  listed         Boolean                   @default(false)
+  // A read-only link to the collection's tool names and categories.
+  shareToken     String?                   @unique @db.Uuid
+  revision       Int                       @default(1)
+  createdById    String
+  idempotencyKey String                    @db.Uuid
+  createdAt      DateTime                  @default(now())
+  updatedAt      DateTime                  @updatedAt
+  items          WorkspaceCollectionItem[]
+
+  @@unique([workspaceId, createdById, idempotencyKey])
+  @@index([workspaceId])
+  @@map("workspace_collections")
+}
+
+model WorkspaceCollectionItem {
+  collectionId  String              @db.Uuid
+  collection    WorkspaceCollection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  targetKind    TargetKind
+  targetId      String              @db.Uuid
+  // Who added it, when that was a member contribution rather than the owner.
+  contributedBy String?
+  createdAt     DateTime            @default(now())
+
+  @@id([collectionId, targetKind, targetId])
+  @@index([targetKind, targetId])
+  @@map("workspace_collection_items")
+}
+
+// A person's email reminder choices for every reminder they are responsible
+// for: off until they switch it on. Days before the due date (0 is the day
+// itself), at most 5; days after it, at most 3.
+model ReminderEmailDefaults {
+  userId    String   @id
+  enabled   Boolean  @default(false)
+  before    Int[]    @default([])
+  after     Int[]    @default([])
+  updatedAt DateTime @updatedAt
+
+  @@map("reminder_email_defaults")
+}
+
+enum ReminderEmailMode {
+  // No emails for this reminder.
+  OFF
+  // These days instead of the person's defaults. Anyone who can see the item
+  // may choose this, and then gets its emails too.
+  CUSTOM
+}
+
+// One person's choice for one reminder (a record's follow-up or a
+// subscription's renewal). No row means their defaults apply.
+model ReminderEmailSetting {
+  userId      String
+  workspaceId String            @db.Uuid
+  workspace   Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  targetKind  TargetKind
+  targetId    String            @db.Uuid
+  mode        ReminderEmailMode
+  before      Int[]             @default([])
+  after       Int[]             @default([])
+  updatedAt   DateTime          @updatedAt
+
+  @@id([userId, targetKind, targetId])
+  @@index([workspaceId, userId])
+  @@index([targetKind, targetId])
+  @@map("reminder_email_settings")
+}
+
+// Each email sent, so a reminder is emailed at most once a day per person.
+// Offset is days from the due date: negative before it, positive after.
+model ReminderEmailDelivery {
+  id          String     @id @default(uuid()) @db.Uuid
+  workspaceId String     @db.Uuid
+  workspace   Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  userId      String
+  targetKind  TargetKind
+  targetId    String     @db.Uuid
+  due         DateTime   @db.Date
+  offset      Int
+  sentAt      DateTime?
+  createdAt   DateTime   @default(now())
+
+  @@unique([userId, targetKind, targetId, due, offset])
+  @@index([workspaceId])
+  @@map("reminder_email_deliveries")
 }

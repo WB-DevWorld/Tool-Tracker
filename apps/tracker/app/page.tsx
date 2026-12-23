@@ -1,21 +1,27 @@
 'use client'
+import { enabled } from '../lib/features'
 import { useState, useRef, useEffect } from 'react'
 import { seed, spaces } from '../lib/seed'
 import { type State, type Workspace, type Item, LIMIT, ROOT } from '../lib/types'
 import { total } from '../lib/model'
 import { selectStore } from '../lib/store'
+import { type Account, accountsEnabled, currentAccount, loadFailure, signOut } from '../lib/account'
 import { Entry, Recipient } from '../components/Entry'
 import Tracker, { CollectionPreview } from '../components/Tracker'
 import { demoCatalog, resetStudio } from '../lib/demo'
 import { useAppearance } from '../components/Preferences'
 import { roleOf } from '../lib/team'
 import { starterTemplates } from '../components/RecordFields'
+import { JOIN_KEY } from '../components/Team'
 import type { Catalog } from '../lib/tracker'
 import WorkspaceApp from '../components/WorkspaceApp'
 import { X, WifiOff, RefreshCw } from 'lucide-react'
 
 const SCOPE = 'tt03-workspace'
 const store = selectStore(process.env.NEXT_PUBLIC_TRACKER_STORE)
+const accounts = accountsEnabled()
+// Pages that open without signing in.
+const PUBLIC = ['s', 'collection-preview']
 function route() {
   return location.hash.slice(2).split('/')
 }
@@ -27,11 +33,26 @@ function initialData(): State {
     catalog: demoCatalog([...starterTemplates('team'), ...starterTemplates('personal')], initial.items),
   }
 }
+// Real accounts start empty: no sample team, files or entries.
+function accountData(): State {
+  return {
+    items: [],
+    events: [],
+    revision: 1,
+    catalog: {
+      entries: [],
+      collections: [],
+      templates: [...starterTemplates('personal'), ...starterTemplates('team')],
+    },
+  }
+}
 export default function Home() {
   useAppearance()
   const [data, setData] = useState<State>(),
     [parts, go] = useState<string[]>([]),
     [workspace, choose] = useState<Workspace>('team')
+  // Who is signed in, in a real-user build.
+  const [me, setMe] = useState<Account>()
   const [error, fail] = useState(''),
     [message, say] = useState(''),
     [offline, setOffline] = useState(false)
@@ -40,7 +61,8 @@ export default function Home() {
   const [offlineSaves, countSaves] = useState(0)
   const busy = useRef(false),
     channel = useRef<BroadcastChannel | null>(null),
-    toast = useRef<number>(undefined)
+    toast = useRef<number>(undefined),
+    reload = useRef<() => Promise<unknown>>(async () => {})
   const notify = (s: string) => {
     say(s)
     clearTimeout(toast.current)
@@ -52,41 +74,94 @@ export default function Home() {
         history.replaceState(history.state, '', event.oldURL)
         return
       }
-      const path = route()
-      if (path[0] === 'welcome') sessionStorage.setItem('tt03-signed-out', 'yes')
+      let path = route()
+      // An invitation link: keep the token until the person is signed in,
+      // then offer it under Team.
+      if (accounts && path[0] === 'join' && path[1]) {
+        sessionStorage.setItem(JOIN_KEY, path[1])
+        history.replaceState(history.state, '', '#/team')
+        localStorage.setItem(SCOPE, 'team')
+        choose('team')
+        path = ['team']
+      }
+      if (path[0] === 'welcome') {
+        // Leaving for the welcome page ends a real session too.
+        if (accounts && !sessionStorage.getItem('tt03-signed-out')) signOut().catch(() => {})
+        sessionStorage.setItem('tt03-signed-out', 'yes')
+      }
       go(
-        sessionStorage.getItem('tt03-signed-out') && !['s', 'collection-preview'].includes(path[0])
+        sessionStorage.getItem('tt03-signed-out') && !PUBLIC.includes(path[0])
           ? ['welcome']
           : path,
       )
       window.scrollTo(0, 0)
     }
-    function load() {
-      store.load(initialData)
-        .then((next) => setData((old) => (!old || next.revision > old.revision ? next : old)))
-        .catch((e) => fail(e.message))
+    // `replace` takes the loaded workspace even when its revision is not
+    // newer, as after sign-in replaces the signed-out placeholder.
+    function load(replace = false) {
+      return Promise.all([
+        store.load(accounts ? accountData : initialData),
+        // Without a name the profile says "Your account"; the workspace still opens.
+        accounts ? currentAccount().catch(() => undefined) : undefined,
+      ])
+        .then(([next, account]) => {
+          setMe(account)
+          setData((old) => (replace || !old || next.revision > old.revision ? next : old))
+        })
+        .catch((e) => {
+          const outcome = loadFailure(e, accounts)
+          if (outcome !== 'welcome') return fail(outcome)
+          // Signed out: show the welcome page over an empty workspace and
+          // load again after sign-in.
+          sessionStorage.setItem('tt03-signed-out', 'yes')
+          setData((old) => old ?? accountData())
+          // A public link stays open for someone who isn't signed in.
+          if (!PUBLIC.includes(route()[0])) go(['welcome'])
+        })
     }
+    reload.current = () => load(true)
+    const onFocus = () => load()
     function network(event?: Event) {
       if (event?.type === 'online') {
-        notify('Back online. This preview keeps changes on this device.')
+        notify(accounts ? 'Back online.' : 'Back online. This preview keeps changes on this device.')
         countSaves(0)
       }
       setOffline(!navigator.onLine)
     }
     load()
     network()
+    // Server builds open the workspace only for a signed-in account.
+    if (accounts)
+      currentAccount()
+        .then((account) => {
+          if (account) return
+          sessionStorage.setItem('tt03-signed-out', 'yes')
+          if (PUBLIC.includes(route()[0])) return
+          if (route()[0] !== 'welcome') location.hash = '/welcome'
+          else go(['welcome'])
+        })
+        .catch(() => {})
     try {
-      choose(localStorage.getItem(SCOPE) === 'personal' ? 'personal' : 'team')
+      const joining = route()[0] === 'join' || !!sessionStorage.getItem(JOIN_KEY)
+      choose(
+        accounts
+          ? joining
+            ? 'team'
+            : 'personal'
+          : localStorage.getItem(SCOPE) === 'personal'
+            ? 'personal'
+            : 'team',
+      )
       navigate()
     } catch {
       fail('Site storage is unavailable. Enable storage and reload.')
     }
     if ('BroadcastChannel' in window) {
       channel.current = new BroadcastChannel('tt03-live')
-      channel.current.onmessage = load
+      channel.current.onmessage = () => load()
     }
     window.addEventListener('hashchange', navigate)
-    window.addEventListener('focus', load)
+    window.addEventListener('focus', onFocus)
     window.addEventListener('online', network)
     window.addEventListener('offline', network)
     if ('serviceWorker' in navigator && process.env.NODE_ENV === 'production')
@@ -95,7 +170,7 @@ export default function Home() {
         .catch(() => notify('Offline setup unavailable. You can still work here.'))
     return () => {
       window.removeEventListener('hashchange', navigate)
-      window.removeEventListener('focus', load)
+      window.removeEventListener('focus', onFocus)
       window.removeEventListener('offline', network)
       window.removeEventListener('online', network)
       channel.current?.close()
@@ -146,7 +221,12 @@ export default function Home() {
   }
   function enter() {
     sessionStorage.removeItem('tt03-signed-out')
-    switchSpace('team')
+    if (accounts) reload.current()
+    // A real account starts in its own workspace, not the shared sample,
+    // unless it arrived with an invitation link.
+    const joining = accounts && !!sessionStorage.getItem(JOIN_KEY)
+    switchSpace(accounts && !joining ? 'personal' : 'team')
+    if (joining) location.hash = '/team'
   }
   function switchSpace(w: Workspace) {
     choose(w)
@@ -175,7 +255,10 @@ export default function Home() {
         ))}
       </div>
     )
+  // Views name the team workspace from here; a real team has its own name.
+  if (accounts) spaces.team = data.catalog?.team?.name ?? 'Team'
   const role = workspace === 'team' ? roleOf(data.catalog!) : 'Supervisor'
+  const teamServer = store.team && { api: store.team, reload: () => reload.current() }
   const instance = workspace === 'team' ? workspace + '-' + data.catalog?.team?.current : workspace
   const display = role === 'Supervisor' ? data : { ...data, events: [] }
   return (
@@ -184,7 +267,9 @@ export default function Home() {
         <div className="offline">
           <WifiOff size={16} />
           Offline ·{' '}
-          {offlineSaves
+          {accounts
+            ? 'Changes can’t be saved until you reconnect'
+            : offlineSaves
             ? offlineSaves + ' local save' + (offlineSaves === 1 ? '' : 's') + ' this session'
             : 'Changes stay on this device'}
         </div>
@@ -202,7 +287,7 @@ export default function Home() {
         <Recipient data={data} token={parts[1]} />
       ) : parts[0] === 'collection-preview' ? (
         <CollectionPreview catalog={data.catalog!} token={parts[1]} />
-      ) : !['files', 'recent', 'starred', 'shared', 'trash'].includes(parts[0]) ? (
+      ) : !enabled.files || !['files', 'recent', 'starred', 'shared', 'trash'].includes(parts[0]) ? (
         <Tracker
           key={instance + epoch}
           restore={restore}
@@ -222,7 +307,9 @@ export default function Home() {
               : undefined
           }
           {...{ data: display, workspace, commit, switchSpace, notify }}
-          view={parts[0] || 'overview'}
+          team={teamServer}
+          account={me}
+          view={parts[0] && enabled.view(parts[0]) ? parts[0] : 'overview'}
           collectionId={parts[0] === 'collection' ? parts[1] : undefined}
         />
       ) : role === 'Viewer' ? (

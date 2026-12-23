@@ -29,6 +29,8 @@ import {
   addBranch,
   changeAccess,
   memberAction,
+  openWork,
+  eligibleSuccessors,
   reviewRecord,
   reviewSignature,
   reviewState,
@@ -40,12 +42,18 @@ import { Modal } from './Kit'
 import { Revisions } from './Revisions'
 import { reviewTimeline } from '../lib/revisions'
 import type { Item } from '../lib/types'
+import type { TeamApi } from '../lib/serverStore'
+import { enabled } from '../lib/features'
 import './team.css'
 
 type Props = {
   catalog: Catalog
   update: (catalog: Catalog, action: string) => Promise<unknown>
 }
+// Real-user builds: members, invitations and branches change on the server,
+// then the workspace loads again.
+export type TeamServer = { api: TeamApi; reload: () => Promise<unknown> }
+export const JOIN_KEY = 'tt03-join'
 
 const labels = {
   Supervisor: 'Manage members, oversee all branches and review submissions.',
@@ -73,7 +81,99 @@ function useAction(update: Props['update']) {
       lock.current = false
     }
   }
-  return { busy, error, run, reset: () => warn('') }
+  // A server change, then a fresh load so every view shows it.
+  async function act(work: () => Promise<unknown>, after?: () => void) {
+    if (lock.current) return
+    lock.current = true
+    pending(true)
+    warn('')
+    try {
+      await work()
+      after?.()
+    } catch (e) {
+      warn(e instanceof Error ? e.message : 'Your changes could not be saved. Try again.')
+    } finally {
+      pending(false)
+      lock.current = false
+    }
+  }
+  return { busy, error, run, act, reset: () => warn('') }
+}
+
+// Takes the token out of a pasted invitation link, or the token itself.
+export function joinToken(text: string) {
+  const value = text.trim()
+  return value.match(/#\/join\/([A-Za-z0-9_-]+)/)?.[1] ?? value
+}
+
+// Shown before the person belongs to a team: start one, or join one with an
+// invitation link from a supervisor.
+function TeamSetup({ server }: { server: TeamServer }) {
+  const { busy, error, act } = useAction(async () => undefined)
+  const [link, setLink] = useState(() =>
+    typeof sessionStorage === 'undefined' ? '' : (sessionStorage.getItem(JOIN_KEY) ?? ''),
+  )
+  return (
+    <section className="panel tm-panel tm-setup">
+      <Users size={30} />
+      <h2>Team workspace</h2>
+      <p>Track your organization's tools, subscriptions and records with your team.</p>
+      <form
+        className="tm-form"
+        onSubmit={(e) => {
+          e.preventDefault()
+          const token = joinToken(link)
+          act(async () => {
+            await server.api.accept(token)
+            sessionStorage.removeItem(JOIN_KEY)
+            await server.reload()
+          })
+        }}
+      >
+        <label className="label">
+          Join with an invitation link
+          <input
+            className="input"
+            name="link"
+            value={link}
+            onChange={(e) => setLink(e.target.value)}
+            placeholder="Paste the link a supervisor shared"
+            required
+            maxLength={400}
+          />
+        </label>
+        <button className="btn primary" disabled={busy}>
+          <Link2 />
+          Join team
+        </button>
+      </form>
+      <form
+        className="tm-form"
+        onSubmit={(e) => {
+          e.preventDefault()
+          const name = String(new FormData(e.currentTarget).get('name') ?? '').trim()
+          act(async () => {
+            await server.api.create(name)
+            await server.reload()
+          })
+        }}
+      >
+        <label className="label">
+          Or start a team
+          <input className="input" name="name" placeholder="Organization name" required maxLength={80} />
+        </label>
+        <button className="btn" disabled={busy}>
+          <Plus />
+          Create team
+        </button>
+      </form>
+      {error && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
+    </section>
+  )
 }
 function Avatar({ member }: { member: Member }) {
   return (
@@ -86,6 +186,10 @@ function Avatar({ member }: { member: Member }) {
         .toUpperCase()}
     </span>
   )
+}
+// Role, department and branch, leaving out a department nobody set.
+function describe(m: Member) {
+  return [m.role, m.department, m.branch || 'All branches'].filter(Boolean).join(' · ')
 }
 function date(at: number) {
   return new Date(at).toLocaleString('en-GB', {
@@ -316,15 +420,22 @@ export function Workflow({
   )
 }
 
-type TeamDialog = 'invite' | 'access' | 'branch' | 'revoke' | null
+type TeamDialog = 'invite' | 'access' | 'branch' | 'revoke' | 'link' | null
 
-export function Team({ catalog, update, open }: Props & { open: (entry: Entry) => void }) {
-  const { busy, error, run, reset } = useAction(update)
+export function Team({
+  catalog,
+  update,
+  open,
+  server,
+}: Props & { open: (entry: Entry) => void; server?: TeamServer }) {
+  const { busy, error, run, act, reset } = useAction(update)
   const [modal, setModal] = useState<TeamDialog>(null)
   const [target, setTarget] = useState<Member>()
   const [branch, filter] = useState('')
   const [queue, tab] = useState('Submitted')
+  const [link, setLink] = useState('')
   const team = catalog.team
+  if (!team && server) return <TeamSetup server={server} />
   if (!team)
     return (
       <section className="panel tm-empty">
@@ -360,6 +471,7 @@ export function Team({ catalog, update, open }: Props & { open: (entry: Entry) =
     e.preventDefault()
     const d = new FormData(e.currentTarget)
     const str = (key: string) => String(d.get(key) ?? '').trim()
+    if (server && team) return submitServer(server, team, str)
     if (modal === 'invite') {
       run(
         () =>
@@ -395,10 +507,54 @@ export function Team({ catalog, update, open }: Props & { open: (entry: Entry) =
       )
     } else if (modal === 'revoke' && target) {
       run(
-        () => memberAction(catalog, target.id, 'Revoke'),
+        () => memberAction(catalog, target.id, 'Revoke', str('successor') || undefined),
         'Access revoked for ' + target.name,
         () => show(null),
       )
+    }
+  }
+  function submitServer(server: TeamServer, team: NonNullable<Catalog['team']>, str: (key: string) => string) {
+    const done = () => {
+      filter('')
+      show(null)
+    }
+    if (modal === 'invite') {
+      const entry = {
+        name: str('name'),
+        email: str('email'),
+        role: str('role') as Role,
+        department: str('department'),
+        branch: str('branch'),
+      }
+      act(async () => {
+        if (!entry.name) throw Error('Enter who the invitation is for.')
+        const token = await server.api.invite(entry)
+        setLink(location.origin + location.pathname + '#/join/' + token)
+        await server.reload()
+      }, () => setModal('link'))
+    } else if (modal === 'access' && target) {
+      act(async () => {
+        await server.api.changeAccess(target.id, {
+          role: str('role') as Role,
+          department: str('department'),
+          branch: str('branch'),
+        })
+        await server.reload()
+      }, done)
+    } else if (modal === 'branch') {
+      const name = str('name')
+      act(async () => {
+        if (!name || team.branches.some((b) => b.toLowerCase() === name.toLowerCase()))
+          throw Error('Choose a unique branch name.')
+        await server.api.setBranches([...team.branches, name])
+        await server.reload()
+      }, done)
+    } else if (modal === 'revoke' && target) {
+      act(async () => {
+        if (target.state === 'Invited') await server.api.cancelInvite(target.id)
+        else await server.api.remove(target.id, str('successor') || undefined)
+        await server.reload()
+      }, done)
     }
   }
   return (
@@ -410,10 +566,11 @@ export function Team({ catalog, update, open }: Props & { open: (entry: Entry) =
             <div>
               <h2>{current.name}</h2>
               <small>
-                {current.role} · {current.department} · {current.branch || 'All branches'}
+                {describe(current)}
               </small>
             </div>
           </div>
+          {!server && (
           <label className="tm-profile">
             Sample profile
             <select
@@ -442,10 +599,16 @@ export function Team({ catalog, update, open }: Props & { open: (entry: Entry) =
                 ))}
             </select>
           </label>
+          )}
         </div>
         <div className="tm-note">
           <ShieldCheck size={18} />
-          <span>{labels[current.role]} Profile changes and invitations are local simulations.</span>
+          <span>
+            {labels[current.role]}{' '}
+            {server
+              ? 'Changes save to your team right away.'
+              : 'Profile changes and invitations are local simulations.'}
+          </span>
         </div>
       </section>
       {!modal && error && (
@@ -547,14 +710,14 @@ export function Team({ catalog, update, open }: Props & { open: (entry: Entry) =
                     {m.id === current.id && ' (you)'}
                   </strong>
                   <small>
-                    {m.role} · {m.department} · {m.branch || 'All branches'}
+                    {describe(m)}
                   </small>
                   {m.state !== 'Active' && <span className="tm-pill">{m.state}</span>}
                 </div>
               </div>
               {manager && m.id !== current.id && m.state !== 'Revoked' && (
                 <div className="tm-actions">
-                  {m.state === 'Invited' && (
+                  {m.state === 'Invited' && !server && (
                     <button
                       className="text-btn"
                       disabled={busy}
@@ -584,13 +747,13 @@ export function Team({ catalog, update, open }: Props & { open: (entry: Entry) =
                   <button
                     className="text-btn danger"
                     disabled={busy}
-                    aria-label={'Revoke access for ' + m.name}
+                    aria-label={(server && m.state === 'Invited' ? 'Cancel invitation for ' : 'Revoke access for ') + m.name}
                     onClick={() => {
                       setTarget(m)
                       show('revoke')
                     }}
                   >
-                    Revoke
+                    {server && m.state === 'Invited' ? 'Cancel invitation' : server ? 'Remove' : 'Revoke'}
                   </button>
                 </div>
               )}
@@ -615,7 +778,32 @@ export function Team({ catalog, update, open }: Props & { open: (entry: Entry) =
           )}
         </details>
       )}
-      {modal && (
+      {modal === 'link' && (
+        <Modal title="Invitation link" close={() => show(null)}>
+          <div className="tm-form">
+            <small>
+              Share this link privately. Anyone signed in who opens it joins the team with the role,
+              branch and department you chose. It works once and expires in 7 days. Tool Tracker does
+              not email it for you yet.
+            </small>
+            <input className="input" readOnly value={link} aria-label="Link to share" onFocus={(e) => e.target.select()} />
+            <footer>
+              <button
+                type="button"
+                className="btn primary"
+                onClick={() => {
+                  navigator.clipboard?.writeText(link).catch(() => {})
+                  show(null)
+                }}
+              >
+                <Link2 />
+                Copy link and close
+              </button>
+            </footer>
+          </div>
+        </Modal>
+      )}
+      {modal && modal !== 'link' && (
         <Modal
           title={
             modal === 'invite'
@@ -624,7 +812,11 @@ export function Team({ catalog, update, open }: Props & { open: (entry: Entry) =
                 ? 'Add branch'
                 : modal === 'access'
                   ? 'Manage access'
-                  : 'Revoke access'
+                  : server && target?.state === 'Invited'
+                    ? 'Cancel invitation'
+                    : server
+                      ? 'Remove member'
+                      : 'Revoke access'
           }
           close={() => show(null)}
         >
@@ -642,20 +834,22 @@ export function Team({ catalog, update, open }: Props & { open: (entry: Entry) =
                 ) : (
                   <>
                     <small>
-                      Use fictional details. This invitation stays in the browser and sends no email.
+                      {server
+                        ? 'You get a link to share with this person. Only supervisors see these details.'
+                        : 'Use fictional details. This invitation stays in the browser and sends no email.'}
                     </small>
                     <label className="label">
                       Full name
                       <input name="name" className="input" maxLength={60} required />
                     </label>
                     <label className="label">
-                      Sample email
+                      {server ? 'Email (optional)' : 'Sample email'}
                       <input
                         type="email"
                         className="input"
                         name="email"
                         placeholder="name@example.com"
-                        required
+                        required={!server}
                         maxLength={120}
                       />
                     </label>
@@ -668,6 +862,7 @@ export function Team({ catalog, update, open }: Props & { open: (entry: Entry) =
                     className="input"
                     defaultValue={modal === 'access' ? target?.branch : branch || team.branches[0]}
                   >
+                    {server && <option value="">{team.branches.length ? 'No branch' : 'No branches yet'}</option>}
                     {team.branches.map((b) => (
                       <option key={b}>{b}</option>
                     ))}
@@ -692,6 +887,7 @@ export function Team({ catalog, update, open }: Props & { open: (entry: Entry) =
                   >
                     <option>Staff</option>
                     <option>Viewer</option>
+                    {server && <option>Supervisor</option>}
                   </select>
                 </label>
               </>
@@ -701,10 +897,19 @@ export function Team({ catalog, update, open }: Props & { open: (entry: Entry) =
                 <input className="input" name="name" required maxLength={48} />
               </label>
             ) : (
-              <p>
-                Revoke access for {target?.name}? Their sample profile will be disabled. Previous records
-                and review history will remain available.
-              </p>
+              <>
+                {server && target?.state === 'Invited' ? (
+                  <p>Cancel the invitation for {target.name}? The link stops working.</p>
+                ) : (
+                  <p>
+                    {server
+                      ? 'Remove ' + target?.name + ' from the team? They lose access right away.'
+                      : 'Revoke access for ' + target?.name + '? Their sample profile will be disabled.'}{' '}
+                    Previous records and review history will remain available.
+                  </p>
+                )}
+                {target && target.state !== 'Invited' && <RevokeHandover catalog={catalog} target={target} />}
+              </>
             )}
             {error && (
               <p role="alert" className="error">
@@ -722,13 +927,48 @@ export function Team({ catalog, update, open }: Props & { open: (entry: Entry) =
                     ? 'Add branch'
                     : modal === 'access'
                       ? 'Save access'
-                      : 'Revoke access'}
+                      : server && target?.state === 'Invited'
+                        ? 'Cancel invitation'
+                        : server
+                          ? 'Remove member'
+                          : 'Revoke access'}
               </button>
             </footer>
           </form>
         </Modal>
       )}
     </div>
+  )
+}
+
+// Show the leaver's open work and choose who takes it over. Unchosen or out-of-branch work stays unassigned.
+function RevokeHandover({ catalog, target }: { catalog: Catalog; target: Member }) {
+  const work = openWork(catalog, target.name)
+  const successors = eligibleSuccessors(catalog, target)
+  if (!work.length) return <p className="muted">{target.name} has no open assigned work.</p>
+  const names = work.slice(0, 5).map((e) => e.name)
+  return (
+    <>
+      <p>
+        {target.name} is assigned {work.length} open item{work.length === 1 ? '' : 's'}: {names.join(', ')}
+        {work.length > 5 ? ' and ' + (work.length - 5) + ' more' : ''}.
+      </p>
+      <label className="label">
+        Hand open work to
+        <select className="input" name="successor" defaultValue="">
+          <option value="">Unassigned queue (assign later)</option>
+          {successors.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.name} · {m.role} · {m.branch || 'All branches'}
+            </option>
+          ))}
+        </select>
+      </label>
+      <small className="muted">
+        Items in a branch the chosen person cannot work in stay unassigned. Each item keeps a record of the
+        handover.
+      </small>
+    </>
   )
 }
 
@@ -785,10 +1025,10 @@ function CollectionSheet({
             List in team Explore
           </label>
         )}
-        {group.shared && shareUrl && manage && (
+        {enabled.sharing && group.shared && shareUrl && manage && (
           <div className="tm-line">
             <a className="text-btn" href={shareUrl}>
-              Preview local link
+              {enabled.demo ? 'Preview local link' : 'Preview link'}
             </a>
             {manage && (
               <button
@@ -802,16 +1042,17 @@ function CollectionSheet({
           </div>
         )}
         {manage &&
+          enabled.sharing &&
           !group.shared &&
           (!ask ? (
             <button className="btn" disabled={busy} onClick={() => confirm(true)}>
               <Link2 />
-              Create local link
+              {enabled.demo ? 'Create local link' : 'Create read-only link'}
             </button>
           ) : (
             <div className="tm-confirm">
               <p>
-                Anyone using this browser with the link can see the collection’s tool names and
+                {enabled.demo ? 'Anyone using this browser with the link' : 'Anyone with the link, signed in or not,'} can see the collection’s tool names and
                 categories, including future additions.
               </p>
               <div className="tm-actions">
@@ -824,7 +1065,7 @@ function CollectionSheet({
                   onClick={() =>
                     run(
                       () => changeCollection(catalog, group.id, 'Share'),
-                      'Created local link',
+                      enabled.demo ? 'Created local link' : 'Created read-only link',
                       () => confirm(false),
                     )
                   }
@@ -905,7 +1146,7 @@ function CollectionSheet({
               <small>
                 Share “{chosen.name}” and its category with{' '}
                 {group.listed ? 'the team' : 'this collection'}
-                {group.shared ? ' and anyone using the local link' : ''}. Withdrawing keeps the source
+                {group.shared ? (enabled.demo ? ' and anyone using the local link' : ' and anyone with the link') : ''}. Withdrawing keeps the source
                 tool in your workspace.
               </small>
             )}
