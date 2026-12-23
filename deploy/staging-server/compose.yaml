@@ -43,6 +43,12 @@ services:
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?required}
       BETTER_AUTH_URL: ${WEB_ORIGIN:?required}
       WEB_ORIGIN: ${WEB_ORIGIN:?required}
+      # Optional: reminder emails stay off until SMTP_HOST and MAIL_FROM are set.
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-}
     expose: ["3001"]
     depends_on:
       migrate:
@@ -66,6 +72,8 @@ services:
       PORT: "3000"
       API_ORIGIN: http://tooltrack-v03-staging-api:3001
       WEB_ORIGIN: ${WEB_ORIGIN:?required}
+      # Traefik is the one proxy in front; it records each visitor's address.
+      TRUST_PROXY: "1"
     expose: ["3000"]
     depends_on:
       api:

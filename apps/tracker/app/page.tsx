@@ -114,7 +114,7 @@ export default function Home() {
     const onFocus = () => load()
     function network(event?: Event) {
       if (event?.type === 'online') {
-        notify('Back online. This preview keeps changes on this device.')
+        notify(accounts ? 'Back online.' : 'Back online. This preview keeps changes on this device.')
         countSaves(0)
       }
       setOffline(!navigator.onLine)
@@ -258,7 +258,9 @@ export default function Home() {
         <div className="offline">
           <WifiOff size={16} />
           Offline ·{' '}
-          {offlineSaves
+          {accounts
+            ? 'Changes can’t be saved until you reconnect'
+            : offlineSaves
             ? offlineSaves + ' local save' + (offlineSaves === 1 ? '' : 's') + ' this session'
             : 'Changes stay on this device'}
         </div>

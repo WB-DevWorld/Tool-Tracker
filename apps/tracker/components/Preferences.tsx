@@ -152,7 +152,8 @@ export function Preferences({ workspace, close, notify, section = 'Profile', row
             />
           </label>
           <small className="tt-prefs-tip">
-            Use a sample name. This label applies to this browser and leaves team roles unchanged.
+            {enabled.demo ? 'Use a sample name. ' : ''}This label applies to this browser and leaves team roles
+            unchanged.
           </small>
           <fieldset className="tt-prefs-theme">
             <legend>Appearance</legend>

@@ -1,0 +1,68 @@
+# Tool Tracker launch status
+
+**Target:** 26 December 2026 · **Last updated:** 2026-12-23 11:00 UTC
+
+> The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). It is refreshed about every 15 minutes until launch and merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
+
+## Readiness
+
+**Not ready for production yet.** The app works for real accounts and its tests pass. Production needs the owner's go-ahead, an address and off-server backups, and forgotten passwords can't be reset yet.
+
+| Area | State |
+| --- | --- |
+| App features for real accounts | Done, except file attachments |
+| Staging | Built automatically from `staging` after CI passes. Which commit is live has not been confirmed from here since 21 December |
+| Production | Not deployed. Waits on the owner |
+
+## What this team owns
+
+The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI and its staging deployment. Sign-in through AccessLobby and file storage in DonLoft belong to those teams.
+
+## Completed
+
+- Accounts, personal and team workspaces, roles, branches, invitation links and handover of open work
+- Tools, subscriptions, payments, renewals, expenses and CSV import
+- Records, templates, approvals, calendar, insights and in-app reminders
+- Collections, read-only share links, backup and restore
+- Email reminders (PR 58) and Fill from text (PR 59): built, and off until their keys exist
+
+## In progress
+
+- Launch fixes: each visitor gets their own sign-in limit, real accounts no longer see demo wording, a faster first load (from PR 45), and staging deployment files with the email settings (from PR 46)
+- A production package, prepared but not run
+
+## Outstanding
+
+- Reset a forgotten password and confirm an email address. Changes sign-in, so the owner approves it, and it needs email sending
+- Delete an account and its data from inside the app
+- File attachments
+- A person's keyboard and screen reader check (EA-008)
+
+## Blocked, waiting on the owner
+
+- Production go-ahead, address and off-server backup storage
+- Email sending account (`SMTP_*` and `MAIL_FROM`)
+- AccessLobby client registration for staging
+- AI key and privacy approval for Fill from text
+
+## Dependencies on other teams
+
+| Team | What we need | What we saw on 23 December | Effect on launch |
+| --- | --- | --- | --- |
+| AccessLobby | A registered Tool Tracker client on staging | Its onboarding guide starts with a signed-in person requesting the app | None. Tool Tracker keeps its own accounts for launch |
+| DonLoft | A way for another app to store and read files for a person | Its API accepts browser sessions only; app identities are listed as not built | Attachments can't launch on 26 December |
+| Commerce repositories | Nothing | No shared code or data | None |
+
+**What other teams need from us:** nothing found in their repositories.
+
+## Risks
+
+- Without password reset, someone who forgets a password is locked out.
+- No production backup exists until its storage is chosen.
+- The production server is shared with other apps, so free memory must be checked on the day.
+
+## Log
+
+| Time (UTC) | Update |
+| --- | --- |
+| 2026-12-23 11:00 | Audit finished. On the code in `staging` (e678c36): 106 API, 175 tracker and 26 end-to-end tests pass. Read 11 other repositories. Found and fixed a sign-in limit that all visitors shared, and demo wording shown to real accounts; both are waiting for CI |

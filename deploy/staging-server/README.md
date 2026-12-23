@@ -17,7 +17,7 @@ It needs no GitHub token or deploy key, because the repository and its check res
 - Deploy now: `systemctl start tooltrack-v03-staging-deploy.service`
 - Pause deploys: `systemctl stop tooltrack-v03-staging-deploy.timer`
 - Roll back by hand: set `IMAGE_TAG=<previous sha>` in `.env`, then run `docker compose up -d`.
-- Secrets live only in `.env` (mode 600) on the server: database password and Better Auth secret.
+- Secrets live only in `.env` (mode 600) on the server: database password, Better Auth secret and, once email is set up, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` and `MAIL_FROM`. After changing them, run `docker compose up -d`.
 
 ## Install or update the deployer
 ```sh

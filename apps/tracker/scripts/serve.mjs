@@ -2,6 +2,7 @@
 // forwards /api/auth and /api/v2 to one operator-configured API origin, so
 // the browser talks to a single origin and session cookies stay first-party.
 import { createServer } from 'node:http'
+import { isIP } from 'node:net'
 import { createReadStream } from 'node:fs'
 import { brotliCompressSync, gzipSync, constants as zlib } from 'node:zlib'
 import { readFile, realpath, stat } from 'node:fs/promises'
@@ -48,12 +49,15 @@ export function origin(value) {
 
 export function config(env = process.env) {
   const port = Number(env.PORT || 3000)
+  const proxies = Number(env.TRUST_PROXY || 0)
+  if (!Number.isInteger(proxies) || proxies < 0) throw new Error('TRUST_PROXY is the number of proxies in front, 0 or more.')
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Choose a valid PORT.')
   return {
     port,
     host: env.HOST || '0.0.0.0',
     api: origin(env.API_ORIGIN || 'http://127.0.0.1:3001'),
     public: origin(env.WEB_ORIGIN || 'http://127.0.0.1:' + port),
+    proxies,
   }
 }
 
@@ -64,6 +68,21 @@ function send(res, status, body) {
     ...SECURITY,
   })
   res.end(JSON.stringify(body))
+}
+
+// The visitor's address, which the API uses to limit sign-in attempts per
+// visitor. Behind proxies the connection comes from the nearest proxy, so
+// read the address that the outermost trusted one (TRUST_PROXY hops away)
+// recorded. Entries further left come from the visitor and prove nothing.
+export function clientIp(req, proxies = 0) {
+  const direct = req.socket.remoteAddress
+  if (!proxies) return direct
+  const chain = String(req.headers['x-forwarded-for'] || '')
+    .split(',')
+    .map((ip) => ip.trim())
+    .filter(Boolean)
+  const found = chain.at(-proxies)
+  return found && isIP(found) ? found : direct
 }
 
 async function proxy(req, res, settings, path) {
@@ -81,7 +100,7 @@ async function proxy(req, res, settings, path) {
   const external = new URL(settings.public)
   headers.set('x-forwarded-host', external.host)
   headers.set('x-forwarded-proto', external.protocol.slice(0, -1))
-  const ip = req.socket.remoteAddress
+  const ip = clientIp(req, settings.proxies)
   if (ip) headers.set('x-forwarded-for', ip)
   headers.set('accept-encoding', 'identity')
   const target = new URL(settings.api)
