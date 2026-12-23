@@ -22,11 +22,14 @@ import { enabled } from '../lib/features'
 import { spaces } from '../lib/seed'
 import type { Workspace } from '../lib/types'
 import type { Entry } from '../lib/tracker'
+import type { Member } from '../lib/team'
 import './public.css'
 
 type Theme = 'light' | 'dark' | 'system'
 type Page = 'Profile' | 'Reminders' | 'Connections' | 'Help'
 type Prefs = {
+  // Who is signed in, in real-user builds.
+  person?: Member
   workspace: Workspace
   close: () => void
   rows?: Entry[]
@@ -81,9 +84,9 @@ export function useAppearance() {
   }, [])
 }
 
-export function Preferences({ workspace, close, notify, section = 'Profile', rows = [], go }: Prefs) {
+export function Preferences({ workspace, close, notify, person, section = 'Profile', rows = [], go }: Prefs) {
   const [page, setPage] = useState<Page>(section)
-  const [name, setName] = useState(() => read('tt03-name') || 'Alex Morgan')
+  const [name, setName] = useState(() => (enabled.demo ? read('tt03-name') || 'Alex Morgan' : (person?.name ?? '')))
   const [theme, setTheme] = useState(savedAppearance)
   const [error, warn] = useState('')
   const active = rows.filter((x) => x.workspace === workspace && !x.deleted)
@@ -92,9 +95,9 @@ export function Preferences({ workspace, close, notify, section = 'Profile', row
     go?.(path)
   }
   function save() {
-    if (!name.trim()) return warn('Enter a display name.')
+    if (enabled.demo && !name.trim()) return warn('Enter a display name.')
     try {
-      localStorage.setItem('tt03-name', name.trim())
+      if (enabled.demo) localStorage.setItem('tt03-name', name.trim())
       localStorage.setItem('tt03-theme', theme)
       applyTheme(theme)
       close()
@@ -106,7 +109,7 @@ export function Preferences({ workspace, close, notify, section = 'Profile', row
   return (
     <Modal title="Preferences" close={close} styleName="tt-prefs">
       <nav className="tt-prefs-tabs" aria-label="Preferences">
-        {pages.map(([label, Icon]) => (
+        {pages.filter(([label]) => label !== 'Connections' || enabled.connections).map(([label, Icon]) => (
           <button key={label} aria-pressed={page === label} onClick={() => setPage(label)}>
             <Icon size={17} />
             {label}
@@ -131,30 +134,34 @@ export function Preferences({ workspace, close, notify, section = 'Profile', row
                 .toUpperCase() || '?'}
             </span>
             <div>
-              <b>{spaces[workspace]}</b>
+              <b>{enabled.demo ? spaces[workspace] : name}</b>
               <small>
-                Local profile · {active.length} {active.length === 1 ? 'entry' : 'entries'}
+                {enabled.demo ? 'Local profile' : person?.email || spaces[workspace]} · {active.length} {active.length === 1 ? 'entry' : 'entries'}
               </small>
             </div>
           </div>
-          <label className="label">
-            Display name
-            <input
-              className="input"
-              maxLength={48}
-              autoComplete="off"
-              value={name}
-              onChange={(e) => {
-                warn('')
-                setName(e.target.value)
-              }}
-              required
-            />
-          </label>
-          <small className="tt-prefs-tip">
-            {enabled.demo ? 'Use a sample name. ' : ''}This label applies to this browser and leaves team roles
-            unchanged.
-          </small>
+          {enabled.demo && (
+            <>
+              <label className="label">
+                Display name
+                <input
+                  className="input"
+                  maxLength={48}
+                  autoComplete="off"
+                  value={name}
+                  onChange={(e) => {
+                    warn('')
+                    setName(e.target.value)
+                  }}
+                  required
+                />
+              </label>
+              <small className="tt-prefs-tip">
+                Use a sample name. This label applies to this browser and leaves team roles
+                unchanged.
+              </small>
+            </>
+          )}
           <fieldset className="tt-prefs-theme">
             <legend>Appearance</legend>
             <div>

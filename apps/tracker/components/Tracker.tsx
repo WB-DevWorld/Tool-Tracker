@@ -75,6 +75,7 @@ import Detail from './Detail'
 import SharePanel from './SharePanel'
 import './tracker.css'
 import { Team, Explore, type TeamServer } from './Team'
+import { type Account, accountMember } from '../lib/account'
 import { roleOf, identity, canEdit, reviewState } from '../lib/team'
 import { isolate, mergeScope, scoped, pinEvidence, planProtected } from '../lib/workspace'
 import { chargeLabel } from '../lib/finance'
@@ -115,6 +116,8 @@ type Props = {
   notify: (s: string) => void
   // Real-user builds: team membership changes on the server.
   team?: TeamServer
+  // Real-user builds: who is signed in.
+  account?: Account
 }
 type Dialog = {
   version?: string
@@ -269,14 +272,16 @@ export default function Tracker({
   commit,
   switchSpace,
   team,
+  account,
 }: Props) {
   const catalog = data.catalog!
   const whole = isolate(catalog, workspace)
   const local = scoped(whole)
   const readOnly = roleOf(local) === 'Viewer',
     manager = roleOf(local) === 'Supervisor'
-  const person = identity(local)
-  const profileName = localStorage.getItem('tt03-name') || 'Alex Morgan'
+  const person = !enabled.demo && !local.team ? accountMember(account) : identity(local)
+  // The demo's sample person can be renamed in Preferences.
+  const profileName = enabled.demo ? localStorage.getItem('tt03-name') || 'Alex Morgan' : person.name
   const ledger = ledgerRows(local.entries)
   const [undoImport, setUndoImport] = useState<Entry[]>([])
   const [query, setQuery] = useState<Query>(emptyQuery)
@@ -1691,6 +1696,7 @@ export default function Tracker({
       )}
       {dlg && ['Profile', 'Connections', 'Help'].includes(dlg.kind) && (
         <Preferences
+          person={person}
           workspace={workspace}
           rows={rows}
           close={close}

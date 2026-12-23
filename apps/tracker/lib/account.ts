@@ -1,6 +1,8 @@
 // Real accounts for the tracker, through the API's Better Auth endpoints on
 // the same origin (see scripts/serve.mjs). Browser-only builds keep the
 // sample sign-in; accounts turn on with NEXT_PUBLIC_TRACKER_STORE=server.
+import type { Member } from './team.ts'
+
 export type Account = { id: string; name: string; email: string }
 
 export function accountsEnabled(name = process.env.NEXT_PUBLIC_TRACKER_STORE) {
@@ -57,6 +59,18 @@ async function call(path: string, body?: object, fetcher: typeof fetch = fetch) 
 
 const account = (data: { user?: Account } | null): Account | undefined =>
   data?.user ? { id: data.user.id, name: data.user.name, email: data.user.email } : undefined
+
+// How a signed-in person appears when no team lists them: in their personal
+// workspace, and before they set up or join a team.
+export const accountMember = (user?: Account): Member => ({
+  id: user?.id ?? '',
+  name: user?.name.trim() || 'Your account',
+  email: user?.email ?? '',
+  role: 'Supervisor',
+  department: '',
+  branch: '',
+  state: 'Active',
+})
 
 export async function currentAccount(fetcher?: typeof fetch) {
   return account(await call('get-session', undefined, fetcher))

@@ -5,7 +5,7 @@ import { seed, spaces } from '../lib/seed'
 import { type State, type Workspace, type Item, LIMIT, ROOT } from '../lib/types'
 import { total } from '../lib/model'
 import { selectStore } from '../lib/store'
-import { accountsEnabled, currentAccount, loadFailure, signOut } from '../lib/account'
+import { type Account, accountsEnabled, currentAccount, loadFailure, signOut } from '../lib/account'
 import { Entry, Recipient } from '../components/Entry'
 import Tracker, { CollectionPreview } from '../components/Tracker'
 import { demoCatalog, resetStudio } from '../lib/demo'
@@ -51,6 +51,8 @@ export default function Home() {
   const [data, setData] = useState<State>(),
     [parts, go] = useState<string[]>([]),
     [workspace, choose] = useState<Workspace>('team')
+  // Who is signed in, in a real-user build.
+  const [me, setMe] = useState<Account>()
   const [error, fail] = useState(''),
     [message, say] = useState(''),
     [offline, setOffline] = useState(false)
@@ -97,8 +99,15 @@ export default function Home() {
     // `replace` takes the loaded workspace even when its revision is not
     // newer, as after sign-in replaces the signed-out placeholder.
     function load(replace = false) {
-      return store.load(accounts ? accountData : initialData)
-        .then((next) => setData((old) => (replace || !old || next.revision > old.revision ? next : old)))
+      return Promise.all([
+        store.load(accounts ? accountData : initialData),
+        // Without a name the profile says "Your account"; the workspace still opens.
+        accounts ? currentAccount().catch(() => undefined) : undefined,
+      ])
+        .then(([next, account]) => {
+          setMe(account)
+          setData((old) => (replace || !old || next.revision > old.revision ? next : old))
+        })
         .catch((e) => {
           const outcome = loadFailure(e, accounts)
           if (outcome !== 'welcome') return fail(outcome)
@@ -299,6 +308,7 @@ export default function Home() {
           }
           {...{ data: display, workspace, commit, switchSpace, notify }}
           team={teamServer}
+          account={me}
           view={parts[0] && enabled.view(parts[0]) ? parts[0] : 'overview'}
           collectionId={parts[0] === 'collection' ? parts[1] : undefined}
         />
