@@ -1,0 +1,10 @@
+[Unit]
+Description=Deploy the ToolTrack v0.3 staging branch when its CI has passed
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/tooltrack-v03-staging/deploy.sh
+TimeoutStartSec=45min
+Nice=10
