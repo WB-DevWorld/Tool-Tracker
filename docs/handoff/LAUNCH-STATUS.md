@@ -1,6 +1,6 @@
 # Tool Tracker launch status
 
-**Target:** 26 December 2026 · **Last updated:** 2026-12-23 11:00 UTC
+**Target:** 26 December 2026 · **Last updated:** 2026-12-23 10:38 UTC
 
 > The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). It is refreshed about every 15 minutes until launch and merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
 
@@ -65,4 +65,4 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 | Time (UTC) | Update |
 | --- | --- |
-| 2026-12-23 11:00 | Audit finished. On the code in `staging` (e678c36): 106 API, 175 tracker and 26 end-to-end tests pass. Read 11 other repositories. Found and fixed a sign-in limit that all visitors shared, and demo wording shown to real accounts; both are waiting for CI |
+| 2026-12-23 10:38 | Audit finished. On the code in `staging` (e678c36): 106 API, 175 tracker and 26 end-to-end tests pass. Read 11 other repositories. Found and fixed a sign-in limit that all visitors shared, and demo wording shown to real accounts; both are waiting for CI |
