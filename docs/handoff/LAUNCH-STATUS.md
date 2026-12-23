@@ -1,6 +1,6 @@
 # Tool Tracker launch status
 
-**Target:** 26 December 2026 · **Last updated:** 2026-12-23 11:37 UTC
+**Target:** 26 December 2026 · **Last updated:** 2026-12-23 12:37 UTC
 
 > The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). A scheduled check refreshes it once an hour until launch, which is the most often the scheduler allows. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
 
@@ -46,6 +46,7 @@ Nothing is being built right now. The remaining work waits on the owner, below.
 
 - Production address and off-server backup storage
 - Email sending account (`SMTP_*` and `MAIL_FROM`)
+- Whether people need terms of use and a full privacy notice at sign-up. Today there is only a short privacy and storage note
 - AccessLobby client registration for staging
 - AI key and privacy approval for Fill from text
 
@@ -69,6 +70,7 @@ Nothing is being built right now. The remaining work waits on the owner, below.
 
 | Time (UTC) | Update |
 | --- | --- |
+| 2026-12-23 12:37 | CI passed on `main` at `1caae6b`. Read the other repositories: nothing new affects Tool Tracker. Added terms and privacy notice as an open question for the owner |
 | 2026-12-23 11:37 | Hourly check. Read the other repositories: new work in the commerce repositories only, nothing that affects Tool Tracker. Checks on `main` are still running |
 | 2026-12-23 11:28 | PR 62 merged after all its checks passed, so `main` is up to date with `staging`. CI also passed on `staging` at `bc942e9` |
 | 2026-12-23 11:10 | PR 61 merged after all its checks passed. Read the other repositories again: DonLoft, Medusa and ERPNext now publish launch statuses, and none needs anything from us |
