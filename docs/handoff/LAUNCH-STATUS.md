@@ -1,12 +1,12 @@
 # Tool Tracker launch status
 
-**Target:** 26 December 2026 · **Last updated:** 2026-12-23 22:37 UTC
+**Target:** 26 December 2026 · **Last updated:** 2026-12-23 23:08 UTC
 
 > The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). A scheduled check refreshes it once an hour until launch, which is the most often the scheduler allows. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
 
 ## Readiness
 
-**Not ready for production yet.** The app works for real accounts and its tests pass. The owner chose on 23 December to launch on the production server. That needs an address and off-server backups first. On the same day the owner decided that Tool Tracker should use AccessLobby for sign-in, which isn't built yet.
+**Not ready for production yet.** The app works for real accounts and its tests pass. The owner chose on 23 December to launch on the production server. That needs an address and off-server backups first. On the same day the owner decided that Tool Tracker should use AccessLobby for sign-in. That is built but switched off, and has never run against the real AccessLobby.
 
 | Area | State |
 | --- | --- |
@@ -29,14 +29,15 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 - Signed-in people see their own name, not a sample profile (PR 61)
 - A production package, `deploy/production-server` (PR 61): rehearsed on a throwaway machine and not deployed
 - `main` matches `staging` (PR 62), so production can be installed from it
+- Sign-in with AccessLobby beside our own (PR 63): merged to `staging`, off until a client is registered. Tested against a stand-in only
 
 ## In progress
 
-- Sign-in with AccessLobby, started 23 December
+- Bringing `main` up to date with the AccessLobby sign-in
 
 ## Outstanding
 
-- Room for the AccessLobby settings in the production package, once their names are known. Our own password reset is not going ahead, because AccessLobby handles recovery
+- Try AccessLobby sign-in on staging with a registered client. Our own password reset is not going ahead, because AccessLobby handles recovery
 - Delete an account and its data from inside the app
 - File attachments
 - A person's keyboard and screen reader check (EA-008)
@@ -64,7 +65,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 ## Risks
 
-- Sign-in with AccessLobby is new work with two days left. It needs a staging client, tests on staging and a production client before launch.
+- Sign-in with AccessLobby has not met the real service yet. It needs a staging client, tests on staging and a production client before launch.
 - Until it is in place, someone who forgets a password is locked out.
 - No production backup exists until its storage is chosen.
 - The production server is shared with other apps, so free memory must be checked on the day.
@@ -74,6 +75,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 | Time (UTC) | Update |
 | --- | --- |
+| 2026-12-23 23:08 | PR 63 merged to `staging` (602378c): sign in with AccessLobby, off until a client is registered. Whether the staging server runs it is not confirmed. The production package reads with the new settings |
 | 2026-12-23 22:37 | AccessLobby sign-in is being built beside the current one. It needs web addresses the owner controls, for staging and production. Other teams ask for no deployments on the shared production server while their update and its maintenance run |
 | 2026-12-23 22:32 | The owner decided that Tool Tracker should use AccessLobby for sign-in. Work on it has started. Our own password reset stopped, unmerged |
 | 2026-12-23 15:37 | DonLoft recorded our need for app access; it waits for the owner's decision on which apps come first. Nothing else in the other repositories affects Tool Tracker |
