@@ -75,7 +75,7 @@ import Detail from './Detail'
 import SharePanel from './SharePanel'
 import './tracker.css'
 import { Team, Explore, type TeamServer } from './Team'
-import { type Account, accountMember } from '../lib/account'
+import { type Account, accountMember, signInOptions, signOutEverywhere } from '../lib/account'
 import { roleOf, identity, canEdit, reviewState } from '../lib/team'
 import { isolate, mergeScope, scoped, pinEvidence, planProtected } from '../lib/workspace'
 import { chargeLabel } from '../lib/finance'
@@ -385,6 +385,26 @@ export default function Tracker({
     reset()
     location.hash = '/' + path
     window.scrollTo(0, 0)
+  }
+  // Someone who came in through AccessLobby may leave every app at once.
+  const [everywhere, offerEverywhere] = useState(false)
+  useEffect(() => {
+    if (!enabled.demo)
+      signInOptions().then(
+        (options) => offerEverywhere(options.viaAccessLobby),
+        () => {},
+      )
+  }, [])
+  async function leaveEverywhere() {
+    try {
+      const { url } = await signOutEverywhere()
+      sessionStorage.setItem('tt03-signed-out', 'yes')
+      if (url) return location.assign(url)
+      notify('Signed out of Tool Tracker only. Open AccessLobby to sign out there.')
+      go('welcome')
+    } catch (e) {
+      notify(e instanceof Error ? e.message : 'Something went wrong. Please try again.')
+    }
   }
   function close() {
     show(undefined)
@@ -1538,6 +1558,7 @@ export default function Tracker({
               {manager && menuButton('Activity', <Activity />, () => modal('Activity'))}
               {menuButton('Help', <CircleHelp />, () => modal('Help'))}
               {menuButton('Sign out', <LogOut />, () => go('welcome'))}
+              {everywhere && menuButton('Sign out of all connected apps', <LogOut />, leaveEverywhere)}
             </>
           )}
           {popupRow &&

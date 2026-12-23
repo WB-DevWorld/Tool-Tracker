@@ -41,6 +41,8 @@ const ownership = {
   Session: 'auth',
   Account: 'auth',
   Verification: 'auth',
+  AccessLobbyIdentity: 'auth',
+  AccessLobbySession: 'auth',
 };
 for (const [, model, body] of schema.matchAll(/model\s+(\w+)\s*\{([^}]+)\}/g)) {
   assert.ok(ownership[model], `Assign an owner to ${model}`);

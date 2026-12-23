@@ -18,7 +18,15 @@ import {
 } from 'lucide-react'
 import { type State, bytes, when } from '../lib/types'
 import { downloadVersion, visible } from '../lib/model'
-import { accountsEnabled, signIn, signUp } from '../lib/account'
+import {
+  type SignInOptions,
+  accessLobbyPath,
+  accountsEnabled,
+  refusalMessage,
+  signIn,
+  signInOptions,
+  signUp,
+} from '../lib/account'
 import { Brand, Modal } from './Kit'
 import Viewer from './Viewer'
 import './public.css'
@@ -138,9 +146,101 @@ const guides = [
   },
 ]
 
+// Every way in that this server offers. Which ones is the server's choice, so
+// the form waits for it rather than showing a field that can't work.
+function SignInChoices({
+  create,
+  refused,
+  done,
+  other,
+}: {
+  create: boolean
+  refused?: string
+  done: () => void
+  other: () => void
+}) {
+  const [options, setOptions] = useState<SignInOptions>()
+  const [error, warn] = useState('')
+  const [attempt, retry] = useState(0)
+  useEffect(() => {
+    let current = true
+    warn('')
+    signInOptions().then(
+      (next) => current && setOptions(next),
+      (e) => current && warn(e instanceof Error ? e.message : 'Something went wrong. Please try again.'),
+    )
+    return () => {
+      current = false
+    }
+  }, [attempt])
+  if (!options)
+    return error ? (
+      <div className="tt-account-form">
+        <p className="tt-account-error" role="alert">
+          {error}
+        </p>
+        <button className="btn wide" type="button" onClick={() => retry((n) => n + 1)}>
+          Try again
+        </button>
+      </div>
+    ) : (
+      <p role="status">Loading sign-in…</p>
+    )
+  const step = refused === 'ended' ? 'again' : create ? 'create' : undefined
+  return (
+    <>
+      {options.accessLobby && (
+        <div className="tt-account-form">
+          <div className="tt-access-icon">
+            <ShieldCheck />
+          </div>
+          <h3>{create ? 'Create your account' : 'Sign in to Tool Tracker'}</h3>
+          {refused && (
+            <p className="tt-account-error" role="alert">
+              {refusalMessage(refused)}{' '}
+              {refused === 'unverified' && options.web && (
+                <a href={options.web + '/verify-email'}>Verify your email</a>
+              )}
+            </p>
+          )}
+          <a className="btn primary wide" href={accessLobbyPath(step)}>
+            {create ? 'Create account with AccessLobby' : 'Continue with AccessLobby'}
+          </a>
+          <small>
+            AccessLobby keeps your password and helps you if you forget it. One account works in every
+            connected app.
+          </small>
+          {!options.passwords && (
+            <button type="button" className="text-btn tt-access-back" onClick={other}>
+              {create ? 'Already have an account? Sign in' : 'New here? Create an account'}
+            </button>
+          )}
+        </div>
+      )}
+      {options.accessLobby && options.passwords && (
+        <p className="tt-account-or">Or use a Tool Tracker password</p>
+      )}
+      {options.passwords && (
+        <AccountForm create={create} done={done} other={other} plain={options.accessLobby} />
+      )}
+    </>
+  )
+}
+
 // Email and password sign-in for server builds. The API sets the session
 // cookie; nothing about the password is kept in the browser.
-function AccountForm({ create, done, other }: { create: boolean; done: () => void; other: () => void }) {
+function AccountForm({
+  create,
+  done,
+  other,
+  plain,
+}: {
+  create: boolean
+  done: () => void
+  other: () => void
+  // Under another way in, which already has the icon and heading.
+  plain: boolean
+}) {
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -163,10 +263,14 @@ function AccountForm({ create, done, other }: { create: boolean; done: () => voi
   }
   return (
     <form className="tt-account-form" onSubmit={submit} noValidate>
-      <div className="tt-access-icon">
-        <LockKeyhole />
-      </div>
-      <h3>{create ? 'Create your account' : 'Sign in to Tool Tracker'}</h3>
+      {!plain && (
+        <>
+          <div className="tt-access-icon">
+            <LockKeyhole />
+          </div>
+          <h3>{create ? 'Create your account' : 'Sign in to Tool Tracker'}</h3>
+        </>
+      )}
       {create && (
         <label className="label">
           Name
@@ -211,7 +315,11 @@ function AccountForm({ create, done, other }: { create: boolean; done: () => voi
           {error}
         </p>
       )}
-      <button className="btn primary wide" type="submit" disabled={pending || !email || !password}>
+      <button
+        className={plain ? 'btn wide' : 'btn primary wide'}
+        type="submit"
+        disabled={pending || !email || !password}
+      >
         {pending ? 'Please wait…' : create ? 'Create account' : 'Sign in'}
       </button>
       <button type="button" className="text-btn tt-access-back" onClick={other}>
@@ -225,12 +333,15 @@ export function Entry({
   enter,
   start,
   personalStarted = false,
+  refused,
 }: {
   enter: () => void
+  // Why AccessLobby sent the person back without signing them in.
+  refused?: string
   start?: () => void | Promise<void>
   personalStarted?: boolean
 }) {
-  const [section, show] = useState<Section>()
+  const [section, show] = useState<Section | undefined>(refused ? 'Sign in' : undefined)
   const accounts = accountsEnabled()
   const [pending, wait] = useState(false)
   const [error, warn] = useState('')
@@ -317,9 +428,10 @@ export function Entry({
       {section && (
         <Modal key={section} title={section} close={close} styleName="tt-access">
           {accounts && (section === 'Sign in' || section === 'Create account') && (
-            <AccountForm
+            <SignInChoices
               key={section}
               create={section === 'Create account'}
+              refused={section === 'Sign in' ? refused : undefined}
               done={enter}
               other={() => show(section === 'Sign in' ? 'Create account' : 'Sign in')}
             />
@@ -490,8 +602,9 @@ export function Entry({
               </div>
               <h3>Where your information is kept</h3>
               <p>
-                Your account and everything you save are kept on Tool Tracker’s server. Your password is
-                stored only in a scrambled form that can’t be read back.
+                Your account and everything you save are kept on Tool Tracker’s server. If you sign in
+                with AccessLobby, it keeps your password and gives us your name and email. A Tool
+                Tracker password is stored only in a scrambled form that can’t be read back.
               </p>
               <h3>Who can see it</h3>
               <p>
