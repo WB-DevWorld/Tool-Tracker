@@ -1,6 +1,10 @@
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
+import {
+  createServer as createHttpServer,
+  type IncomingHttpHeaders,
+} from 'node:http';
 import { createServer } from 'node:net';
 import { promisify } from 'node:util';
 import { PrismaPg } from '@prisma/adapter-pg';
@@ -36,6 +40,20 @@ describe('compiled API against disposable PostgreSQL', () => {
     },
   });
 
+  // A stand-in for Claude: Fill from text goes here.
+  const asked: { headers: IncomingHttpHeaders; body: string }[] = [];
+  let answer: { status: number; body: object } = { status: 500, body: {} };
+  const claude = createHttpServer((request, response) => {
+    let raw = '';
+    request.on('data', (chunk: Buffer) => (raw += chunk.toString('utf8')));
+    request.on('end', () => {
+      asked.push({ headers: request.headers, body: raw });
+      response
+        .writeHead(answer.status, { 'content-type': 'application/json' })
+        .end(JSON.stringify(answer.body));
+    });
+  });
+
   beforeAll(async () => {
     if (!process.env.TEST_DATABASE_URL)
       throw new Error(
@@ -49,6 +67,12 @@ describe('compiled API against disposable PostgreSQL', () => {
     await new Promise<void>((resolve) => socket.close(() => resolve()));
     base = `http://127.0.0.1:${port}`;
     await new Promise<void>((resolve) => smtp.listen(0, '127.0.0.1', resolve));
+    claude.listen(0, '127.0.0.1');
+    await once(claude, 'listening');
+    const claudeAddress = claude.address();
+    if (!claudeAddress || typeof claudeAddress === 'string')
+      throw new Error('No port');
+    const claudePort = claudeAddress.port;
     const smtpAddress = smtp.server.address();
     if (!smtpAddress || typeof smtpAddress === 'string')
       throw new Error('No mail port');
@@ -66,6 +90,8 @@ describe('compiled API against disposable PostgreSQL', () => {
         SMTP_PORT: String(smtpAddress.port),
         MAIL_FROM: 'Tool Tracker <reminders@example.com>',
         REMINDER_EMAIL_EVERY_MS: '1000',
+        ANTHROPIC_API_KEY: 'test-key',
+        ANTHROPIC_BASE_URL: `http://127.0.0.1:${claudePort}/v1`,
       },
       stdio: 'pipe',
     });
@@ -87,6 +113,7 @@ describe('compiled API against disposable PostgreSQL', () => {
       await once(child, 'exit');
     }
     await new Promise<void>((resolve) => smtp.close(() => resolve()));
+    claude.close();
   });
 
   async function post(path: string, body: object, clientIp?: string) {
@@ -3801,6 +3828,129 @@ describe('compiled API against disposable PostgreSQL', () => {
         .status,
     ).toBe(204);
     expect((await call(`${at}/tools/${shared}`, lead)).status).toBe(200);
+  });
+
+  it('fills a form from pasted text, for editors only, and saves nothing', async () => {
+    cookie = '';
+    await post(
+      'sign-up/email',
+      {
+        email: `drafts-${crypto.randomUUID()}@example.com`,
+        password,
+        name: 'Draft Person',
+      },
+      '192.0.2.131',
+    );
+    const person = cookie;
+    const get = async (path: string, actor = person) =>
+      (
+        await fetch(`${base}/api/v2/${path}`, { headers: { cookie: actor } })
+      ).json();
+    const space = (await get('workspaces')).entries[0].id;
+    const draft = (body: object, actor = person, id = space) =>
+      fetch(`${base}/api/v2/workspaces/${id}/drafts`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', cookie: actor },
+        body: JSON.stringify(body),
+      });
+    const text = 'Figma Professional, 3 seats. Total USD 45.00 each month.';
+    const reply = (object: object, stop = 'end_turn') => ({
+      status: 200,
+      body: {
+        id: 'msg_1',
+        type: 'message',
+        role: 'assistant',
+        model: 'claude-opus-5-6',
+        content: [{ type: 'text', text: JSON.stringify(object) }],
+        stop_reason: stop,
+        stop_sequence: null,
+        usage: { input_tokens: 100, output_tokens: 50 },
+      },
+    });
+
+    expect((await fetch(`${base}/api/v2/me/drafts`)).status).toBe(401);
+    expect(await get('me/drafts')).toEqual({ enabled: true });
+
+    answer = reply({
+      name: { value: 'Figma', quote: 'Figma Professional' },
+      category: 'Design',
+      plan: { value: 'Professional', quote: 'Figma Professional' },
+      seats: { value: 3, quote: '3 seats' },
+      amount: { value: '45.00', quote: 'USD 45.00' },
+      currency: { value: 'USD', quote: 'USD 45.00' },
+      cycle: { value: 'Monthly', quote: 'each month' },
+      // Not in the text: a guess, which is dropped.
+      renewal: { value: '2030-01-05', quote: 'renews 5 January' },
+    });
+    const filled = await draft({ kind: 'subscription', text });
+    expect(filled.status).toBe(200);
+    expect((await filled.json()).fields).toEqual({
+      name: 'Figma',
+      category: 'Design',
+      plan: 'Professional',
+      seats: '3',
+      amount: '45.00',
+      currency: 'USD',
+      cycle: 'Monthly',
+    });
+    const sent = JSON.parse(asked.at(-1)!.body);
+    expect(sent.model).toBe('claude-opus-5-6');
+    expect(sent.output_config.effort).toBe('low');
+    expect(sent.output_config.format.type).toBe('json_schema');
+    expect(sent.fallbacks).toBe('default');
+    expect(asked.at(-1)!.headers['anthropic-beta']).toContain(
+      'server-side-fallback-2026-07-01',
+    );
+    expect(JSON.stringify(sent.messages)).toContain(text);
+    expect(asked.at(-1)!.headers['x-api-key']).toBe('test-key');
+    expect((await get(`workspaces/${space}/subscriptions`)).entries).toEqual(
+      [],
+    );
+
+    // Bad input and strangers never reach the provider.
+    const before = asked.length;
+    expect((await draft({ kind: 'subscription', text: 'short' })).status).toBe(
+      422,
+    );
+    expect((await draft({ kind: 'record', text })).status).toBe(422);
+    cookie = '';
+    await post(
+      'sign-up/email',
+      {
+        email: `stranger-${crypto.randomUUID()}@example.com`,
+        password,
+        name: 'Stranger',
+      },
+      '192.0.2.132',
+    );
+    expect((await draft({ kind: 'tool', text }, cookie)).status).toBe(404);
+    expect(asked.length).toBe(before);
+
+    // Provider failures come back as something the person can act on.
+    const code = async () => {
+      const response = await draft({ kind: 'tool', text });
+      return [response.status, (await response.json()).code];
+    };
+    answer = {
+      status: 401,
+      body: {
+        type: 'error',
+        error: { type: 'authentication_error', message: 'invalid x-api-key' },
+      },
+    };
+    expect(await code()).toEqual([503, 'AI_SETUP']);
+    answer = {
+      status: 529,
+      body: {
+        type: 'error',
+        error: { type: 'overloaded_error', message: 'Overloaded' },
+      },
+    };
+    expect(await code()).toEqual([503, 'AI_BUSY']);
+    answer = reply({ nonsense: true });
+    expect(await code()).toEqual([422, 'AI_UNREADABLE']);
+    answer = reply({}, 'refusal');
+    expect(await code()).toEqual([422, 'AI_UNREADABLE']);
   });
 
   it('emails reminders on the days each person chose', async () => {

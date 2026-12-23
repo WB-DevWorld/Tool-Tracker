@@ -1,5 +1,9 @@
 # Decision log
 
+## 2026-12-23
+
+- **AI.** The owner asked for useful AI features, starting with Fill from text. Rules for any AI feature: it uses only what it was given and leaves gaps rather than guessing; a person checks the result before it is saved; the page says it is AI and where the text goes; it is off until the owner supplies a key; usage is limited. Adding a key, spending, new tables and deployment settings stay with the owner.
+
 ## 2026-12-21
 
 - **Quality standard.** The owner adopted a product quality standard for Tool Tracker: a design reference, a living experience audit and a ten-question quality gate on every pull request, checked by CI. See `docs/quality/`. Only the public-safe summary lives in this repository.
