@@ -4,6 +4,7 @@
 
 - **Launch.** The owner set a 26 December 2026 launch target and asked for a launch review, merging whatever needs no owner input, a status update about every 15 minutes and a check of the other teams' repositories every 30 minutes until launch. This is owner-directed work, so `PAUSED` does not stop it. The scheduler allows one run an hour at most, so both run hourly. Status lives in `LAUNCH-STATUS.md`. Production, sign-in changes and credentials still wait for the owner.
 - **Launch place.** The owner chose to launch on the production server on 26 December, once there is a web address and backup storage off the server. Nothing is deployed there before both exist.
+- **Sign-in.** The owner decided that Tool Tracker should use AccessLobby. This replaces a password reset of our own, which was started and stopped unmerged.
 - **AI.** The owner asked for useful AI features, starting with Fill from text. Rules for any AI feature: it uses only what it was given and leaves gaps rather than guessing; a person checks the result before it is saved; the page says it is AI and where the text goes; it is off until the owner supplies a key; usage is limited. Adding a key, spending, new tables and deployment settings stay with the owner.
 
 ## 2026-12-21

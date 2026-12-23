@@ -1,12 +1,12 @@
 # Tool Tracker launch status
 
-**Target:** 26 December 2026 · **Last updated:** 2026-12-23 21:37 UTC
+**Target:** 26 December 2026 · **Last updated:** 2026-12-23 22:32 UTC
 
 > The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). A scheduled check refreshes it once an hour until launch, which is the most often the scheduler allows. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
 
 ## Readiness
 
-**Not ready for production yet.** The app works for real accounts and its tests pass. The owner chose on 23 December to launch on the production server. That needs an address and off-server backups first, and forgotten passwords can't be reset yet.
+**Not ready for production yet.** The app works for real accounts and its tests pass. The owner chose on 23 December to launch on the production server. That needs an address and off-server backups first. On the same day the owner decided that Tool Tracker should use AccessLobby for sign-in, which isn't built yet.
 
 | Area | State |
 | --- | --- |
@@ -32,11 +32,11 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 ## In progress
 
-Nothing is being built right now. The remaining work waits on the owner, below.
+- Sign-in with AccessLobby, started 23 December
 
 ## Outstanding
 
-- Reset a forgotten password and confirm an email address. Changes sign-in, so the owner approves it, and it needs email sending
+- Room for the AccessLobby settings in the production package, once their names are known. Our own password reset is not going ahead, because AccessLobby handles recovery
 - Delete an account and its data from inside the app
 - File attachments
 - A person's keyboard and screen reader check (EA-008)
@@ -47,7 +47,7 @@ Nothing is being built right now. The remaining work waits on the owner, below.
 - Production address and off-server backup storage
 - Email sending account (`SMTP_*` and `MAIL_FROM`)
 - Whether people need terms of use and a full privacy notice at sign-up. Today there is only a short privacy and storage note
-- AccessLobby client registration for staging
+- AccessLobby client registration, for staging first and then production
 - Which apps DonLoft should open to first, for our attachments after launch
 - AI key and privacy approval for Fill from text
 
@@ -55,7 +55,7 @@ Nothing is being built right now. The remaining work waits on the owner, below.
 
 | Team | What we need | What we saw on 23 December | Effect on launch |
 | --- | --- | --- | --- |
-| AccessLobby | A registered Tool Tracker client on staging | Its onboarding guide starts with a signed-in person requesting the app | None. Tool Tracker keeps its own accounts for launch |
+| AccessLobby | A registered Tool Tracker client on staging, then one on production | Its onboarding guide starts with a signed-in person requesting the app. Its production still runs the 14 December release, and it asks for no staging installs during the teams' joint test on 24 December | **Launch dependency** since the owner's decision on 23 December |
 | DonLoft | A way for another app to store and read files for a person | Its API accepts browser sessions only; app identities are listed as not built. DonLoft has recorded our need and waits for the owner to decide which apps come first | Attachments can't launch on 26 December |
 | Commerce repositories | A time on the shared production server that doesn't overlap | No shared code or data. They plan production updates for the same day | The two updates should not run at the same time |
 
@@ -63,7 +63,8 @@ Nothing is being built right now. The remaining work waits on the owner, below.
 
 ## Risks
 
-- Without password reset, someone who forgets a password is locked out.
+- Sign-in with AccessLobby is new work with two days left. It needs a staging client, tests on staging and a production client before launch.
+- Until it is in place, someone who forgets a password is locked out.
 - No production backup exists until its storage is chosen.
 - The production server is shared with other apps, so free memory must be checked on the day.
 - The shared staging server ran short of disk space on 23 December. More staging builds by any team can fill it again.
@@ -72,6 +73,7 @@ Nothing is being built right now. The remaining work waits on the owner, below.
 
 | Time (UTC) | Update |
 | --- | --- |
+| 2026-12-23 22:32 | The owner decided that Tool Tracker should use AccessLobby for sign-in. Work on it has started. Our own password reset stopped, unmerged |
 | 2026-12-23 15:37 | DonLoft recorded our need for app access; it waits for the owner's decision on which apps come first. Nothing else in the other repositories affects Tool Tracker |
 | 2026-12-23 14:37 | Read the other repositories. The ERPNext team reports 14 GB free on the shared staging server at 13:55. Nothing else affects Tool Tracker |
 | 2026-12-23 13:37 | The ERPNext team reported the shared staging server short of disk space around midday, and enough free again from 13:08. Our deploy script keeps only our current and previous images. Our last staging build fell near that time, so it needs checking on the site. If that build failed, the server does not try the same commit again |
