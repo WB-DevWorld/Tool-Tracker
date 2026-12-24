@@ -1,6 +1,6 @@
 # v0.3 staging server
 
-The staging server runs the v0.3 stack (PostgreSQL, migrations, API and tracker) from `/opt/tooltrack-v03-staging`. It's served at https://tooltrack-staging.49-12-212-170.sslip.io through the server's Dokploy Traefik.
+The staging server runs the v0.3 stack (PostgreSQL, migrations, API and tracker) from `/opt/tooltrack-v03-staging`. It's served through the server's Dokploy Traefik at the address in `HOST` in `.env`, or at https://tooltrack-staging.49-12-212-170.sslip.io when `HOST` is not set.
 
 ## Continuous deployment
 A systemd timer runs `deploy.sh` every 5 minutes. The script:
@@ -18,6 +18,17 @@ It needs no GitHub token or deploy key, because the repository and its check res
 - Pause deploys: `systemctl stop tooltrack-v03-staging-deploy.timer`
 - Roll back by hand: set `IMAGE_TAG=<previous sha>` in `.env`, then run `docker compose up -d`.
 - Secrets live only in `.env` (mode 600) on the server: database password, Better Auth secret and, once email is set up, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` and `MAIL_FROM`. After changing them, run `docker compose up -d`.
+
+## Move to another address
+The timer installs `compose.yaml` but never replaces `deploy.sh`. An older `deploy.sh` keeps checking the old address, so it would roll back every deploy after the move. Update it as part of the move:
+1. Point the new name's DNS record at the server, and wait until it answers. Traefik needs that to get the certificate.
+2. Pause deploys (above).
+3. Install the current script: `install -m 755 /opt/tooltrack-v03-staging/src/deploy/staging-server/deploy.sh /opt/tooltrack-v03-staging/deploy.sh`
+4. In `.env`, set `HOST=<new name>` and `WEB_ORIGIN=https://<new name>`, both without quotes, then run `docker compose up -d`.
+5. Open the new address and sign in. The old address stops answering, and everyone signs in once more, because sign-in belongs to one address.
+6. Start the timer again: `systemctl start tooltrack-v03-staging-deploy.timer`
+
+To undo, remove `HOST`, put the old `WEB_ORIGIN` back and run `docker compose up -d`.
 
 ## Install or update the deployer
 ```sh

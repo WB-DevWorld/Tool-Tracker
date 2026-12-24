@@ -458,6 +458,21 @@ export class TargetInput {
   id!: string;
 }
 
+// Files of one item.
+export class AttachmentQuery extends TargetInput {}
+
+// A new file for an item, or the receipt for one of its payments.
+export class AttachmentUploadQuery extends TargetInput {
+  @IsOptional()
+  @IsUUID()
+  paymentId?: string;
+
+  @IsString()
+  @MinLength(1)
+  @MaxLength(400)
+  name!: string;
+}
+
 export class RevisionTargetInput extends TargetInput {
   @IsInt()
   @Min(1)
@@ -843,6 +858,24 @@ export class CollectionInput {
   @IsOptional()
   @IsBoolean()
   listed?: boolean;
+
+  // Members may add tools while the collection is listed.
+  @IsOptional()
+  @IsBoolean()
+  allowContributions?: boolean;
+
+  // Members may comment while the collection is listed.
+  @IsOptional()
+  @IsBoolean()
+  commentsEnabled?: boolean;
+}
+
+export class CollectionCommentInput {
+  @Transform(trim)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(2000)
+  body!: string;
 }
 
 export class CollectionItemInput {

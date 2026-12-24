@@ -273,6 +273,7 @@ model Workspace {
   collections        WorkspaceCollection[]
   reminderEmails     ReminderEmailSetting[]
   reminderEmailsSent ReminderEmailDelivery[]
+  attachments        WorkspaceAttachment[]
 
   @@map("workspaces")
 }
@@ -738,24 +739,30 @@ model WorkspaceRecordPayment {
 }
 
 // A named group of a workspace's items. Supervisors (the owner of a personal
-// workspace) create, change and delete it. A listed collection is visible to
-// every member, and members who can work on a tool may add it; they remove
-// only what they added.
+// workspace) create it, and the one who created it owns it: only the owner
+// changes it, removes items or deletes it. If the owner stops being a
+// supervisor, the workspace's supervisors look after it. A listed collection
+// is visible to every member; the owner can also let them add tools and
+// comment.
 model WorkspaceCollection {
-  id             String                    @id @default(uuid()) @db.Uuid
-  workspaceId    String                    @db.Uuid
-  workspace      Workspace                 @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  name           String                    @db.VarChar(60)
-  color          String                    @db.VarChar(16)
-  listed         Boolean                   @default(false)
+  id                 String                       @id @default(uuid()) @db.Uuid
+  workspaceId        String                       @db.Uuid
+  workspace          Workspace                    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  name               String                       @db.VarChar(60)
+  color              String                       @db.VarChar(16)
+  listed             Boolean                      @default(false)
+  // Owner settings for a listed collection.
+  allowContributions Boolean                      @default(false)
+  commentsEnabled    Boolean                      @default(false)
   // A read-only link to the collection's tool names and categories.
-  shareToken     String?                   @unique @db.Uuid
-  revision       Int                       @default(1)
-  createdById    String
-  idempotencyKey String                    @db.Uuid
-  createdAt      DateTime                  @default(now())
-  updatedAt      DateTime                  @updatedAt
-  items          WorkspaceCollectionItem[]
+  shareToken         String?                      @unique @db.Uuid
+  revision           Int                          @default(1)
+  createdById        String
+  idempotencyKey     String                       @db.Uuid
+  createdAt          DateTime                     @default(now())
+  updatedAt          DateTime                     @updatedAt
+  items              WorkspaceCollectionItem[]
+  comments           WorkspaceCollectionComment[]
 
   @@unique([workspaceId, createdById, idempotencyKey])
   @@index([workspaceId])
@@ -774,6 +781,20 @@ model WorkspaceCollectionItem {
   @@id([collectionId, targetKind, targetId])
   @@index([targetKind, targetId])
   @@map("workspace_collection_items")
+}
+
+model WorkspaceCollectionComment {
+  id           String              @id @default(uuid()) @db.Uuid
+  collectionId String              @db.Uuid
+  collection   WorkspaceCollection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  // Scalar user ID; the auth module owns users. The name is kept as posted.
+  userId       String
+  authorName   String              @db.VarChar(120)
+  body         String              @db.VarChar(2000)
+  createdAt    DateTime            @default(now())
+
+  @@index([collectionId, createdAt])
+  @@map("workspace_collection_comments")
 }
 
 // A person's email reminder choices for every reminder they are responsible
@@ -833,4 +854,33 @@ model ReminderEmailDelivery {
   @@unique([userId, targetKind, targetId, due, offset])
   @@index([workspaceId])
   @@map("reminder_email_deliveries")
+}
+
+// A file kept with a tool, subscription or record, or with one of its
+// payments. DonLoft holds the bytes; this row says where and for what. It
+// outlives its item (removedAt set) until the file is in DonLoft's Trash, and
+// a workspace with rows here can't be deleted, so no file is left behind.
+model WorkspaceAttachment {
+  id             String     @id @default(uuid()) @db.Uuid
+  workspaceId    String     @db.Uuid
+  workspace      Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  targetKind     TargetKind
+  targetId       String     @db.Uuid
+  // The subscription or expense payment this is the receipt for, if any.
+  paymentId      String?    @db.Uuid
+  name           String     @db.VarChar(160)
+  bytes          Int
+  sha256         String     @db.Char(64)
+  // Null until DonLoft has the whole file. That version never changes.
+  fileId         String?
+  versionId      String?
+  removedAt      DateTime?
+  createdById    String
+  idempotencyKey String     @db.Uuid
+  createdAt      DateTime   @default(now())
+
+  @@unique([workspaceId, createdById, idempotencyKey])
+  @@index([workspaceId, targetKind, targetId])
+  @@index([removedAt])
+  @@map("workspace_attachments")
 }

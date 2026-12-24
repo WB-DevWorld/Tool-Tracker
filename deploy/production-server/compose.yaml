@@ -66,6 +66,13 @@ services:
       ACCESSLOBBY_WEB: https://app.accesslobby.com
       # "off" leaves AccessLobby as the only way in.
       PASSWORD_SIGN_IN: ${PASSWORD_SIGN_IN:-}
+      # Optional: file attachments stay off until the app's ID and key are set.
+      # See docs/ATTACHMENTS.md.
+      # DonLoft has no production service yet, so its address is empty too.
+      DONLOFT_URL: ${DONLOFT_URL:-}
+      DONLOFT_ISSUER: https://accounts.accesslobby.com/realms/accesslobby-first-party
+      DONLOFT_APP_ID: ${DONLOFT_APP_ID:-}
+      DONLOFT_PRIVATE_KEY: ${DONLOFT_PRIVATE_KEY:-}
     expose: ["3001"]
     depends_on:
       migrate:

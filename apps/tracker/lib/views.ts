@@ -1,4 +1,4 @@
-import { day, shift, type Field, type Entry, type Tool } from './tracker.ts'
+import { day, shift, webAddress, type Field, type Entry, type Tool } from './tracker.ts'
 import { id, type Workspace, type Item } from './types.ts'
 import { fieldText, visibleField, computedValues } from './fields.ts'
 
@@ -263,7 +263,7 @@ export function previewImport(
   return data.slice(1).map((cells, i): Preview => {
     const get = (key: Column) => cells[mapping[key]]?.trim() ?? ''
     const name = get('name'),
-      website = get('website'),
+      website = webAddress(get('website')),
       category = get('category'),
       description = get('description')
     const key = name.toLowerCase(),
@@ -272,7 +272,7 @@ export function previewImport(
     if (cells.length !== data[0].length) return fail('Wrong column count')
     if (get('kind') && !/^tools?$/i.test(get('kind'))) return fail('Only tools can be imported')
     if (!name) return fail('Missing name')
-    if (name.length > 180 || category.length > 100 || description.length > 2000)
+    if (name.length > 160 || category.length > 100 || description.length > 2000)
       return fail('Text exceeds the field limit')
     if (seen.has(key)) return fail('Duplicate name', true)
     const access = (['Free', 'Licensed', 'Subscription'] as const).find(

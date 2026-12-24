@@ -10,6 +10,7 @@ import {
 import { kindFromDb, kindToDb, recordActivity } from './activity.js';
 import { type Member, checkChange, seen } from './access.js';
 import type {
+  CollectionCommentInput,
   CollectionInput,
   CollectionItemInput,
   ShareInput,
@@ -20,20 +21,58 @@ import { WorkspacesService } from './workspaces.service.js';
 
 type Row = Prisma.WorkspaceCollectionGetPayload<{ include: { items: true } }>;
 
+const onlySupervisors = () =>
+  new Problem(403, 'FORBIDDEN', 'Only a supervisor can create a collection.');
 const onlyOwner = () =>
   new Problem(
     403,
     'FORBIDDEN',
-    'Only the workspace owner or a supervisor can change this collection.',
+    'Only the collection owner can change it or remove items from it.',
+  );
+const closed = () =>
+  new Problem(
+    403,
+    'CONTRIBUTIONS_OFF',
+    'The owner has not opened this collection to additions.',
+  );
+const commentsOff = () =>
+  new Problem(
+    403,
+    'COMMENTS_OFF',
+    'The owner has not switched on comments for this collection.',
   );
 const nameTaken = () =>
   new Problem(409, 'NAME_TAKEN', 'Choose a unique collection name.');
 
-// Collections group a workspace's items, as the tracker's collections do.
-// Supervisors (in a personal workspace, its owner) create, rename, recolor,
-// list and delete them and add or remove any item they can see. Once a
-// collection is listed, every member sees it, and staff may add a tool they
-// can work on and take back only what they added.
+type Owned = { createdById: string };
+type Open = Owned & {
+  listed: boolean;
+  allowContributions: boolean;
+  commentsEnabled: boolean;
+};
+
+// The supervisor who created a collection owns it. When that person is no
+// longer a supervisor of the workspace, every supervisor stands in, so a
+// collection is never left without someone who can manage it.
+export function owns(
+  member: Pick<Member, 'userId' | 'role'>,
+  collection: Owned,
+  supervisors: ReadonlySet<string>,
+) {
+  return (
+    member.role === WorkspaceRole.SUPERVISOR &&
+    (collection.createdById === member.userId ||
+      !supervisors.has(collection.createdById))
+  );
+}
+
+const visibleTo = (member: Member, collection: { listed: boolean }) =>
+  member.role === WorkspaceRole.SUPERVISOR || collection.listed;
+
+// The owner's rules (17 December 2026): only the owner edits a collection,
+// removes items from it or deletes it. Listing shows it to every member. Two
+// separate switches, both off at first, let members add tools they can work
+// on and let anyone who sees the collection comment.
 @Injectable()
 export class CollectionsService {
   constructor(
@@ -72,8 +111,53 @@ export class CollectionsService {
     return new Set(rows.flat().map((r) => r.id));
   }
 
-  private async body(member: Member, workspaceId: string, row: Row) {
+  private async supervisors(
+    workspaceId: string,
+    tx: Prisma.TransactionClient = this.prisma,
+  ) {
+    const rows = await tx.workspaceMember.findMany({
+      where: { workspaceId, role: WorkspaceRole.SUPERVISOR },
+      select: { userId: true },
+    });
+    return new Set(rows.map((row) => row.userId));
+  }
+
+  // Reads a collection the member can see, and whether they own it. The lock
+  // holds its settings still until the caller's change is saved.
+  private async locked(
+    tx: Prisma.TransactionClient,
+    member: Member,
+    workspaceId: string,
+    collectionId: string,
+  ) {
+    await tx.$queryRaw`
+      SELECT id FROM workspace_collections
+      WHERE id = ${collectionId}::uuid FOR SHARE
+    `;
+    const row = await tx.workspaceCollection.findFirst({
+      where: { id: collectionId, workspaceId },
+      select: {
+        createdById: true,
+        listed: true,
+        allowContributions: true,
+        commentsEnabled: true,
+      },
+    });
+    if (!row || !visibleTo(member, row)) throw unavailable();
+    return {
+      row: row satisfies Open,
+      owner: owns(member, row, await this.supervisors(workspaceId, tx)),
+    };
+  }
+
+  private async body(
+    member: Member,
+    workspaceId: string,
+    row: Row,
+    supervisors: ReadonlySet<string>,
+  ) {
     const shown = await this.visible(member, workspaceId, row.items);
+    const isOwner = owns(member, row, supervisors);
     return {
       id: row.id,
       // The id the creating page gave it, so links to it keep working.
@@ -81,10 +165,11 @@ export class CollectionsService {
       name: row.name,
       color: row.color,
       listed: row.listed,
-      // Only those who manage the collection see its link.
-      ...(member.role === WorkspaceRole.SUPERVISOR && row.shareToken
-        ? { shareToken: row.shareToken }
-        : {}),
+      allowContributions: row.allowContributions,
+      commentsEnabled: row.commentsEnabled,
+      isOwner,
+      // Only the owner sees its link.
+      ...(isOwner && row.shareToken ? { shareToken: row.shareToken } : {}),
       revision: row.revision,
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
@@ -98,10 +183,20 @@ export class CollectionsService {
     };
   }
 
-  private async owner(workspaceId: string, userId: string) {
+  // Stops anyone but the collection's owner.
+  private async owner(
+    workspaceId: string,
+    userId: string,
+    collectionId: string,
+  ) {
     const member = await this.workspaces.member(workspaceId, userId);
-    if (member.role !== WorkspaceRole.SUPERVISOR) throw onlyOwner();
-    return member;
+    const row = await this.prisma.workspaceCollection.findFirst({
+      where: { id: collectionId, workspaceId },
+      select: { createdById: true, listed: true },
+    });
+    if (!row || !visibleTo(member, row)) throw unavailable();
+    if (!owns(member, row, await this.supervisors(workspaceId)))
+      throw onlyOwner();
   }
 
   private async unique(
@@ -132,9 +227,10 @@ export class CollectionsService {
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       take: 500,
     });
+    const supervisors = await this.supervisors(workspaceId);
     return {
       entries: await Promise.all(
-        rows.map((row) => this.body(member, workspaceId, row)),
+        rows.map((row) => this.body(member, workspaceId, row, supervisors)),
       ),
     };
   }
@@ -145,9 +241,13 @@ export class CollectionsService {
       where: { id: collectionId, workspaceId },
       include: { items: { orderBy: { createdAt: 'asc' } } },
     });
-    if (!row || (member.role !== WorkspaceRole.SUPERVISOR && !row.listed))
-      throw unavailable();
-    return this.body(member, workspaceId, row);
+    if (!row || !visibleTo(member, row)) throw unavailable();
+    return this.body(
+      member,
+      workspaceId,
+      row,
+      await this.supervisors(workspaceId),
+    );
   }
 
   async create(
@@ -156,7 +256,8 @@ export class CollectionsService {
     idempotencyKey: string,
     input: CollectionInput,
   ) {
-    await this.owner(workspaceId, userId);
+    const member = await this.workspaces.member(workspaceId, userId);
+    if (member.role !== WorkspaceRole.SUPERVISOR) throw onlySupervisors();
     const id = await this.prisma.$transaction(async (tx) => {
       const earlier = await tx.workspaceCollection.findUnique({
         where: {
@@ -176,6 +277,8 @@ export class CollectionsService {
           name: input.name,
           color: input.color,
           listed: input.listed ?? false,
+          allowContributions: input.allowContributions ?? false,
+          commentsEnabled: input.commentsEnabled ?? false,
           createdById: userId,
           idempotencyKey,
         },
@@ -193,7 +296,7 @@ export class CollectionsService {
     expectedRevision: number,
     input: CollectionInput,
   ) {
-    await this.owner(workspaceId, userId);
+    await this.owner(workspaceId, userId, collectionId);
     await this.prisma.$transaction(async (tx) => {
       await this.unique(tx, workspaceId, input.name, collectionId);
       const current = await tx.workspaceCollection.findFirst({
@@ -206,7 +309,10 @@ export class CollectionsService {
         data: {
           name: input.name,
           color: input.color,
-          ...(input.listed !== undefined ? { listed: input.listed } : {}),
+          // Prisma leaves a setting alone when it is not sent.
+          listed: input.listed,
+          allowContributions: input.allowContributions,
+          commentsEnabled: input.commentsEnabled,
           revision: { increment: 1 },
         },
       });
@@ -223,7 +329,7 @@ export class CollectionsService {
     collectionId: string,
     expectedRevision: number,
   ) {
-    await this.owner(workspaceId, userId);
+    await this.owner(workspaceId, userId, collectionId);
     await this.prisma.$transaction(async (tx) => {
       const current = await tx.workspaceCollection.findFirst({
         where: { id: collectionId, workspaceId },
@@ -245,7 +351,7 @@ export class CollectionsService {
     collectionId: string,
     input: ShareInput,
   ) {
-    await this.owner(workspaceId, userId);
+    await this.owner(workspaceId, userId, collectionId);
     await this.prisma.$transaction(async (tx) => {
       const { count } = await tx.workspaceCollection.updateMany({
         where: { id: collectionId, workspaceId },
@@ -289,42 +395,38 @@ export class CollectionsService {
     input: CollectionItemInput,
   ) {
     const member = await this.workspaces.member(workspaceId, userId);
-    const owner = member.role === WorkspaceRole.SUPERVISOR;
-    const collection = await this.prisma.workspaceCollection.findFirst({
-      where: { id: collectionId, workspaceId },
-      select: { listed: true },
-    });
-    if (!collection || (!owner && !collection.listed)) throw unavailable();
     const targetKind = kindToDb[input.target.kind];
     const targetId = input.target.id;
-    const target = await this.target(member, workspaceId, targetKind, targetId);
-    if (!target) throw unavailable();
-    const key = {
-      collectionId_targetKind_targetId: { collectionId, targetKind, targetId },
-    };
-    const existing = await this.prisma.workspaceCollectionItem.findUnique({
-      where: key,
-    });
-    if (!owner) {
-      // Members add tools they can work on, and take back only their own.
-      if (input.target.kind !== 'tool') throw onlyOwner();
-      checkChange(member, target);
-      if (!input.included && existing && existing.contributedBy !== userId)
-        throw onlyOwner();
-    }
     await this.prisma.$transaction(async (tx) => {
-      if (input.included && !existing)
-        await tx.workspaceCollectionItem.create({
-          data: {
-            collectionId,
-            targetKind,
-            targetId,
-            contributedBy: owner ? null : userId,
-          },
-        });
-      else if (!input.included && existing)
-        await tx.workspaceCollectionItem.delete({ where: key });
-      else return;
+      const { row, owner } = await this.locked(
+        tx,
+        member,
+        workspaceId,
+        collectionId,
+      );
+      const target = await this.target(
+        tx,
+        member,
+        workspaceId,
+        targetKind,
+        targetId,
+      );
+      if (!target) throw unavailable();
+      if (!owner) {
+        // Others only ever add, and only tools they can work on.
+        if (!input.included) throw onlyOwner();
+        if (!row.listed || !row.allowContributions) throw closed();
+        if (input.target.kind !== 'tool') throw onlyOwner();
+        checkChange(member, target);
+      }
+      const item = { collectionId, targetKind, targetId };
+      const { count } = input.included
+        ? await tx.workspaceCollectionItem.createMany({
+            data: [{ ...item, contributedBy: owner ? null : userId }],
+            skipDuplicates: true,
+          })
+        : await tx.workspaceCollectionItem.deleteMany({ where: item });
+      if (!count) return;
       await recordActivity(
         tx,
         workspaceId,
@@ -335,7 +437,102 @@ export class CollectionsService {
     });
   }
 
+  // The newest 500 comments, oldest first. Earlier comments stay readable
+  // after the owner switches comments off.
+  async comments(workspaceId: string, userId: string, collectionId: string) {
+    const member = await this.workspaces.member(workspaceId, userId);
+    return this.prisma.$transaction(async (tx) => {
+      const { row, owner } = await this.locked(
+        tx,
+        member,
+        workspaceId,
+        collectionId,
+      );
+      const rows = await tx.workspaceCollectionComment.findMany({
+        where: { collectionId },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: 500,
+      });
+      return {
+        enabled: row.listed && row.commentsEnabled,
+        comments: rows
+          .reverse()
+          .map((comment) => commentBody(comment, userId, owner)),
+      };
+    });
+  }
+
+  // Anyone who can see the collection, viewers included, may comment while
+  // the owner has comments on.
+  async addComment(
+    workspaceId: string,
+    userId: string,
+    authorName: string,
+    collectionId: string,
+    input: CollectionCommentInput,
+  ) {
+    const member = await this.workspaces.member(workspaceId, userId);
+    return this.prisma.$transaction(async (tx) => {
+      const { row, owner } = await this.locked(
+        tx,
+        member,
+        workspaceId,
+        collectionId,
+      );
+      if (!row.listed || !row.commentsEnabled) throw commentsOff();
+      const comment = await tx.workspaceCollectionComment.create({
+        data: {
+          collectionId,
+          userId,
+          authorName: authorName.trim().slice(0, 120) || 'Tool Tracker user',
+          body: input.body,
+        },
+      });
+      await recordActivity(tx, workspaceId, userId, 'collection.commented');
+      return commentBody(comment, userId, owner);
+    });
+  }
+
+  // People delete their own comments; the owner deletes any.
+  async removeComment(
+    workspaceId: string,
+    userId: string,
+    collectionId: string,
+    commentId: string,
+  ) {
+    const member = await this.workspaces.member(workspaceId, userId);
+    await this.prisma.$transaction(async (tx) => {
+      const { owner } = await this.locked(
+        tx,
+        member,
+        workspaceId,
+        collectionId,
+      );
+      const comment = await tx.workspaceCollectionComment.findFirst({
+        where: { id: commentId, collectionId },
+        select: { userId: true },
+      });
+      if (!comment) throw unavailable();
+      if (comment.userId !== userId && !owner)
+        throw new Problem(
+          403,
+          'FORBIDDEN',
+          'Only the comment author or the collection owner can delete it.',
+        );
+      await tx.workspaceCollectionComment.deleteMany({
+        where: { id: commentId },
+      });
+      await recordActivity(
+        tx,
+        workspaceId,
+        userId,
+        'collection.comment_removed',
+      );
+    });
+  }
+
   private async target(
+    tx: Prisma.TransactionClient,
     member: Member,
     workspaceId: string,
     kind: TargetKind,
@@ -344,9 +541,30 @@ export class CollectionsService {
     const where = { id, workspaceId, ...seen(member) };
     const select = { assigneeId: true } as const;
     if (kind === TargetKind.TOOL)
-      return this.prisma.workspaceTool.findFirst({ where, select });
+      return tx.workspaceTool.findFirst({ where, select });
     if (kind === TargetKind.SUBSCRIPTION)
-      return this.prisma.workspaceSubscription.findFirst({ where, select });
-    return this.prisma.workspaceRecord.findFirst({ where, select });
+      return tx.workspaceSubscription.findFirst({ where, select });
+    return tx.workspaceRecord.findFirst({ where, select });
   }
+}
+
+function commentBody(
+  row: {
+    id: string;
+    userId: string;
+    authorName: string;
+    body: string;
+    createdAt: Date;
+  },
+  userId: string,
+  owner: boolean,
+) {
+  return {
+    id: row.id,
+    authorName: row.authorName,
+    body: row.body,
+    createdAt: row.createdAt.toISOString(),
+    isAuthor: row.userId === userId,
+    canDelete: owner || row.userId === userId,
+  };
 }

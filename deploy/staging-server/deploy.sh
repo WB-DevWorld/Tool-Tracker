@@ -13,10 +13,12 @@ set -euo pipefail
 REPO="${REPO:-WB-DevWorld/Tool-Tracker}"
 BRANCH="${BRANCH:-staging}"
 STACK="${STACK:-/opt/tooltrack-v03-staging}"
-HOST="${HOST:-tooltrack-staging.49-12-212-170.sslip.io}"
 REQUIRED_CHECK="${REQUIRED_CHECK:-CI required}"
 
 cd "$STACK"
+# The public address: HOST in .env, which compose.yaml reads too.
+HOST="${HOST:-$(sed -n 's/^HOST=//p' .env | tail -n 1)}"
+HOST="${HOST:-tooltrack-staging.49-12-212-170.sslip.io}"
 exec 9>"$STACK/.deploy.lock"
 flock -n 9 || exit 0
 log() { echo "$(date -u +%FT%TZ) $*" | tee -a "$STACK/deploy.log"; }

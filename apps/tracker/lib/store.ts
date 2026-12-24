@@ -1,8 +1,9 @@
 import { loadState, saveState } from './model.ts'
-import { serverStore, type TeamApi } from './serverStore.ts'
+import { serverStore, type CollectionComments, type TeamApi } from './serverStore.ts'
 import type { State } from './types.ts'
 import { browserReminderEmails, type ReminderEmails } from './reminderEmails.ts'
 import type { Drafts } from './drafts.ts'
+import type { Attachments } from './attachments.ts'
 
 // Where the workspace state lives. The page talks only to a Store, so a
 // server-backed implementation can replace browser storage without touching
@@ -21,6 +22,10 @@ export type Store = {
   reminders?: ReminderEmails
   // Fill from text, which needs the server.
   drafts?: Drafts
+  // Comments on team collections, which need the server.
+  comments?: CollectionComments
+  // Files on items, which the server keeps in DonLoft.
+  attachments?: Attachments
 }
 
 export const browserStore: Store = { mode: 'browser', load: loadState, save: saveState }
@@ -48,4 +53,15 @@ export function reminderEmails(name = process.env.NEXT_PUBLIC_TRACKER_STORE): Re
 // Fill from text: only in real-user builds.
 export function drafts(name = process.env.NEXT_PUBLIC_TRACKER_STORE): Drafts | undefined {
   return selectStore(name).drafts
+}
+
+// Collection comments: only in real-user builds.
+export function collectionComments(name = process.env.NEXT_PUBLIC_TRACKER_STORE): CollectionComments | undefined {
+  return selectStore(name).comments
+}
+
+// Files on items: only in real-user builds. Demo builds keep sample files in
+// the browser's own state.
+export function attachments(name = process.env.NEXT_PUBLIC_TRACKER_STORE): Attachments | undefined {
+  return selectStore(name).attachments
 }
