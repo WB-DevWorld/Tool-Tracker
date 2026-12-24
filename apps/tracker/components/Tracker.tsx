@@ -63,6 +63,7 @@ import {
   day,
   monthly,
   shift,
+  categoryOf,
 } from '../lib/tracker'
 import { recordText, activeSubs, palette, collectionPublic } from '../lib/catalog'
 import { spaces, photo } from '../lib/seed'
@@ -128,7 +129,13 @@ type Dialog = {
   ids?: string[]
   template?: Template
   parent?: Entry
+  currency?: Money
 }
+// A category left blank is kept as Other, as the server does.
+const filed = <T extends Entry>(x: T): T =>
+  enabled.demo ? x : { ...x, category: categoryOf(x.category) }
+const sortName = (order: string) =>
+  order === 'Name' ? 'Name A–Z' : order === 'Latest' ? 'Recently updated' : order
 const nav = [
   ['overview', 'Overview', LayoutDashboard],
   ['tools', 'Tools', Boxes],
@@ -277,6 +284,8 @@ export default function Tracker({
   const catalog = data.catalog!
   const whole = isolate(catalog, workspace)
   const local = scoped(whole)
+  // Team is chosen, but the person has not started or joined one yet.
+  const noTeam = !enabled.demo && workspace === 'team' && !whole.team
   const readOnly = roleOf(local) === 'Viewer',
     manager = roleOf(local) === 'Supervisor'
   const person = !enabled.demo && !local.team ? accountMember(account) : identity(local)
@@ -567,13 +576,13 @@ export default function Tracker({
     }
     await update({ ...whole, entries: upsert(whole.entries, next) }, row.name + ' updated')
   }
-  function createExpense() {
+  function createExpense(unit = currency) {
     if (readOnly) return
     const template =
       local.templates.find((t) => t.id === workspace + '-recurring' && !t.archived) ??
       local.templates.find((t) => t.id === workspace + '-expense' && !t.archived)
     if (!template) return notify('Restore an expense template in Templates first.')
-    show({ kind: 'editor', create: 'record', template })
+    show({ kind: 'editor', create: 'record', template, currency: unit })
   }
   function addRelated(parent: Entry, service: boolean) {
     const t = local.templates.find(
@@ -584,7 +593,7 @@ export default function Tracker({
   async function importRows(items: Entry[]) {
     if (readOnly || !items.length) return
     const edits = items.map((x) => ({
-      ...x,
+      ...filed(x),
       created: x.created ?? x.modified,
       ...(manager ? {} : { assignee: person.name, branch: person.branch }),
     }))
@@ -627,7 +636,7 @@ export default function Tracker({
       .slice(data.items.length)
       .filter((f) => !f.tint)
       .map((f) => f.id)
-    row = pinEvidence({ ...row, attachments: [...row.attachments, ...newIds] }, next)
+    row = pinEvidence({ ...filed(row), attachments: [...row.attachments, ...newIds] }, next)
     const templates =
       row.kind === 'record' &&
       manager &&
@@ -952,6 +961,7 @@ export default function Tracker({
         {nav
           .filter(([k]) => workspace === 'team' || !['team', 'explore'].includes(k))
           .filter(([k]) => enabled.view(k))
+          .filter(([k]) => !noTeam || k === 'team')
           .map(([key, name, Glyph]) => (
             <button
               key={key}
@@ -977,7 +987,7 @@ export default function Tracker({
             </button>
           ))}
       </nav>
-{enabled.collections && (
+{enabled.collections && !noTeam && (
       <nav className="pinned" aria-label="Collections">
         <div className="navtitle row">
           Collections
@@ -1191,6 +1201,7 @@ export default function Tracker({
           {special && view === 'expenses' && (
             <Expenses
               catalog={local}
+              space={spaces[workspace]}
               workspace={workspace}
               open={open}
               create={createExpense}
@@ -1251,13 +1262,13 @@ export default function Tracker({
               open={open}
             />
           )}
-          {home && rows.length === 0 && activeStart && (
+          {home && rows.length === 0 && activeStart && !readOnly && (
             <section className="panel start-panel">
               <Icon label="Dismiss welcome" onClick={() => showStart(false)}>
                 <X />
               </Icon>
-              <h2>Start your personal tracker</h2>
-              <p>Use a template or add something you already pay for.</p>
+              <h2>{workspace === 'team' ? 'Start your team’s tracker' : 'Start your personal tracker'}</h2>
+              <p>{workspace === 'team' ? 'Use a template or add something your team already pays for.' : 'Use a template or add something you already pay for.'}</p>
               <div className="row">
                 <button className="btn primary" onClick={() => go('templates')}>
                   <Layers3 />
@@ -1339,7 +1350,7 @@ export default function Tracker({
                   {!ren && (
                     <button className="btn" onClick={(e) => context(e, 'sort', 150, true)}>
                       <ArrowUpDown />
-                      {order}
+                      {sortName(order)}
                     </button>
                   )}
                   <div className="push row">
@@ -1492,7 +1503,7 @@ export default function Tracker({
                     <button className="btn" onClick={() => startCollection(collection)}>
                       Choose items
                     </button>
-                  ) : home ? (
+                  ) : home && !readOnly ? (
                     <button className="btn" onClick={() => add('tool')}>
                       Add a tool
                     </button>
@@ -1529,7 +1540,7 @@ export default function Tracker({
           {menu.key === 'sort' &&
             ['Latest', 'Recently added', 'Oldest', 'Name', 'Name Z–A'].map((k) =>
               menuButton(
-                k === 'Name' ? 'Name A–Z' : k === 'Latest' ? 'Recently updated' : k,
+                sortName(k),
                 order === k ? <Check /> : <ArrowUpDown />,
                 () => {
                   sort(k)
@@ -1542,7 +1553,9 @@ export default function Tracker({
               <small>Switch workspace</small>
               {(['team', 'personal'] as const).filter((w) => enabled.teamWorkspace || w === 'personal').map((w) =>
                 menuButton(
-                  spaces[w],
+                  !enabled.demo && w === 'team' && !data.catalog?.team
+                    ? 'Set up or join a team'
+                    : spaces[w],
                   w === workspace ? <Check /> : w === 'team' ? <Building2 /> : <UserRound />,
                   () => {
                     slide(false)
@@ -1558,6 +1571,11 @@ export default function Tracker({
               <small>{workspace === 'personal' ? 'Personal' : person.role}
                 {enabled.demo ? ' · Local sample' : ''}
               </small>
+              {menuButton(
+                'Notifications' + (soon.length ? ' (' + soon.length + ')' : ''),
+                <Bell />,
+                () => modal('Notifications'),
+              )}
               {menuButton('Profile & appearance', <SlidersHorizontal />, () => modal('Profile'))}
               {enabled.connections && menuButton('Connections', <Link2 />, () => modal('Connections'))}
               <hr />
@@ -1620,6 +1638,7 @@ export default function Tracker({
           initialAccess={view === 'tools' ? query.access : undefined}
           initialCategory={view === 'tools' ? query.category : undefined}
           useTemplate={dlg.template}
+          currency={dlg.currency ?? currency}
           parent={dlg.parent}
           {...{ workspace, files, save, close }}
           entry={opened}
@@ -2047,8 +2066,10 @@ export default function Tracker({
                   </>
                 )}
                 <small>
-                  {offline ? 'Offline shell is ready.' : 'Offline shell is not confirmed yet.'} Use
-                  Install app or Add to Home Screen if available.
+                  {!enabled.demo
+                    ? 'Use Install app or Add to Home Screen in your browser to open Tool Tracker like an app. You need a connection to see or change your items.'
+                    : (offline ? 'Offline shell is ready.' : 'Offline shell is not confirmed yet.') +
+                      ' Use Install app or Add to Home Screen if available.'}
                 </small>
                 <footer>
                   <button className="btn" onClick={() => go('welcome')}>

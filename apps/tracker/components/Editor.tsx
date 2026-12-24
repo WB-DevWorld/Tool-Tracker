@@ -16,12 +16,13 @@ import {
   type Tool,
   type Values,
   type Collection,
+  webAddress,
 } from '../lib/tracker'
 import { Modal, Icon } from './Kit'
 import { RecordFields, starterTemplates, validateRecord } from './RecordFields'
 import './editor.css'
 import { PlanTerms } from './Finance'
-import { validateExpenseEdit } from '../lib/obligations'
+import { startingValues, validateExpenseEdit } from '../lib/obligations'
 import { readTerms } from '../lib/finance'
 import { ScheduleEditor } from './Calendar'
 import { readSchedule } from '../lib/schedule'
@@ -46,6 +47,8 @@ type Props = {
   initialCategory?: string
   useTemplate?: Template
   parent?: Entry
+  // The currency a new expense starts in.
+  currency?: Money
 }
 
 function SuggestedText({
@@ -207,6 +210,7 @@ export default function Editor({
   save,
   close,
   collection,
+  currency = 'GHS',
 }: Props) {
   const [entry] = useState(incoming)
   const [conflict, setConflict] = useState(false)
@@ -225,7 +229,6 @@ export default function Editor({
   const tool = entry?.kind === 'tool' ? entry : undefined
   const subscription = entry?.kind === 'subscription' ? entry : undefined
   const record = entry?.kind === 'record' ? entry : undefined
-  const heading = entry ? 'Edit ' + kind : kind === 'record' ? 'New record' : 'Add ' + kind
   const initial = entry ?? linkTool
   const nameInput = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
@@ -244,6 +247,9 @@ export default function Editor({
   const [uploads, setUploads] = useState<File[]>([])
   const [toolId, setToolId] = useState(subscription?.toolId ?? linkTool?.id ?? '')
   const [template, setTemplate] = useState<Template | undefined>(record?.template ?? useTemplate)
+  const expense = kind === 'record' && !!Object.keys(startingValues(template, currency)).length
+  const noun = expense ? 'expense' : kind
+  const heading = (entry ? 'Edit ' : kind === 'record' ? 'New ' : 'Add ') + noun
   const [values, setValues] = useState<Values>(
     (record?.progress?.date &&
     record.progress.source !== 'manual' &&
@@ -256,7 +262,7 @@ export default function Editor({
             equipment: parent.id,
             date: new Date().toLocaleDateString('sv-SE'),
           }
-        : {}),
+        : startingValues(useTemplate, currency)),
   )
   const [status, setStatus] = useState<Entry['status']>(
     entry?.status ?? (kind === 'record' ? 'Draft' : 'Active'),
@@ -395,9 +401,9 @@ export default function Editor({
       }
       let next: Entry
       if (kind === 'tool') {
-        const website = field('website')
+        const website = webAddress(field('website'))
         if (website && !websiteValid(website)) {
-          setError('Enter an http:// or https:// address without a username or password.')
+          setError('Enter a website such as example.com, without a username or password.')
           event.currentTarget.querySelector<HTMLInputElement>('[name="website"]')?.focus()
           return
         }
@@ -514,15 +520,17 @@ export default function Editor({
                 ? 'Tool name'
                 : kind === 'subscription'
                   ? 'Subscription name'
-                  : 'Record name'}
+                  : expense
+                    ? 'Expense name'
+                    : 'Record name'}
               <input
                 ref={nameInput}
                 className="input"
                 required
-                maxLength={180}
+                maxLength={160}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder={kind === 'record' ? 'e.g. Laptop inspection' : 'e.g. Figma'}
+                placeholder={expense ? 'e.g. Office rent' : kind === 'record' ? 'e.g. Laptop inspection' : 'e.g. Figma'}
               />
             </label>
             <label className="label">
@@ -550,11 +558,12 @@ export default function Editor({
                     className="input"
                     name="website"
                     key={prefill.round}
-                    type="url"
+                    type="text"
+                    inputMode="url"
                     autoCapitalize="none"
                     maxLength={2048}
                     defaultValue={prefill.fields.website ?? tool?.website}
-                    placeholder="https://example.com"
+                    placeholder="example.com"
                   />
                 </label>
                 <label className="label">
@@ -685,8 +694,9 @@ export default function Editor({
                   onChange={(t: Template, v: Values) => {
                     if (t.name !== template?.name && (!category.trim() || category === template?.name))
                       setCategory(t.name)
+                    const chosen = !entry && t.id !== template?.id && !Object.keys(v).length
                     setTemplate(t)
-                    setValues(v)
+                    setValues(chosen ? startingValues(t, currency) : v)
                   }}
                 />
                 {template && (
@@ -827,7 +837,7 @@ export default function Editor({
               Cancel
             </button>
             <button type="submit" className="btn primary" disabled={busy}>
-              {busy ? 'Saving…' : entry ? 'Save changes' : kind === 'record' ? 'Save record' : heading}
+              {busy ? 'Saving…' : entry ? 'Save changes' : kind === 'record' ? 'Save ' + noun : heading}
             </button>
           </footer>
         </div>

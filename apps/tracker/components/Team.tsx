@@ -437,6 +437,7 @@ export function Team({
   const [branch, filter] = useState('')
   const [queue, tab] = useState('Submitted')
   const [link, setLink] = useState('')
+  const [uncopied, setUncopied] = useState(false)
   const team = catalog.team
   if (!team && server) return <TeamSetup server={server} />
   if (!team)
@@ -532,6 +533,7 @@ export function Team({
       act(async () => {
         if (!entry.name) throw Error('Enter who the invitation is for.')
         const token = await server.api.invite(entry)
+        setUncopied(false)
         setLink(location.origin + location.pathname + '#/join/' + token)
         await server.reload()
       }, () => setModal('link'))
@@ -635,7 +637,7 @@ export function Team({
               ))}
             </select>
           ) : (
-            <strong>{visibleBranch} branch</strong>
+            <strong>{visibleBranch ? visibleBranch + ' branch' : 'All branches'}</strong>
           )}
         </div>
         {manager && (
@@ -750,7 +752,10 @@ export function Team({
                   <button
                     className="text-btn danger"
                     disabled={busy}
-                    aria-label={(server && m.state === 'Invited' ? 'Cancel invitation for ' : 'Revoke access for ') + m.name}
+                    aria-label={
+                      (server ? (m.state === 'Invited' ? 'Cancel invitation for ' : 'Remove ') : 'Revoke access for ') +
+                      m.name
+                    }
                     onClick={() => {
                       setTarget(m)
                       show('revoke')
@@ -790,13 +795,22 @@ export function Team({
               not email it for you yet.
             </small>
             <input className="input" readOnly value={link} aria-label="Link to share" onFocus={(e) => e.target.select()} />
+            {uncopied && (
+              <p role="alert" className="error">
+                Your browser did not copy the link. Select it above and copy it yourself.
+              </p>
+            )}
             <footer>
               <button
                 type="button"
                 className="btn primary"
                 onClick={() => {
-                  navigator.clipboard?.writeText(link).catch(() => {})
-                  show(null)
+                  // The link is shown once, so keep it on screen unless it was copied.
+                  const copied = navigator.clipboard?.writeText(link) ?? Promise.reject()
+                  copied.then(
+                    () => show(null),
+                    () => setUncopied(true),
+                  )
                 }}
               >
                 <Link2 />
@@ -872,12 +886,12 @@ export function Team({
                   </select>
                 </label>
                 <label className="label">
-                  Department
+                  {server ? 'Department (optional)' : 'Department'}
                   <input
                     className="input"
                     name="department"
-                    required
-                    defaultValue={modal === 'access' ? target?.department : 'Operations'}
+                    required={!server}
+                    defaultValue={modal === 'access' ? target?.department : server ? '' : 'Operations'}
                     maxLength={40}
                   />
                 </label>

@@ -334,8 +334,11 @@ export function Entry({
   start,
   personalStarted = false,
   refused,
+  invited = false,
 }: {
   enter: () => void
+  // Opened from an invitation link.
+  invited?: boolean
   // Why AccessLobby sent the person back without signing them in.
   refused?: string
   start?: () => void | Promise<void>
@@ -387,6 +390,12 @@ export function Entry({
             Bring subscriptions, expenses and service records together. See the next payment and what you
             paid last time.
           </p>
+          {invited && (
+            <p className="tt-invited" role="status">
+              <Building2 size={20} />
+              You’re invited to join a team. Create an account or sign in to accept.
+            </p>
+          )}
           <div className="tt-public-actions">
             {accounts ? (
               <button className="btn primary" onClick={() => show('Create account')}>
