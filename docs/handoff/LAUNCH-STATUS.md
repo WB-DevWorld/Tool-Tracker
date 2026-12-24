@@ -1,6 +1,6 @@
 # Tool Tracker launch status
 
-**Target:** 26 December 2026 · **Last updated:** 2026-12-24 05:39 UTC
+**Target:** 26 December 2026 · **Last updated:** 2026-12-24 06:38 UTC
 
 > The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). A scheduled check refreshes it once an hour until launch, which is the most often the scheduler allows. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
 
@@ -11,7 +11,7 @@
 | Area | State |
 | --- | --- |
 | App features for real accounts | Done, except file attachments |
-| Staging | Built automatically from `staging` after CI passes. Checked on the public site at 03:38 on 24 December: it answers and runs a version with PR 65 in it. PRs 69, 70 and 71 are merged since and not yet confirmed there. Server logs and disk space not checked |
+| Staging | Built automatically from `staging` after CI passes. Checked on the public site between 05:38 and 05:44 on 24 December: a new version is running, with the collections change (PR 69) in it. Its welcome and sign-up pages pass a browser check at phone and desktop size. Not checked: signed-in pages, server logs and disk space |
 | Production | Chosen for launch, not deployed. Waits on an address and backup storage |
 
 ## What this team owns
@@ -37,7 +37,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 ## In progress
 
-- A browser check of the new version on staging
+- A signed-in browser check of the new version on staging. It needs test accounts there, which wait for the owner's yes
 
 ## Outstanding
 
@@ -80,6 +80,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 | Time (UTC) | Update |
 | --- | --- |
+| 2026-12-24 06:38 | Staging runs a new version, and its signed-out pages work. Read the other repositories: nothing new affects Tool Tracker, and AccessLobby has not answered #344 yet |
 | 2026-12-24 05:39 | PR 72 merged at 05:07: `main` matches `staging`, and all checks passed on both. Three pull requests stay open, the updates whose checks fail. AccessLobby has not answered #344 yet. Nothing in the other repositories affects Tool Tracker |
 | 2026-12-24 04:47 | PR 70 merged to `staging` at 04:46, after its required checks passed. No Tool Tracker work is left waiting to merge except the updates whose checks fail. Read the other repositories: nothing new affects Tool Tracker |
 | 2026-12-24 04:09 | PR 71 merged to `staging` at 03:39 and PR 69 at 04:07, each with its required checks passed. The staging server picked up the earlier merges by itself |
