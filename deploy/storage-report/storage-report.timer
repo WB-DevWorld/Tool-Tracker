@@ -1,0 +1,9 @@
+[Unit]
+Description=Storage report before and after the nightly clean-up
+
+[Timer]
+OnCalendar=*-*-* 23:40:00 UTC
+OnCalendar=*-*-* 00:20:00 UTC
+
+[Install]
+WantedBy=timers.target
