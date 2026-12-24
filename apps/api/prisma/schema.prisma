@@ -273,6 +273,7 @@ model Workspace {
   collections        WorkspaceCollection[]
   reminderEmails     ReminderEmailSetting[]
   reminderEmailsSent ReminderEmailDelivery[]
+  attachments        WorkspaceAttachment[]
 
   @@map("workspaces")
 }
@@ -833,4 +834,33 @@ model ReminderEmailDelivery {
   @@unique([userId, targetKind, targetId, due, offset])
   @@index([workspaceId])
   @@map("reminder_email_deliveries")
+}
+
+// A file kept with a tool, subscription or record, or with one of its
+// payments. DonLoft holds the bytes; this row says where and for what. It
+// outlives its item (removedAt set) until the file is in DonLoft's Trash, and
+// a workspace with rows here can't be deleted, so no file is left behind.
+model WorkspaceAttachment {
+  id             String     @id @default(uuid()) @db.Uuid
+  workspaceId    String     @db.Uuid
+  workspace      Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  targetKind     TargetKind
+  targetId       String     @db.Uuid
+  // The subscription or expense payment this is the receipt for, if any.
+  paymentId      String?    @db.Uuid
+  name           String     @db.VarChar(160)
+  bytes          Int
+  sha256         String     @db.Char(64)
+  // Null until DonLoft has the whole file. That version never changes.
+  fileId         String?
+  versionId      String?
+  removedAt      DateTime?
+  createdById    String
+  idempotencyKey String     @db.Uuid
+  createdAt      DateTime   @default(now())
+
+  @@unique([workspaceId, createdById, idempotencyKey])
+  @@index([workspaceId, targetKind, targetId])
+  @@index([removedAt])
+  @@map("workspace_attachments")
 }

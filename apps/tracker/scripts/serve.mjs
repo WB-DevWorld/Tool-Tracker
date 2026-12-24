@@ -12,6 +12,8 @@ import { fileURLToPath } from 'node:url'
 import { contentType, parseRange } from './preview.mjs'
 
 const API_PATH = /^\/api\/(auth|v2)(\/|$)/
+// Files take longer than other requests on a slow connection.
+const FILES = /^\/api\/v2\/workspaces\/[^/]+\/attachments(\/|$)/
 const HOP = new Set([
   'connection',
   'keep-alive',
@@ -116,7 +118,7 @@ async function proxy(req, res, settings, path) {
       duplex: 'half',
       redirect: 'manual',
       cache: 'no-store',
-      signal: AbortSignal.timeout(30_000),
+      signal: AbortSignal.timeout(FILES.test(path) ? 300_000 : 30_000),
     })
   } catch {
     return send(res, 502, { error: 'API unavailable' })

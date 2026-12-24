@@ -1,0 +1,61 @@
+.at {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  min-width: 0;
+  margin-block: 14px;
+}
+.at h3 {
+  margin: 0;
+}
+.at ul {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.at li {
+  min-width: 0;
+  padding: 6px 12px;
+  border-radius: 9px;
+  background: var(--subtle);
+}
+.at-row,
+.at-ask {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.at-row > svg {
+  flex: none;
+}
+.at-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 0.9rem;
+}
+.at-name small {
+  display: block;
+}
+.at small {
+  color: var(--muted, inherit);
+}
+.at small:empty {
+  display: none;
+}
+.at-ask {
+  flex-wrap: wrap;
+  padding-block: 6px;
+}
+.at-ask span {
+  flex: 1 1 180px;
+}
+.at-busy {
+  opacity: 0.6;
+}
+.at-receipt {
+  margin-block: 4px 0;
+}
