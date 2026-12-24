@@ -1,6 +1,6 @@
 # Tool Tracker launch status
 
-**Target:** 26 December 2026 · **Last updated:** 2026-12-23 23:08 UTC
+**Target:** 26 December 2026 · **Last updated:** 2026-12-24 00:13 UTC
 
 > The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). A scheduled check refreshes it once an hour until launch, which is the most often the scheduler allows. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
 
@@ -11,7 +11,7 @@
 | Area | State |
 | --- | --- |
 | App features for real accounts | Done, except file attachments |
-| Staging | Built automatically from `staging` after CI passes. CI passed on `bc942e9`, which the server should pick up by itself. Not confirmed on the site, which can't be opened from here |
+| Staging | Built automatically from `staging` after CI passes. CI passed on `602378c`, which the server should pick up by itself. Not confirmed on the site, which can't be opened from here |
 | Production | Chosen for launch, not deployed. Waits on an address and backup storage |
 
 ## What this team owns
@@ -28,18 +28,17 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 - Launch fixes (PR 60, which includes PRs 45 and 46): each visitor gets their own sign-in limit, no demo wording for real accounts, a faster first load, and staging deployment files with the email settings
 - Signed-in people see their own name, not a sample profile (PR 61)
 - A production package, `deploy/production-server` (PR 61): rehearsed on a throwaway machine and not deployed
-- `main` matches `staging` (PR 62), so production can be installed from it
+- `main` includes everything on `staging` up to 602378c (PRs 62 and 64), so production can be installed from it
 - Sign-in with AccessLobby beside our own (PR 63): merged to `staging`, off until a client is registered. Tested against a stand-in only
 
 ## In progress
 
-- Bringing `main` up to date with the AccessLobby sign-in
+- File attachments through DonLoft (PR 65, open): tested against stand-ins only, waiting for the owner to review the new permission checks, off by default, not part of the 26 December launch, and not merged before the production install
 
 ## Outstanding
 
 - Try AccessLobby sign-in on staging with a registered client. Our own password reset is not going ahead, because AccessLobby handles recovery
 - Delete an account and its data from inside the app
-- File attachments
 - A person's keyboard and screen reader check (EA-008)
 - Twelve open Dependabot updates, held until after launch so dependencies don't change now
 
@@ -50,7 +49,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 - Email sending account (`SMTP_*` and `MAIL_FROM`)
 - Whether people need terms of use and a full privacy notice at sign-up. Today there is only a short privacy and storage note
 - AccessLobby client registration, for staging first and then production
-- Which apps DonLoft should open to first, for our attachments after launch
+- Registering Tool Tracker as a service in AccessLobby and connecting it in DonLoft, once our attachments are built
 - AI key and privacy approval for Fill from text
 
 ## Dependencies on other teams
@@ -58,7 +57,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 | Team | What we need | What we saw on 23 December | Effect on launch |
 | --- | --- | --- | --- |
 | AccessLobby | A registered Tool Tracker client on staging, then one on production | Its onboarding guide starts with a signed-in person requesting the app. Its production still runs the 14 December release, and it asks for no staging installs during the teams' joint test on 24 December | **Launch dependency** since the owner's decision on 23 December |
-| DonLoft | A way for another app to store and read files for a person | Its API accepts browser sessions only; app identities are listed as not built. DonLoft has recorded our need and waits for the owner to decide which apps come first | Attachments can't launch on 26 December |
+| DonLoft | A way for another app to store and read files | Built on 23 December, on its `main`: an app signs in through AccessLobby and gets its own storage. It works on staging first and no app has connected yet | Our attachments can now be built, but can't be live in production on 26 December, because DonLoft has no production yet |
 | Commerce repositories | A turn on the shared production server. They ask that nobody deploys there while the ERPNext update, or the planned maintenance of its deployment tool, is running | No shared code or data. The ERPNext team paused its production at 21:59 for its update | Our production install waits until both are finished |
 
 **What other teams need from us:** nothing found in their repositories.
@@ -75,6 +74,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 | Time (UTC) | Update |
 | --- | --- |
+| 2026-12-24 00:13 | PR 64 merged after all its checks passed: `main` now has the AccessLobby sign-in, still off. CI passed on `staging` at 602378c. DonLoft built a way for apps to store files, so our attachments were built too (PR 65, held until after the production install) |
 | 2026-12-23 23:08 | PR 63 merged to `staging` (602378c): sign in with AccessLobby, off until a client is registered. Whether the staging server runs it is not confirmed. The production package reads with the new settings |
 | 2026-12-23 22:37 | AccessLobby sign-in is being built beside the current one. It needs web addresses the owner controls, for staging and production. Other teams ask for no deployments on the shared production server while their update and its maintenance run |
 | 2026-12-23 22:32 | The owner decided that Tool Tracker should use AccessLobby for sign-in. Work on it has started. Our own password reset stopped, unmerged |
