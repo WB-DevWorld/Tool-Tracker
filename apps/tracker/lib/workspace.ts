@@ -97,7 +97,7 @@ export function conflictCopy(row: Entry) {
 export function reviewCatalog(templates: Template[], files: Item[]): Catalog {
   const c = sampleCatalog(templates)
   c.team = teamSeed()
-  c.collections = c.collections.map((x, i) => ({ ...x, listed: i < 2 }))
+  c.collections = c.collections.map((x, i) => ({ ...x, listed: i < 2, allowContributions: i < 1 }))
   const t = (key: string) => templates.find((x) => x.id === 'team-' + key)!
   c.entries = c.entries
     .filter((x) => x.workspace !== 'personal')

@@ -6,6 +6,7 @@ import {
   assignees,
   branches,
   canEdit,
+  canAddTo,
   changeCollection,
   identity,
   inviteMember,
@@ -144,13 +145,17 @@ test('invitation and branch actions are simulated, require a supervisor and revo
   assert.equal(c.team.activity.length, 4)
   assert.equal(teamSeed().activity.length, 0)
 })
-test('workspace collections allow contributions and withdrawal without exposing records or removing the source', () => {
+test('others add tools only once the owner allows it, and only the owner removes them', () => {
   let c = sample()
   c.entries.push({ ...c.entries[0], workspace: 'personal', id: 'private', collections: ['c'] })
   c = changeCollection(c, 'c', 'Share')
   const token = collection(c).shareId
   c = switchMember(c, 'ama')
-  assert.throws(() => changeCollection(c, 'c', 'Revoke'), /supervisor/)
+  assert.throws(() => changeCollection(c, 'c', 'Revoke'), /owner/)
+  assert.throws(() => changeCollection(c, 'c', 'Allow adding'), /owner/)
+  // Listing alone does not let anyone add.
+  assert.throws(() => changeCollection(c, 'c', 'Add', 't'), /available/)
+  c = switchMember(changeCollection(switchMember(c, 'alex'), 'c', 'Allow adding'), 'ama')
   assert.throws(() => changeCollection(c, 'c', 'Add', 'r'), /available/)
   assert.throws(() => changeCollection(c, 'c', 'Add', 'private'), /available/)
   c = changeCollection(c, 'c', 'Add', 't')
@@ -162,14 +167,28 @@ test('workspace collections allow contributions and withdrawal without exposing 
     tools: [{ name: 'Shared tool', category: 'Design' }],
   })
   assert.throws(() => changeCollection(switchMember(c, 'ben'), 'c', 'Add', 't'), /cannot/)
-  assert.throws(() => changeCollection(switchMember(c, 'mia'), 'c', 'Withdraw', 't'), /unavailable/)
-  c = changeCollection(c, 'c', 'Withdraw', 't')
+  assert.throws(() => changeCollection(switchMember(c, 'mia'), 'c', 'Remove', 't'), /owner/)
+  assert.throws(() => changeCollection(c, 'c', 'Remove', 't'), /owner/)
+  c = changeCollection(switchMember(c, 'alex'), 'c', 'Remove', 't')
   assert.equal(collectionPublic(c, token).tools.length, 0)
   assert.equal(c.entries.find((e) => e.id === 't').description, 'private note')
   c = changeCollection(switchMember(c, 'alex'), 'c', 'Revoke')
   assert.equal(collectionPublic(c, token), undefined)
   c = changeCollection(c, 'c', 'Unlist')
   assert.throws(() => changeCollection(switchMember(c, 'ama'), 'c', 'Add', 't'), /available/)
+})
+
+test('a supervisor cannot change a collection another supervisor owns', () => {
+  const c = sample()
+  Object.assign(collection(c), { owned: false })
+  for (const action of ['Unlist', 'Allow adding', 'Allow comments', 'Share'])
+    assert.throws(() => changeCollection(c, 'c', action), /owner/)
+  assert.throws(() => changeCollection(c, 'c', 'Add', 't'), /available/)
+  collection(c).allowContributions = true
+  const added = changeCollection(c, 'c', 'Add', 't')
+  assert.equal(collection(added).contributions[0].by, 'alex')
+  assert.throws(() => changeCollection(added, 'c', 'Remove', 't'), /owner/)
+  assert.equal(canAddTo(c, collection(c), ['record']), false)
 })
 
 test('changing access updates branch and role without silently moving existing records', () => {
@@ -223,7 +242,16 @@ test('rendered team, contribution and review controls match the current sample r
     },
   })
   try {
-    const { Team, Workflow, Explore, TeamFields } = await import('../components/Team.tsx')
+    const { Team, Workflow, Explore, TeamFields, Comments } = await import('../components/Team.tsx')
+    const said = { id: '1', authorName: 'Ben', body: 'Thanks', createdAt: '2026-12-24T09:00:00Z' }
+    const talk = (group, canDelete) =>
+      renderToStaticMarkup(
+        createElement(Comments, { group, api: {}, start: [{ ...said, canDelete }] }),
+      )
+    assert.match(talk({ id: 'c', listed: true, commentsEnabled: true }, true), /Thanks.*Delete.*Post comment/)
+    const off = talk({ id: 'c', listed: true }, false)
+    assert.match(off, /Thanks.*turned comments off/)
+    assert.doesNotMatch(off, /Delete|Post comment/)
     const render = (view, catalog) =>
       renderToStaticMarkup(
         createElement(view, {
@@ -242,6 +270,8 @@ test('rendered team, contribution and review controls match the current sample r
     assert.match(render(TeamFields, staff), /name="assignee".*Ama Mensah/)
     assert.match(render(Workflow, staff), /Submit for review/)
     assert.doesNotMatch(render(Workflow, viewer), /Submit for review/)
+    assert.doesNotMatch(render(Explore, staff), /Preview and contribute/)
+    collection(staff).allowContributions = true
     assert.match(render(Explore, staff), /Preview and contribute/)
     assert.doesNotMatch(render(Explore, viewer), /Preview and contribute/)
     const submitted = reviewRecord(staff, 'r', 'Submit')

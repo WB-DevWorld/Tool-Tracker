@@ -1,5 +1,5 @@
 'use client'
-import { useState, useRef, type FormEvent } from 'react'
+import { useEffect, useState, useRef, type FormEvent } from 'react'
 import {
   Check,
   ClipboardCheck,
@@ -34,7 +34,9 @@ import {
   reviewRecord,
   reviewSignature,
   reviewState,
+  canAddTo,
   changeCollection,
+  ownsCollection,
   publishedTools,
 } from '../lib/team'
 import type { Catalog, Collection, Entry, RecordItem, Tool } from '../lib/tracker'
@@ -42,7 +44,8 @@ import { Modal } from './Kit'
 import { Revisions } from './Revisions'
 import { reviewTimeline } from '../lib/revisions'
 import type { Item } from '../lib/types'
-import type { TeamApi } from '../lib/serverStore'
+import type { CollectionComment, CollectionComments, TeamApi } from '../lib/serverStore'
+import { collectionComments } from '../lib/store'
 import { enabled } from '../lib/features'
 import './team.css'
 
@@ -986,19 +989,133 @@ function RevokeHandover({ catalog, target }: { catalog: Catalog; target: Member 
   )
 }
 
+// Comments on a team collection: anyone who can open it may write while the
+// owner has comments on. People delete their own; the owner deletes any.
+export function Comments({
+  group,
+  api,
+  start,
+}: {
+  group: Collection
+  api: CollectionComments
+  start?: CollectionComment[]
+}) {
+  const [rows, show] = useState(start)
+  const [text, write] = useState('')
+  const [busy, wait] = useState(false)
+  const [error, warn] = useState('')
+  const failure = (e: unknown) => (e instanceof Error ? e.message : 'Could not reach the comments. Try again.')
+  useEffect(() => {
+    let live = true
+    api
+      .list(group.id)
+      .then((r) => live && show(r.comments))
+      .catch((e) => live && warn(failure(e)))
+    return () => {
+      live = false
+    }
+  }, [api, group.id])
+  async function act(work: () => Promise<void>) {
+    if (busy) return
+    wait(true)
+    warn('')
+    try {
+      await work()
+    } catch (e) {
+      warn(failure(e))
+    } finally {
+      wait(false)
+    }
+  }
+  const on = !!group.listed && !!group.commentsEnabled
+  if (!on && !rows?.length && !error) return null
+  return (
+    <section className="tm-comments" aria-label="Comments">
+      <h3>Comments{rows ? ' (' + rows.length + ')' : ''}</h3>
+      {!rows && !error && <small>Loading comments…</small>}
+      {rows?.length === 0 && <small>No comments yet.</small>}
+      {rows?.map((c) => (
+        <div key={c.id} className="tm-row">
+          <div>
+            <strong>{c.authorName}</strong>{' '}
+            <small>
+              <time dateTime={c.createdAt}>
+                {new Date(c.createdAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
+              </time>
+            </small>
+            <p>{c.body}</p>
+          </div>
+          {c.canDelete && (
+            <button
+              type="button"
+              className="text-btn danger"
+              disabled={busy}
+              aria-label={'Delete comment by ' + c.authorName}
+              onClick={() =>
+                act(async () => {
+                  await api.remove(group.id, c.id)
+                  show((all) => all?.filter((x) => x.id !== c.id))
+                })
+              }
+            >
+              Delete
+            </button>
+          )}
+        </div>
+      ))}
+      {error && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
+      {on ? (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            const body = text.trim()
+            if (!body) return
+            act(async () => {
+              const made = await api.add(group.id, body)
+              show((all) => [...(all ?? []), made])
+              write('')
+            })
+          }}
+        >
+          <label className="label">
+            Add a comment
+            <textarea
+              className="input"
+              rows={2}
+              maxLength={2000}
+              value={text}
+              onChange={(e) => write(e.target.value)}
+            />
+          </label>
+          <button className="btn" disabled={busy || !text.trim()}>
+            Post comment
+          </button>
+        </form>
+      ) : (
+        <small>The owner has turned comments off. Earlier comments stay readable.</small>
+      )}
+    </section>
+  )
+}
+
 function CollectionSheet({
   catalog,
   update,
   group,
   close,
-}: Props & { group: Collection; close: () => void }) {
+  comments,
+}: Props & { group: Collection; close: () => void; comments?: CollectionComments }) {
   const { busy, error, run } = useAction(update)
   const [query, search] = useState('')
   const [selected, pick] = useState('')
   const [ask, confirm] = useState(false)
   const user = identity(catalog)
-  const manage = user.role === 'Supervisor'
-  const readOnly = user.role === 'Viewer'
+  const manage = ownsCollection(catalog, group)
+  const canAdd = canAddTo(catalog, group)
   const publicRows = publishedTools(catalog, group)
   const candidates = catalog.entries
     .filter(
@@ -1024,20 +1141,52 @@ function CollectionSheet({
           </span>
         </div>
         {manage && catalog.team && (
-          <label className="tm-visibility">
-            <input
-              type="checkbox"
-              disabled={busy}
-              checked={!!group.listed}
-              onChange={() =>
-                run(
-                  () => changeCollection(catalog, group.id, group.listed ? 'Unlist' : 'List'),
-                  group.listed ? 'Removed from Explore' : 'Listed in Explore',
-                )
-              }
-            />
-            List in team Explore
-          </label>
+          <fieldset className="tm-settings">
+            <legend>Team access</legend>
+            {(
+              [
+                ['List in team Explore', !!group.listed, 'List', 'Unlist', false],
+                [
+                  'Others can add tools',
+                  !!group.allowContributions,
+                  'Allow adding',
+                  'Stop adding',
+                  !group.listed,
+                ],
+                ...(comments
+                  ? ([
+                      [
+                        'Others can comment',
+                        !!group.commentsEnabled,
+                        'Allow comments',
+                        'Stop comments',
+                        !group.listed,
+                      ],
+                    ] as const)
+                  : []),
+              ] as const
+            ).map(([label, checked, turnOn, turnOff, waiting]) => (
+              <label key={label} className="tm-visibility">
+                <input
+                  type="checkbox"
+                  disabled={busy || waiting}
+                  checked={checked}
+                  onChange={() =>
+                    run(
+                      () => changeCollection(catalog, group.id, checked ? turnOff : turnOn),
+                      label + (checked ? ': off' : ': on'),
+                    )
+                  }
+                />
+                {label}
+              </label>
+            ))}
+            <small>
+              {group.listed
+                ? 'Only you can rename or delete this collection, or remove tools from it.'
+                : 'List the collection first to let others add' + (comments ? ' or comment.' : '.')}
+            </small>
+          </fieldset>
         )}
         {enabled.sharing && group.shared && shareUrl && manage && (
           <div className="tm-line">
@@ -1108,28 +1257,28 @@ function CollectionSheet({
                     {mine ? ' · Your contribution' : ''}
                   </small>
                 </div>
-                {!readOnly && (manage || mine) && (
+                {manage && (
                   <button
                     className="text-btn danger"
                     disabled={busy}
-                    aria-label={'Withdraw ' + tool.name}
+                    aria-label={'Remove ' + tool.name}
                     onClick={() =>
                       run(
-                        () => changeCollection(catalog, group.id, 'Withdraw', tool.id),
-                        'Withdrew ' + tool.name + ' from ' + group.name,
+                        () => changeCollection(catalog, group.id, 'Remove', tool.id),
+                        'Removed ' + tool.name + ' from ' + group.name,
                       )
                     }
                   >
-                    Withdraw
+                    Remove
                   </button>
                 )}
               </div>
             )
           })}
         </div>
-        {!readOnly && (
+        {canAdd && (
           <>
-            <h3>Contribute a tool</h3>
+            <h3>{manage ? 'Add a tool' : 'Contribute a tool'}</h3>
             <input
               className="input"
               aria-label="Find a tool to contribute"
@@ -1160,8 +1309,10 @@ function CollectionSheet({
               <small>
                 Share “{chosen.name}” and its category with{' '}
                 {group.listed ? 'the team' : 'this collection'}
-                {group.shared ? (enabled.demo ? ' and anyone using the local link' : ' and anyone with the link') : ''}. Withdrawing keeps the source
-                tool in your workspace.
+                {group.shared ? (enabled.demo ? ' and anyone using the local link' : ' and anyone with the link') : ''}.{' '}
+                {manage
+                  ? 'Removing it later keeps the tool in your workspace.'
+                  : 'Only the collection’s owner can remove it later.'}
               </small>
             )}
             <button
@@ -1184,17 +1335,24 @@ function CollectionSheet({
             </button>
           </>
         )}
-        {readOnly && (
+        {!canAdd && (
           <small>
-            Your viewer profile can preview collections. Switch profiles in Team to contribute.
+            {user.role === 'Viewer'
+              ? 'Viewers can look at collections but not add to them.'
+              : 'Only the owner can change this collection. They have not opened it for others to add tools.'}
           </small>
         )}
+        {comments && catalog.team && <Comments key={group.id} group={group} api={comments} />}
       </div>
     </Modal>
   )
 }
 
-export function Explore({ catalog, update }: Props) {
+export function Explore({
+  catalog,
+  update,
+  comments = collectionComments(),
+}: Props & { comments?: CollectionComments }) {
   const [selected, pick] = useState('')
   const [query, search] = useState('')
   const [mine, onlyMine] = useState(false)
@@ -1290,7 +1448,7 @@ export function Explore({ catalog, update }: Props) {
               </small>
               <span className="tm-line">
                 <span className="text-btn">
-                  {user.role === 'Viewer' ? 'Preview' : 'Preview and contribute'}
+                  {canAddTo(catalog, g) ? 'Preview and contribute' : 'Preview'}
                 </span>
                 <Eye size={18} />
               </span>
@@ -1329,6 +1487,7 @@ export function Explore({ catalog, update }: Props) {
           catalog={catalog}
           update={update}
           group={current}
+          comments={comments}
           close={() => pick('')}
         />
       )}

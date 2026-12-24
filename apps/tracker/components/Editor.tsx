@@ -15,6 +15,7 @@ import {
   type Template,
   type Tool,
   type Values,
+  type Collection,
   webAddress,
 } from '../lib/tracker'
 import { Modal, Icon } from './Kit'
@@ -28,7 +29,7 @@ import { readSchedule } from '../lib/schedule'
 import { TeamFields } from './Team'
 import { departments } from '../lib/views'
 import { checkConflict, conflictCopy } from '../lib/workspace'
-import { canEdit, roleOf } from '../lib/team'
+import { canAddTo, canEdit, ownsCollection, roleOf } from '../lib/team'
 import { fill, type Draft, type DraftFields } from '../lib/drafts'
 import { FillFromText } from './FillFromText'
 
@@ -270,7 +271,12 @@ export default function Editor({
     (x): x is Tool => x.kind === 'tool' && !x.deleted && x.workspace === workspace,
   )
   const templates = catalog.templates.filter((t) => t.workspace === workspace)
-  const groups = catalog.collections.filter((c) => c.workspace === workspace)
+  // Collections this person may add to, and those the item is already in.
+  const groups = catalog.collections.filter(
+    (c) => c.workspace === workspace && (canAddTo(catalog, c, [kind]) || collections.includes(c.id)),
+  )
+  // Only a collection's owner takes an item out of it.
+  const fixed = (c: Collection) => !ownsCollection(catalog, c) && !!entry?.collections.includes(c.id)
   const hasPayments = !!subscription?.payments.length
   // Fill from text: `fields` is what the untracked inputs start from. A new
   // round remounts them, so each keeps what the person typed or takes the
@@ -725,6 +731,8 @@ export default function Editor({
                         key={group.id}
                         type="button"
                         aria-pressed={checked}
+                        disabled={fixed(group)}
+                        title={fixed(group) ? 'Only the collection’s owner can remove items' : undefined}
                         onClick={() =>
                           setCollections(
                             checked

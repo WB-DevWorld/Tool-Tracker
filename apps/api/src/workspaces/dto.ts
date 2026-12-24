@@ -858,6 +858,24 @@ export class CollectionInput {
   @IsOptional()
   @IsBoolean()
   listed?: boolean;
+
+  // Members may add tools while the collection is listed.
+  @IsOptional()
+  @IsBoolean()
+  allowContributions?: boolean;
+
+  // Members may comment while the collection is listed.
+  @IsOptional()
+  @IsBoolean()
+  commentsEnabled?: boolean;
+}
+
+export class CollectionCommentInput {
+  @Transform(trim)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(2000)
+  body!: string;
 }
 
 export class CollectionItemInput {

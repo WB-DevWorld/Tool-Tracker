@@ -10,8 +10,8 @@ Take the first unfinished item after confirming it still applies. One PR at a ti
 
 - [x] Server store in `apps/tracker` (`lib/serverStore.ts`) backed by `/api/v2`, switched on per feature in `lib/features.ts`.
 - [x] Sign-in in `apps/tracker` through the existing Better Auth endpoints, behind the tracker's reverse proxy. AccessLobby sign-in is built and off; it waits on a registered client (see `docs/identity`).
-- [x] Collections under `/api/v2`, on in real-user builds (2026-12-22): only the owner (a supervisor) creates, changes and deletes them; a listed collection lets members add tools they can work on and take back their own.
-- [ ] After the launch: bring `/api/v2` collections back to the owner's 17 December rule. Only the owner removes items (today members can take back their own), "others can add" is a switch separate from listing, and the owner can switch on comments. See KI-01 in `docs/knowledge/KNOWN_ISSUES_AND_TECHNICAL_DEBT.md`.
+- [x] Collections under `/api/v2`, on in real-user builds (2026-12-22): supervisors create them. Who may change them was corrected on 2026-12-24 (next line).
+- [x] `/api/v2` collections follow the owner's 17 December rule (2026-12-24): only the owner edits, deletes or removes items, with separate switches for "others can add" and comments (KI-01).
 - [x] Read-only share links for collections under `/api/v2`, on in real-user builds (2026-12-22).
 - [x] Attachments (2026-12-23): files on tools, subscriptions, records and payments, kept in DonLoft. Off until Tool Tracker is registered as a service there (`docs/ATTACHMENTS.md`).
 - [ ] Turn attachments on in staging: register, approve and connect the service, then set its ID and key. **owner**

@@ -140,6 +140,9 @@ type ServerCollection = {
   name: string
   color: string
   listed: boolean
+  allowContributions?: boolean
+  commentsEnabled?: boolean
+  isOwner?: boolean
   revision: number
   items: { kind: Entry['kind']; id: string; contributedBy?: string }[]
 }
@@ -534,7 +537,7 @@ function scope(hasTeam: () => boolean) {
       .concat([[state.catalog?.team ?? null]])
       .concat(
         [...keptCollections(state).values()]
-          .map((g) => [g.id, collectionInput(g), contributions(g), shareOf(g)])
+          .map((g) => [g.id, collectionInput(g), contributions(g), shareOf(g), g.owned !== false])
           .sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
       )
   return {
@@ -551,7 +554,13 @@ function scope(hasTeam: () => boolean) {
 
 // What the server keeps for a collection.
 export function collectionInput(g: Collection) {
-  return { name: g.name.trim(), color: g.color, listed: !!g.listed }
+  return {
+    name: g.name.trim(),
+    color: g.color,
+    listed: !!g.listed,
+    allowContributions: !!g.allowContributions,
+    commentsEnabled: !!g.commentsEnabled,
+  }
 }
 // The collection's read-only link, or null.
 const shareOf = (g: Collection) => (g.shared && g.shareId ? g.shareId : null)
@@ -568,6 +577,9 @@ export function collectionEntry(g: ServerCollection, localId: string, w: Workspa
     name: g.name,
     color: g.color,
     ...(g.listed ? { listed: true } : {}),
+    ...(g.allowContributions ? { allowContributions: true } : {}),
+    ...(g.commentsEnabled ? { commentsEnabled: true } : {}),
+    ...(g.isOwner === false ? { owned: false } : {}),
     ...(g.shareToken ? { shared: true, shareId: g.shareToken } : {}),
     ...(by.length ? { contributions: by.map((i) => ({ tool: id(i.id), by: i.contributedBy! })) } : {}),
   }
@@ -1297,6 +1309,24 @@ export function serverStore(call: Call = client()) {
       return (await call<Draft>(at('drafts', workspace), { method: 'POST', body: { kind, text } })).body
     },
   }
+  // Comments on a team collection. They are read when a collection is opened,
+  // so they are not part of the loaded workspace.
+  const commentsAt = (collectionId: string, rest = '') => {
+    const ref = collectionRefs.get(collectionId)
+    if (!ref) throw new Error('Save this collection first.')
+    return teamPath('collections/' + ref.id + '/comments' + rest)
+  }
+  const comments: CollectionComments = {
+    async list(collectionId) {
+      return (await call<{ enabled: boolean; comments: CollectionComment[] }>(commentsAt(collectionId))).body
+    },
+    async add(collectionId, body) {
+      return (await call<CollectionComment>(commentsAt(collectionId), { method: 'POST', body: { body } })).body
+    },
+    async remove(collectionId, commentId) {
+      await call(commentsAt(collectionId, '/' + commentId), { method: 'DELETE' })
+    },
+  }
 
   // Files on items that have reached the server.
   const filesAt = (target: FileTarget, rest = '') => at('attachments' + rest, target.workspace)
@@ -1327,6 +1357,19 @@ export function serverStore(call: Call = client()) {
       await call(filesAt(target, '/' + id), { method: 'DELETE' })
     },
   }
-  return { mode: 'server' as const, load, save, team: teamApi, reminders, drafts, attachments }
+  return { mode: 'server' as const, load, save, team: teamApi, reminders, drafts, comments, attachments }
+}
+export type CollectionComment = {
+  id: string
+  authorName: string
+  body: string
+  createdAt: string
+  isAuthor: boolean
+  canDelete: boolean
+}
+export type CollectionComments = {
+  list(collectionId: string): Promise<{ enabled: boolean; comments: CollectionComment[] }>
+  add(collectionId: string, body: string): Promise<CollectionComment>
+  remove(collectionId: string, commentId: string): Promise<void>
 }
 export type TeamApi = ReturnType<typeof serverStore>['team']
