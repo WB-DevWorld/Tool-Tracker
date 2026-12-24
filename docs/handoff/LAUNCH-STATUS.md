@@ -1,6 +1,6 @@
 # Tool Tracker launch status
 
-**Target:** 26 December 2026 · **Last updated:** 2026-12-24 04:09 UTC
+**Target:** 26 December 2026 · **Last updated:** 2026-12-24 04:47 UTC
 
 > The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). A scheduled check refreshes it once an hour until launch, which is the most often the scheduler allows. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
 
@@ -11,7 +11,7 @@
 | Area | State |
 | --- | --- |
 | App features for real accounts | Done, except file attachments |
-| Staging | Built automatically from `staging` after CI passes. Checked on the public site at 03:38 on 24 December: it answers and runs a version with PR 65 in it. PRs 69 and 71 are merged since and not yet confirmed there. Server logs and disk space not checked |
+| Staging | Built automatically from `staging` after CI passes. Checked on the public site at 03:38 on 24 December: it answers and runs a version with PR 65 in it. PRs 69, 70 and 71 are merged since and not yet confirmed there. Server logs and disk space not checked |
 | Production | Chosen for launch, not deployed. Waits on an address and backup storage |
 
 ## What this team owns
@@ -28,7 +28,8 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 - Launch fixes (PR 60, which includes PRs 45 and 46): each visitor gets their own sign-in limit, no demo wording for real accounts, a faster first load, and staging deployment files with the email settings
 - Signed-in people see their own name, not a sample profile (PR 61)
 - A production package, `deploy/production-server` (PR 61): rehearsed on a throwaway machine and not deployed
-- `main` includes everything on `staging` up to 8286d87 (PRs 62, 64 and 67), so production can be installed from it
+- Nine dependency updates (PR 70): merged to `staging`
+- `main` includes everything on `staging` up to 7c3330a, so production can be installed from it
 - Fixes from a first visit (PR 71), such as a tool that couldn't be saved without a category: merged to `staging`
 - Collections follow the owner's rule (PR 69): only the owner edits or removes, with switches for adding and comments. Merged to `staging`. It adds one table and two settings that start off
 - File attachments through DonLoft (PR 65): merged to `staging` at 02:28 on 24 December, off by default. Tested against stand-ins only, and not part of the 26 December launch
@@ -36,14 +37,14 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 ## In progress
 
-- PR 70 (nine dependency updates): the last one merging to `staging`
+- Bringing `main` up to date with `staging` at `7c3330a`, then a browser check of the new version on staging
 
 ## Outstanding
 
 - Try AccessLobby sign-in on staging with a registered client. Our own password reset is not going ahead, because AccessLobby handles recovery
 - Delete an account and its data from inside the app
 - A person's keyboard and screen reader check (EA-008)
-- Dependency updates: nine merge together on 24 December on the owner's word. Three wait because their checks fail (TypeScript 7 and Node 26)
+- Dependency updates: three wait because their checks fail (TypeScript 7 and Node 26). They come after launch
 
 ## Blocked, waiting on the owner
 
@@ -79,6 +80,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 | Time (UTC) | Update |
 | --- | --- |
+| 2026-12-24 04:47 | PR 70 merged to `staging` at 04:46, after its required checks passed. No Tool Tracker work is left waiting to merge except the updates whose checks fail. Read the other repositories: nothing new affects Tool Tracker |
 | 2026-12-24 04:09 | PR 71 merged to `staging` at 03:39 and PR 69 at 04:07, each with its required checks passed. The staging server picked up the earlier merges by itself |
 | 2026-12-24 03:38 | PR 68 merged to `staging` at 02:57: the staging address is a setting, unchanged for now. CI passed on `staging` at `ff1230b`. PR 71 waits for its last check. AccessLobby has not answered #344 yet. Nothing in the other repositories affects Tool Tracker |
 | 2026-12-24 02:38 | PR 65 merged to `staging`. A walk through the app as a first-time visitor found faults; the fixes are in PR 71. ERPNext answered: our production install waits until they write that their update is finished. Nothing else in the other repositories affects Tool Tracker |
