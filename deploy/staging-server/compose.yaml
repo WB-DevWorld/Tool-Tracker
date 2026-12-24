@@ -67,6 +67,9 @@ services:
       DONLOFT_ISSUER: https://stagingiam.accesslobby.com/realms/accesslobby-first-party
       DONLOFT_APP_ID: ${DONLOFT_APP_ID:-}
       DONLOFT_PRIVATE_KEY: ${DONLOFT_PRIVATE_KEY:-}
+      # Optional: Fill from text stays off until the key is set, with
+      # set-ai-key.sh. Using it costs money.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     expose: ["3001"]
     depends_on:
       migrate:

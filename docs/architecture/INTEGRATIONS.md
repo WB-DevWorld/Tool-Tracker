@@ -22,9 +22,9 @@ Tool Tracker works fully without the four that are off. The screens hide what is
 | AccessLobby | A sign-in request and, about every 30 seconds of use, a session check | Person ID, name, verified email | Sessions hold for 90 seconds after the last good check, then answer "try again" |
 | DonLoft | The file and its name. It knows the app, never the person | File and version ID | The item still opens; the file is shown as unavailable |
 | SMTP | Recipient address, item name, due date | Accepted or refused | Tried again on the next hourly run |
-| Claude API | Only the text a person pastes and submits | Suggested values with the words they came from | A clear message; nothing is saved |
+| Claude API | Only the text a person pastes and submits. Anthropic may keep it for up to 30 days | Suggested values with the words they came from | A clear message; nothing is saved |
 
-**Fill from text** accepts 12,000 characters at most, and allows 20 uses per person and 200 in all per day. Those counters are in memory and restart with the app, so the real ceiling is the spending limit set at the provider ([L-061](../knowledge/LESSONS_LEARNED.md#l-061-your-own-counter-is-not-a-spending-limit)). The staging and production compose files do not yet pass `ANTHROPIC_API_KEY` to the API; that line must be added when it is turned on.
+**Fill from text** accepts 12,000 characters at most, and allows 20 uses per person and 200 in all per day. Those counters are in memory and restart with the app, so the real ceiling is the spending limit set at the provider ([L-061](../knowledge/LESSONS_LEARNED.md#l-061-your-own-counter-is-not-a-spending-limit)). On staging the key is added with [`set-ai-key.sh`](../../deploy/staging-server/README.md#fill-from-text). The production compose file does not pass `ANTHROPIC_API_KEY` yet; that waits for its own approval.
 
 ## Setting them up
 
