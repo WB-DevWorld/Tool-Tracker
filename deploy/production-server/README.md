@@ -41,6 +41,12 @@ Schedule the backup daily, away from the other jobs on the server, for example i
 
 Open an encrypted backup with `openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass file:<passphrase file> -in <file>.enc -out <file>`, then follow [backup and restore](../../docs/BACKUP-RESTORE.md).
 
+## After Docker restarts or crashes
+
+The containers use `restart: always`, so they come back by themselves, even after a crash of Docker. `unless-stopped` did not do that on the shared staging server on 24 December. It also means that a container stopped by hand with `docker stop` starts again when Docker does. To keep the app down, use `docker compose down`; the database volume stays.
+
+Never run `docker buildx history` on a shared server. It crashed Docker on staging that day. Look at space with `df -h /`.
+
 ## What has been rehearsed
 
 On 23 December 2026, on a throwaway machine behind Traefik with a test certificate: a first deploy, sign-up, an encrypted backup restored, copied and opened again, a refused commit whose CI had failed, a deploy refused because its backup couldn't run, and a deliberately broken release that went back to the previous one with the account intact. The images were built without the Alpine package upgrades, which CI covers. Not rehearsed: the real server, its DNS and certificate, and real backup storage.
