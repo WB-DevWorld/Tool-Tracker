@@ -69,3 +69,7 @@ Tool Tracker will keep a file's identity and exact version, not the file itself.
 ## TD-13 AI may only quote
 
 The model proposes; code drops any detail whose words are not in the text; a person saves ([`drafts.ts`](../../apps/api/src/workspaces/drafts.ts)). Text is not stored or logged. **Cost:** it will miss things it could have guessed. That is intended.
+
+## TD-14 A storage report before any clean-up
+
+A read-only report decides, with a reason, what could be removed from a shared server, and nothing acts on it yet ([details](../../deploy/storage-report/README.md)). Unknown means protected. **Alternatives:** Docker's own prune commands, which know nothing of owners, deployment locks or versions kept for going back; or buying more disk, which postpones the same problem. **Cost:** it frees nothing by itself.

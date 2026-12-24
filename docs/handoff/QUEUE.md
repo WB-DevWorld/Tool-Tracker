@@ -16,6 +16,9 @@ Take the first unfinished item after confirming it still applies. One PR at a ti
 - [x] Attachments (2026-12-23): files on tools, subscriptions, records and payments, kept in DonLoft. Off until Tool Tracker is registered as a service there (`docs/ATTACHMENTS.md`).
 - [ ] Turn attachments on in staging: register, approve and connect the service, then set its ID and key. **owner**
 - [ ] File shares, file fields in templates, and files in backups.
+- [x] [Storage report](../../deploy/storage-report/README.md) for shared servers, with tests for the owner's eight safety points (2026-12-24). It removes nothing.
+- [ ] Install the storage report on staging, then production. **owner**
+- [ ] Stop `deploy/staging-server/deploy.sh` clearing build cache that other projects share, and limit the staging containers' logs. After the launch.
 - [x] Expense payments on records under `/api/v2`, with the tracker's Expenses view on in real-user builds (2026-12-22). Payment history keeps the subscription ledger's rules; each line moves the record's follow-up.
 - [x] Expense import: CSV rows become ordinary expense records, so it needs no new tables. It is on in real-user builds (2026-12-22).
 - [x] Templates, records and revisions under `/api/v2`, with assignees and handover of open work when a member leaves, is removed or becomes a viewer (2026-12-21).

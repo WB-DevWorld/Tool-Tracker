@@ -14,6 +14,7 @@ Everything since v0.1.4, on `staging` and not yet released under a version numbe
 - Collections with separate switches for adding and comments, and read-only links.
 - A production kit, not yet used.
 - One knowledge base for the project, with an automatic check.
+- A daily storage report for shared servers that removes nothing. Not installed yet.
 
 ### Built and switched off
 

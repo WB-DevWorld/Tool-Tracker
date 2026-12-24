@@ -52,6 +52,7 @@ This is a living index. The rules that keep it true are in [documentation mainte
 | [Release policy](docs/DEVELOPMENT-RELEASE-POLICY.md) | Who may merge and release what |
 | [Operations](docs/operations/OPERATIONS.md) | Delivery, monitoring, routine, incidents, disaster recovery |
 | [Staging server](deploy/staging-server/README.md), [production kit](deploy/production-server/README.md) | Exact steps on each server |
+| [Storage report](deploy/storage-report/README.md) | What uses a server's disk and what a clean-up could remove. Built, not installed |
 | [Backup and restore](docs/BACKUP-RESTORE.md) | Method and restore test |
 | [Handoff](docs/handoff/README.md) | Pausing, resuming, running a tested copy privately |
 | [CI/CD architecture](docs/CI-CD-ARCHITECTURE.md), [deployment runbook](docs/DEPLOYMENT-RUNBOOK.md), [Dokploy setup](docs/DOKPLOY-SETUP.md) | HISTORICAL. The first app's release path |

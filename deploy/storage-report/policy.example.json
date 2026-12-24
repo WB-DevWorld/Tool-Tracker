@@ -1,0 +1,14 @@
+{
+  "environment": "staging",
+  "min_age_hours": 48,
+  "cache_limit_gb": 8,
+  "projects": {
+    "tool-tracker": {
+      "images": ["tooltrack-v03-api", "tooltrack-v03-tracker"],
+      "compose": ["tooltrack-v03-staging"],
+      "keep": 3,
+      "locks": ["/opt/tooltrack-v03-staging/.deploy.lock"],
+      "references": [{ "file": "/opt/tooltrack-v03-staging/.env", "keys": ["IMAGE_TAG"] }]
+    }
+  }
+}

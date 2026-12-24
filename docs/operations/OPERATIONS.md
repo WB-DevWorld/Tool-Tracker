@@ -86,7 +86,7 @@ What to know about them:
 | --- | --- |
 | A new version misbehaves | Set the previous `IMAGE_TAG` and `docker compose up -d`, then revert the pull request |
 | Staging does not update | CI on `staging` failed, or that commit failed once and is not tried again (KI-12). A new commit, or remove `.failed` after fixing the cause |
-| The disk is full | Remove our own old images. Never remove another team's |
+| The disk is full | Remove our own old images. Never remove another team's. The [storage report](../../deploy/storage-report/README.md) will show who owns what once it is installed |
 | An outside service fails | Empty its setting and restart. The app works without it |
 | Everyone is locked out of sign-in | `TRUST_PROXY` does not match the number of proxies |
 | A credential leaked | Replace it at its source first, then in `.env`, restart, and tell the owner. Removing it from Git is not enough |

@@ -1,0 +1,10 @@
+[Unit]
+Description=Storage report each morning, and before the nightly clean-up
+
+[Timer]
+OnCalendar=*-*-* 05:20:00 UTC
+OnCalendar=*-*-* 23:20:00 UTC
+RandomizedDelaySec=5min
+
+[Install]
+WantedBy=timers.target
