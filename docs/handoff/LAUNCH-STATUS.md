@@ -1,6 +1,6 @@
 # Tool Tracker launch status
 
-**Target:** 26 December 2026 · **Last updated:** 2026-12-24 19:06 UTC
+**Target:** 26 December 2026 · **Last updated:** 2026-12-24 19:37 UTC
 
 > The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). A scheduled check refreshes it once an hour until launch, which is the most often the scheduler allows. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
 
@@ -56,7 +56,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 - Off-server backup storage
 - Email sending account (`SMTP_*` and `MAIL_FROM`)
 - Whether people need terms of use and a full privacy notice at sign-up. Today there is only a short privacy and storage note
-- AccessLobby's production registration is saved and its DNS record verified. It is activated once the live site answers
+- AccessLobby approved our production registration at 19:10 on 24 December. The owner activates it once the live site answers
 - Registering Tool Tracker as a service in AccessLobby and connecting it in DonLoft, once our attachments are built
 - AI key and privacy approval for Fill from text
 
