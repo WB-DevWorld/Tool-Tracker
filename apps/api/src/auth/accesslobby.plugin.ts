@@ -2,6 +2,7 @@
 // the person is; what they may do stays with Tool Tracker. The endpoints and
 // the session check plug into Better Auth, so every API route that asks for a
 // session gets the check too.
+import { Logger } from '@nestjs/common';
 import type { BetterAuthPlugin } from 'better-auth';
 import {
   APIError,
@@ -30,6 +31,8 @@ import {
   type Flow,
   type Refusal,
 } from './accesslobby.js';
+
+const log = new Logger('AccessLobby');
 
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
@@ -162,8 +165,15 @@ export const accessLobby = (options: {
       failedAt.delete(sessionId);
       return 'active';
     } catch (error) {
-      if (error instanceof AccessLobbyError && error.kind === 'expired')
+      if (error instanceof AccessLobbyError && error.kind === 'expired') {
+        const idle = Math.round(
+          (startedAt.getTime() - row.checkedAt.getTime()) / MINUTE,
+        );
+        log.log(
+          `AccessLobby refused a renewal ${idle} minutes after the last check; the person signs in again`,
+        );
         return 'ended';
+      }
       throw error;
     }
   }

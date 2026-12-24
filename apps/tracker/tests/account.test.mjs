@@ -7,6 +7,7 @@ import {
   accountsEnabled,
   arrival,
   currentAccount,
+  keepSignedIn,
   refusalMessage,
   signIn,
   signOut,
@@ -98,4 +99,35 @@ test('reads how someone came back from AccessLobby and explains refusals', async
   const { fetcher, calls } = fake(200, { url: 'https://lobby.example/logout', everywhere: true })
   assert.equal((await signOutEverywhere(fetcher)).url, 'https://lobby.example/logout')
   assert.equal(calls[0].init.method, 'POST')
+})
+
+test('keeps a sign-in in use while the person works, and only then', () => {
+  let time = 0
+  let checks = 0
+  const page = new EventTarget()
+  const stop = keepSignedIn(
+    () => {
+      checks += 1
+      return Promise.reject(new Error('offline'))
+    },
+    page,
+    () => time,
+  )
+  const work = (minute, name = 'keydown') => {
+    time = minute * 60_000
+    page.dispatchEvent(new Event(name))
+  }
+  work(1)
+  assert.equal(checks, 0)
+  work(6)
+  work(7, 'pointerdown')
+  assert.equal(checks, 1)
+  // Time alone asks nothing; the next touch does.
+  time = 40 * 60_000
+  assert.equal(checks, 1)
+  work(41, 'wheel')
+  assert.equal(checks, 2)
+  stop()
+  work(60)
+  assert.equal(checks, 2)
 })
