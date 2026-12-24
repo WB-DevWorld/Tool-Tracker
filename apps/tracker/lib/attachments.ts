@@ -42,6 +42,10 @@ const messages: Record<string, string> = {
   RECORD_LOCKED: 'This record is waiting for approval or approved, so its files can’t change.',
   ASSIGNED_ELSEWHERE: 'This item is assigned to someone else.',
   ADDED_BY_ANOTHER: 'Only a supervisor can remove a file someone else added.',
+  FILE_CHECKING: 'This file is still being checked for viruses. Try again in a minute.',
+  FILE_BLOCKED: 'This file did not pass the virus check, so it can’t be opened.',
+  FILE_REFUSED:
+    'File storage refused it as unsafe: it is a program under another name, or opens into far too much data.',
   IN_TRASH: 'Restore this item from Trash first.',
 }
 export function fileError(error: unknown) {
