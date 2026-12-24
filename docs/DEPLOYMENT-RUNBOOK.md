@@ -1,5 +1,7 @@
 # WB deployment runbook
 
+> HISTORICAL for the current product. This is the first app's release path. The tracker is delivered as described in [operations](operations/OPERATIONS.md).
+
 See [current WB activation gates](handoff/README.md) before using this guide. Treat server settings as requirements to verify.
 
 Start with [the current handoff](handoff/README.md). Legacy releases stay with their original signer. Require a new version, WB credentials and approved resources for a WB release.

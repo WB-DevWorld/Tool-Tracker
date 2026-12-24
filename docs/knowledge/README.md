@@ -2,13 +2,15 @@
 
 What happened in Tool Tracker, why, what it taught us and what we would change. Written so that a developer, an AI agent or another team can continue or reuse the work without having been here.
 
-First written 2026-12-23, covering 12 November to 23 December 2026. New findings are added about every three days (see [Keeping this current](#keeping-this-current)).
+First written 2026-12-23, covering 12 November to 23 December 2026. New findings are added about every three days (see [Keeping this current](#keeping-this-current)). For everything else the project has written down, start at the [project knowledge index](../../PROJECT_KNOWLEDGE_INDEX.md).
 
 ## Where to start
 
 | You want to | Read |
 | --- | --- |
 | Work on this repository as an AI agent or new developer | [AI agent guide](AI_AGENT_GUIDE.md) |
+| Reuse something in your own project | [Knowledge for other teams](TEAM_KNOWLEDGE_TRANSFER.md) |
+| Know where the ideas came from | [Design background](DESIGN_BACKGROUND.md) |
 | Avoid our mistakes in your own project | [Lessons learned](LESSONS_LEARNED.md) |
 | Plan a similar project | [What we would do differently](WHAT_WE_WOULD_DO_DIFFERENTLY.md) |
 | Know what was built, in order, and why | [Project history](PROJECT_HISTORY.md) |
@@ -54,7 +56,7 @@ Not reviewed, or only seen second-hand:
 
 A scheduled task runs on the 2nd, 5th, 8th and so on up to the 29th of each month, which is every three days with a gap of up to four days at the end of a month. The first run is 26 December 2026. Each run:
 
-1. Reads the threads, pull requests and commits since the last entry in the log below.
+1. Follows [documentation maintenance](../../DOCUMENTATION_MAINTENANCE.md), and reads the threads, pull requests and commits since the last entry in the log below.
 2. Adds new lessons with the next free number, updates issues and recommendations that changed, and adds history. Numbers are never reused.
 3. Opens one documentation pull request, only when there is something new.
 4. Shares what is useful to them with the Complicated Storefront team, also by pull request.
@@ -66,3 +68,4 @@ This repository is public. Leave out server addresses, credentials, personal nam
 | Date (UTC) | Covers | What was added |
 | --- | --- | --- |
 | 2026-12-23 | 12 November to 23 December 2026, PRs 1 to 65 (65 only as opened) | First version |
+| 2026-12-24 | The repository at `7c3330a`, all branches, and the owner's local project folder | Knowledge index, upkeep rules, architecture, database, API, integrations, development, testing, operations, security, standards and risks; L-027, L-079; KI-23 to KI-27; R-16 to R-19. Then overview, roadmap, glossary, design background, knowledge for other teams, and the ten main lessons in seven parts |

@@ -1,8 +1,112 @@
 # Lessons learned
 
-Each lesson comes from something that happened here. It names the task, the problem and what to do instead. Numbers are permanent; new lessons take the next free number in their group.
+Each lesson comes from something that happened here. It names the task, the problem and what to do instead. Numbers are permanent; new lessons take the next free number in their group. Another team's short cut through them is [knowledge for other teams](TEAM_KNOWLEDGE_TRANSFER.md).
 
 **The ten that would have saved us most:** [L-004](#l-004-re-read-the-owners-rule-when-you-build-the-feature-again) · [L-005](#l-005-ask-for-slow-outside-things-on-the-first-day) · [L-012](#l-012-one-rule-written-twice-will-drift) · [L-020](#l-020-a-stand-in-proves-your-code-not-the-connection) · [L-021](#l-021-walk-through-as-every-kind-of-person) · [L-022](#l-022-a-written-limitation-is-not-a-fixed-one) · [L-030](#l-030-auto-merge-waits-for-ever-when-branches-must-be-up-to-date) · [L-035](#l-035-never-run-a-deployment-from-a-personal-computer) · [L-052](#l-052-check-registration-rules-before-choosing-an-address) · [L-070](#l-070-merged-is-not-live)
+
+## The ten in full
+
+The ten above, in seven parts. Each one happened and is VERIFIED in pull requests or records, except where "root cause" or "recommendation" says otherwise. The short versions below keep their numbers and links.
+
+### L-004 in full: an owner's rule lost in a rewrite
+
+- **Context:** collections were built twice, first for the old API, then for the new one.
+- **Challenge:** the second version let members remove items, and tied seeing to adding. The owner had ruled otherwise five days earlier.
+- **Root cause:** the prototype's behaviour was taken as the specification. The rule lived in a decision and in the old code, with no test named after it.
+- **Action:** the rule was restored in the API with two separate switches ([PR 69](https://github.com/WB-DevWorld/Tool-Tracker/pull/69)).
+- **Outcome:** only the owner edits, deletes or removes items; end-to-end tests cover the refusals.
+- **What we learned:** rewriting loses whatever is not written as a test.
+- **Recommendation:** one test per owner rule, named after it. Port the tests before the feature.
+
+### L-005 in full: slow outside needs asked for late
+
+- **Context:** a launch date three days away and a finished application.
+- **Challenge:** no domain name, mail account, backup storage or app registration.
+- **Root cause:** each was asked for when the code reached it. Nobody listed them at the start.
+- **Action:** all were put to the owner together, and each feature was built so that it can stay off.
+- **Outcome:** still open on 24 December. The launch depends on them, not on the code.
+- **What we learned:** the slowest work is often waiting, and it can start on the first day.
+- **Recommendation:** a list on day one of what only a person can provide: lead time, what it blocks, what depends on what.
+
+### L-012 in full: the same rule in two places
+
+- **Context:** the tracker calculated bills in the browser before a server existed.
+- **Challenge:** the server must decide, so the rules were written again there. Both now exist.
+- **Root cause:** no shared package, and speed was preferred while screens were being connected.
+- **Action:** comments say that one mirrors the other. Both sides have their own tests.
+- **Outcome:** no wrong bill is known. Nothing would warn us of one either.
+- **What we learned:** a comment that says "mirrors" is a debt with no reminder.
+- **Recommendation:** run one table of examples against both now, then share the code (R-05). RECOMMENDED, not yet done.
+
+### L-020 in full: a stand-in cannot surprise you
+
+- **Context:** sign-in, files, email and AI were built before any account for them existed.
+- **Challenge:** how to test without the service.
+- **Root cause:** a stand-in is written by the same person, from the same reading of the documents.
+- **Action:** stand-ins were used for success and failure tests, and the features stay off.
+- **Outcome:** code could be reviewed and merged. None of the four has met its real service.
+- **What we learned:** this method finds our mistakes, not our misunderstandings.
+- **Recommendation:** make one small real call as early as possible, and say "built, not proven" until then.
+
+### L-021 in full: green tests, blank page
+
+- **Context:** first days on staging, then the launch review.
+- **Challenge:** a visitor without an account saw a blank page, and signed-in people saw a sample person's name and photo.
+- **Root cause:** everyone who tested was already signed in, on a computer, with data.
+- **Action:** both were fixed (PRs 44 and 61). A full walk as a newcomer then found ten more faults, among them a first tool that could not be saved.
+- **Outcome:** those were fixed in [PR 71](https://github.com/WB-DevWorld/Tool-Tracker/pull/71), and a browser test repeats the first visit in CI.
+- **What we learned:** tests check what we thought of. A walk finds what we did not.
+- **Recommendation:** before "ready", walk as a stranger, a new account, each role, on a phone and after a reload.
+
+### L-022 in full: a limitation written down and forgotten
+
+- **Context:** in November the team wrote that visitors might share one sign-in limit behind the proxy.
+- **Challenge:** in December a new frontend server was built with the same weakness. A few wrong passwords by one person blocked everyone.
+- **Root cause:** the note was in a document about the old app. No task or launch condition pointed to it.
+- **Action:** the visitor's address is now passed on safely, proven by a test with five visitors ([PR 60](https://github.com/WB-DevWorld/Tool-Tracker/pull/60)).
+- **Outcome:** each visitor has their own limit, and a made-up address does not help.
+- **What we learned:** writing a problem down feels like dealing with it.
+- **Recommendation:** every known limitation gets a number, a status and the moment it must be solved. Read the old ones when you replace a part.
+
+### L-030 in full: green, approved and never merged
+
+- **Context:** branches must be up to date, and auto-merge was on.
+- **Challenge:** two finished fixes waited 36 hours. Nobody noticed.
+- **Root cause:** INFERRED from their history: another merge made them out of date, and auto-merge does not update a branch.
+- **Action:** they were merged with PR 60. The rule "come back and confirm" was added to the agent guide.
+- **Outcome:** later pull requests were followed until merged.
+- **What we learned:** automation that waits looks the same as automation that works.
+- **Recommendation:** confirm every merge. A merge queue would remove the problem; we have not tried one.
+
+### L-035 in full: a deployment on a sleeping computer
+
+- **Context:** the first staging deployment on 19 December.
+- **Challenge:** the build stopped when the personal computer that ran it went offline. Nothing happened until 21 December.
+- **Root cause:** a long task depended on a session on someone's computer, and nobody was told that it had stopped.
+- **Action:** the build was moved to the server, then automated with a timer there (PR 46).
+- **Outcome:** staging has updated itself since.
+- **What we learned:** two of the few days before launch went to a computer that was offline.
+- **Recommendation:** run long work where it will live, detached and logged, and report silence as a failure.
+
+### L-052 in full: the free address that blocked sign-in
+
+- **Context:** staging used a free wildcard host name, so as not to wait for DNS.
+- **Challenge:** the sign-in service checks a DNS record on the exact host. Nobody can add one to such a name.
+- **Root cause:** the address was chosen before reading the service's registration rules.
+- **Action:** the staging address became a setting, with written steps for moving (PR 68). The owner was asked for a name.
+- **Outcome:** sign-in is built but cannot be tried until the name exists.
+- **What we learned:** a shortcut in one place can block a feature in another.
+- **Recommendation:** read the onboarding rules of every service you will need before choosing host names.
+
+### L-070 in full: merged is not live
+
+- **Context:** features were merged many times a day.
+- **Challenge:** the workspace that writes the code cannot open the staging site, so "done" meant different things to different people.
+- **Root cause:** one word for four states, and no arranged access to the test site.
+- **Action:** built, merged, deployed and checked are now reported separately.
+- **Outcome:** reports are honest, and show that several features have still not been seen working on staging.
+- **What we learned:** precise words are cheaper than corrections.
+- **Recommendation:** arrange access to the test site before the first deployment, and agree what each word means.
 
 ## Planning and product
 
@@ -99,6 +203,11 @@ Each lesson comes from something that happened here. It names the task, the prob
 ### L-026 A test tool that is installed is not a test
 **Task:** accessibility. **Problem:** `axe-core` is a dependency of the tracker, but no test uses it, and the manual keyboard and screen reader check (EA-008) is still open.
 **Do:** wire a tool into CI in the same change that installs it.
+**Since then:** the first-visit browser test has used it in CI since 24 December (PR 71). The screen reader check is still open.
+
+### L-027 A contract nobody compares with the code will drift
+**Task:** knowledge base, 24 December. **Problem:** the API contract was drafted before the server. A week later 23 working operations were missing from it and 11 in it had never been built. No test read it, so nobody knew.
+**Do:** generate a contract from the code, or compare the two in CI. The route list in [API](../architecture/API.md) is now compared on every pull request.
 
 ## Delivery and operations
 
@@ -214,3 +323,7 @@ Each lesson comes from something that happened here. It names the task, the prob
 ### L-078 Documents go stale one merge at a time
 **Task:** this review. **Problem:** six days after PR 18, the README still said any signed-in user could delete public collections, and it did not mention the new frontend at all.
 **Do:** search the documents for the behaviour you changed, in the same pull request.
+
+### L-079 A folder on a computer is an archive until it is compared
+**Task:** knowledge base, 24 December. **Problem:** the owner's project folder held a clone that was behind, several old exports, five identical copies of one file and unique early design notes, all looking equally current.
+**Do:** keep one clone and update it from GitHub. Compare the rest by content, take over what is unique, and label it as an archive. Do not delete it without asking.
