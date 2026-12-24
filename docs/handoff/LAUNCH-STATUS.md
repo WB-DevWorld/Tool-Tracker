@@ -1,6 +1,6 @@
 # Tool Tracker launch status
 
-**Target:** 26 December 2026 · **Last updated:** 2026-12-24 17:38 UTC
+**Target:** 26 December 2026 · **Last updated:** 2026-12-24 18:37 UTC
 
 > The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). A scheduled check refreshes it once an hour until launch, which is the most often the scheduler allows. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
 
@@ -44,6 +44,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 ## Outstanding
 
+- Merge PR 86 after the maintenance: sign-ins renew earlier, and opening the welcome address no longer signs people out
 - Start the phone alarm that watches the live site, once production is installed (`deploy/alarm`)
 - Test the renewal of a 15-minute AccessLobby sign-in on staging, once PR 78 is live
 - Our own password reset is not going ahead, because AccessLobby handles recovery
@@ -66,7 +67,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 | --- | --- | --- | --- |
 | AccessLobby | A registered Tool Tracker client on staging, then one on production | Its onboarding guide starts with a signed-in person requesting the app. Its production still runs the 14 December release, and it asks for no staging installs during the teams' joint test on 24 December | **Launch dependency** since the owner's decision on 23 December |
 | DonLoft | A way for another app to store and read files | Built on 23 December, on its `main`: an app signs in through AccessLobby and gets its own storage. It works on staging first and no app has connected yet | Our attachments can now be built, but can't be live in production on 26 December, because DonLoft has no production yet |
-| Commerce repositories | A turn on the shared production server | No shared code or data. ERPNext finished its production update at 10:44 on 24 December and plans no other before the launch. Matlao's release there finished at 13:23. AccessLobby's sign-in step for Matlao finished at 16:04. Still to come is the hosting maintenance, tonight from 18:45 to about 19:15 UTC. We start no deployment, staging included, from 18:40 until AccessLobby says it has finished. We install after it | Our production install goes after both, or between them if both teams agree. We write on #117 when we start and finish |
+| Commerce repositories | A turn on the shared production server | No shared code or data. ERPNext finished its production update at 10:44 on 24 December and plans no other before the launch. Matlao's release there finished at 13:23. AccessLobby's sign-in step for Matlao finished at 16:04. Still to come is the hosting maintenance, tonight from 18:45 to about 19:15 UTC. We start no deployment, staging included, from 18:40 until AccessLobby says it has finished. We install after it | Our install follows tonight's maintenance, most likely on 25 December, and must finish before ERPNext's next production update on the morning of 27 December. We write on #117 when we start and finish, restart nothing shared and clean nothing up there |
 
 **Requests we posted on 24 December:** [AccessLobby #344](https://github.com/WB-DevWorld/AccessLobby/issues/344) (our two registrations, and word when the maintenance ends) and [CETECH-ERPNext #117](https://github.com/WB-DevWorld/CETECH-ERPNext/issues/117) (hours to stay off the shared production server).
 
@@ -84,6 +85,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 | Time (UTC) | Update |
 | --- | --- |
+| 2026-12-24 18:37 | ERPNext plans nothing on the shared production server on 25 or 26 December, so that window is open for our install. A new renewal test is under way: signed in at 18:15, reload planned before 18:38. PR 86, a sign-in fix, has passed its checks and waits until after the maintenance. The shared staging server had 8.9 GB free at 18:06 |
 | 2026-12-24 17:38 | PR 85 merged at 17:38, so `main` (c096e8c) has everything `staging` has, plus the alarm. Staging runs e91e2c9, healthy, with 9.0 GB free. We asked on #117 whether other work is planned on the production server on 25 or 26 December |
 | 2026-12-24 17:37 | PR 85 brings `main` up to date and adds the phone alarm; its checks are running. AccessLobby confirms that a sign-in without "Keep me signed in" can go 30 minutes without a renewal, and 10 hours in total. Medusa reports that Matlao's opening moved to 28 December. Our own target stays 26 December |
 | 2026-12-24 17:23 | PR 84 is on staging since 17:22, healthy: it keeps a sign-in in use while someone works on a page. The renewal test has not passed yet and needs a new sign-in by the owner; the production install waits for it. Staging has 9.1 GB free, below the 10 GB agreed for a build, so none of ours starts |
