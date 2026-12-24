@@ -1,6 +1,6 @@
 # Tool Tracker launch status
 
-**Target:** 26 December 2026 · **Last updated:** 2026-12-24 15:53 UTC
+**Target:** 26 December 2026 · **Last updated:** 2026-12-24 16:17 UTC
 
 > The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). A scheduled check refreshes it once an hour until launch, which is the most often the scheduler allows. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
 
@@ -11,7 +11,7 @@
 | Area | State |
 | --- | --- |
 | App features for real accounts | Done, except file attachments |
-| Staging | Built automatically from `staging` after CI passes. Checked on the public site between 05:38 and 05:44 on 24 December: a new version is running, with the collections change (PR 69) in it. Its welcome and sign-up pages pass a browser check at phone and desktop size. Signed in at 10:18: tools, an expense, a team, an invitation, a collection and its settings all save and are still there after a reload, apart from the two faults under In progress. Not checked: another member adding to a collection or commenting, server logs and disk space |
+| Staging | Built automatically from `staging` after CI passes. Checked on the public site between 05:38 and 05:44 on 24 December: a new version is running, with the collections change (PR 69) in it. Its welcome and sign-up pages pass a browser check at phone and desktop size. Signed in at 10:18: tools, an expense, a team, an invitation, a collection and its settings all save and are still there after a reload, and at 16:16 so do a first save and a team join right after sign-up, and a second member adding to a collection and commenting. All test accounts are deleted. Logs show no errors |
 | Production | Chosen for launch, not deployed. The address is ready. Waits on backup storage, and on two more steps of other teams on the shared server |
 
 ## What this team owns
@@ -28,7 +28,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 - Launch fixes (PR 60, which includes PRs 45 and 46): each visitor gets their own sign-in limit, no demo wording for real accounts, a faster first load, and staging deployment files with the email settings
 - Signed-in people see their own name, not a sample profile (PR 61)
 - A production package, `deploy/production-server` (PR 61): rehearsed on a throwaway machine and not deployed
-- Two faults right after sign-up, found on staging (PR 74): a first save was refused while the workspace was still loading, and someone who joined a team at once was shown their personal workspace. Fixed and merged to `staging`
+- Two faults right after sign-up, found on staging (PR 74): a first save was refused while the workspace was still loading, and someone who joined a team at once was shown their personal workspace. Fixed, and checked on staging at 16:16 on 24 December
 - One index to all project knowledge, with a check that keeps the documents in step with the code (PR 73)
 - Nine dependency updates (PR 70): merged to `staging`
 - `main` includes everything on `staging` up to 127f07d, so production can be installed from it
@@ -39,12 +39,12 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 ## In progress
 
-- Trying the fix for the two sign-up faults (PR 74) on staging: the server runs it since 12:29, and the test waits for the owner's yes on test accounts
 - PR 78 is merged: the new staging address is the default, and staging uses the same 15-minute sign-ins as production. The staging server runs both since 14:09, and the owner's renewal test is still to come
 - PR 79 is merged: signing in right after signing out everywhere. Not checked on staging yet
 
 ## Outstanding
 
+- Start the phone alarm that watches the live site, once production is installed (`deploy/alarm`)
 - Test the renewal of a 15-minute AccessLobby sign-in on staging, once PR 78 is live
 - Our own password reset is not going ahead, because AccessLobby handles recovery
 - Delete an account and its data from inside the app
@@ -84,6 +84,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 | Time (UTC) | Update |
 | --- | --- |
+| 2026-12-24 16:17 | The sign-up fixes pass on staging: first save, team join, and a second member in a collection. The test accounts are deleted, with the owner's yes. A phone alarm for the live site is built and tested against a pretend site; it starts with the production install. Staging has 14 GB free, 82% full |
 | 2026-12-24 15:53 | The hosting maintenance is set for tonight, 18:45 to about 19:15 UTC. Nothing of ours is queued for staging, and no merge goes there until it has finished |
 | 2026-12-24 15:37 | Read the other teams' pages. The shared staging disk stopped falling at 9.6 GB free since the teams hold their builds, as ERPNext measured at 15:10. Our storage report (PR 81) waits for the same reason. The order on the shared production server hasn't moved |
 | 2026-12-24 14:37 | The staging server runs d32d05c (PRs 77 to 79) since 14:09, healthy, with AccessLobby on. Its free disk space is falling again. Matlao's sign-in check, AccessLobby's sign-in step and the hosting maintenance still come before our turn on the shared production server |

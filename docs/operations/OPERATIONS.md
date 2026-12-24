@@ -59,7 +59,8 @@ These pages describe the second path and are HISTORICAL for the current product:
 What to know about them:
 
 - **The health check only says that the process answers.** It does not test the database (KI-25). Use `/api/auth/get-session` or sign in for a real check.
-- **Logs are only on the server.** They go to the containers' output. Production keeps five files of 10 MB for each. Nothing collects them or sends an alarm (KI-26).
+- **Logs are only on the server.** They go to the containers' output. Production keeps five files of 10 MB for each. Nothing collects them (KI-26).
+- **An alarm for the live site is prepared.** Another server checks the page, the API and the database every 2 minutes and sends a phone message: [the alarm](../../deploy/alarm/README.md). It starts with the first production install.
 - **Logs must not hold** passwords, cookies, tokens, pasted text or file contents. Failures of outside services are logged as short codes.
 
 ## Routine
