@@ -1,6 +1,11 @@
 import type { Workspace } from './types.ts'
 export type Money = 'GHS' | 'USD' | 'EUR' | 'GBP' | 'NGN'
 export const currencies: Money[] = ['GHS', 'USD', 'EUR', 'GBP', 'NGN']
+// The server files every item under a category. One left blank is Other.
+export const categoryOf = (category: string) => category.trim() || 'Other'
+// People type canva.com, not https://canva.com.
+export const webAddress = (value: string) =>
+  /^[^\s:/?#@]+\.[^\s:/?#@]+([/?#]\S*)?$/.test(value.trim()) ? 'https://' + value.trim() : value.trim()
 export type Field = import('./fields.ts').FieldExtras & {
   id: string
   label: string

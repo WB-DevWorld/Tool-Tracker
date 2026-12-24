@@ -6,6 +6,8 @@ import {
   type Money,
   type Subscription,
   type Catalog,
+  type Template,
+  type Values,
 } from './tracker.ts'
 import { amountTypes, type AmountBasis, hasPartial, latestEntry, percentageCost } from './finance.ts'
 import { enabled } from './features.ts'
@@ -16,6 +18,20 @@ import { canEdit, identity, reviewState, visibleToMember } from './team.ts'
 export function isExpense(row: RecordItem) {
   const keys = new Set(row.template.fields.map((f) => f.id))
   return ['basis', 'currency', 'amount'].every((k) => keys.has(k))
+}
+// What a new record starts with: an expense is usually an exact amount, dated
+// today, in the currency the person works in. Without a currency it would be
+// missing from the Expenses list, which shows one currency at a time.
+export function startingValues(template: Template | undefined, currency: Money): Values {
+  if (!template || !['basis', 'currency', 'amount'].every((k) => template.fields.some((f) => f.id === k)))
+    return {}
+  const offers = (key: string, value: string) =>
+    template.fields.some((f) => f.id === key && f.kind === 'choice' && f.options?.includes(value))
+  return {
+    ...(offers('currency', currency) ? { currency } : {}),
+    ...(offers('basis', 'Exact') ? { basis: 'Exact' } : {}),
+    ...(template.fields.some((f) => f.id === 'date' && f.kind === 'date') ? { date: day() } : {}),
+  }
 }
 export function canLog(c: Catalog, row: Entry) {
   if (row.deleted) return false

@@ -24,8 +24,10 @@ import './expenses.css'
 type Props = {
   catalog: Catalog
   workspace: Workspace
+  // What the workspace is called on a printed report.
+  space: string
   open: (row: Entry) => void
-  create: () => void
+  create: (currency: Money) => void
   importCSV: () => void
   readOnly: boolean
 }
@@ -52,7 +54,7 @@ function download(lines: ExpenseLine[], currency: Money, name: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 10000)
 }
 
-export function Expenses({ catalog, workspace, open, create, importCSV, readOnly }: Props) {
+export function Expenses({ catalog, workspace, space, open, create, importCSV, readOnly }: Props) {
   const today = day(),
     thisMonth = today.slice(0, 7)
   const [currency, pick] = useState<Money>(() => {
@@ -129,8 +131,8 @@ export function Expenses({ catalog, workspace, open, create, importCSV, readOnly
     tab === 'register' ? 'All dates' : tab === 'overdue' ? 'As of ' + dateLabel(today) : monthName
   const context = {
     register: readOnly
-      ? 'Open an expense to check its details and supporting files.'
-      : 'Open an expense to view its terms, record a payment or check supporting files.',
+      ? 'Open an expense to check its details.'
+      : 'Open an expense to view its terms or record a payment.',
     overdue:
       'Current unpaid dates before today across all months. Future occurrences stay in Scheduled.',
     due: 'Open balances and projections by due date. Projected dates use the current terms. Settled bills move out of this list.',
@@ -231,7 +233,7 @@ export function Expenses({ catalog, workspace, open, create, importCSV, readOnly
               <FileUp />
               Import expenses
             </button>
-            <button className="btn primary" onClick={create}>
+            <button className="btn primary" onClick={() => create(currency)}>
               <Plus />
               New expense
             </button>
@@ -239,7 +241,7 @@ export function Expenses({ catalog, workspace, open, create, importCSV, readOnly
         )}
       </div>
       <div className="ex-print">
-        Tool Tracker · {workspace === 'team' ? 'Studio North' : 'Personal'} · {monthName} · {currency}
+        Tool Tracker · {space} · {monthName} · {currency}
       </div>
       <div className="ex-summary">
         {stats.map(({ key, label, value, note, icon: Icon }) => (

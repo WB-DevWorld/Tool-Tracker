@@ -117,7 +117,7 @@ function ExpenseLine({
             <input
               type="text"
               className="input"
-              maxLength={180}
+              maxLength={160}
               value={r.name}
               onChange={(e) => update({ name: e.target.value })}
             />

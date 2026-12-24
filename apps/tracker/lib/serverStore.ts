@@ -1,4 +1,5 @@
 import { client, type Call } from './api.ts'
+import { categoryOf } from './tracker.ts'
 import type { Catalog, Collection, Entry, Field, Payment, RecordItem, Subscription, Template, Tool, Values } from './tracker.ts'
 import type { State, Workspace } from './types.ts'
 import type { Handover, Member, ReviewEvent, ReviewState, Role, TeamState } from './team.ts'
@@ -168,7 +169,7 @@ export function toolInput(x: Tool) {
   return {
     name: x.name.trim(),
     description: x.description ?? '',
-    category: x.category.trim(),
+    category: categoryOf(x.category),
     ...(departments.length ? { department: departments[0], departments } : {}),
     website: x.website?.trim() || null,
     access: x.access,
@@ -204,7 +205,7 @@ export function subscriptionInput(x: Subscription, toolId: string | null) {
   return {
     name: x.name.trim(),
     description: x.description ?? '',
-    category: x.category.trim(),
+    category: categoryOf(x.category),
     departments,
     toolId,
     status: x.status,
@@ -428,7 +429,7 @@ export function recordShape(x: RecordItem) {
   return {
     name: x.name.trim(),
     description: x.description ?? '',
-    category: x.category.trim(),
+    category: categoryOf(x.category),
     departments,
     template: [x.template.id, x.template.version, !!x.template.localOnly],
     values: x.values,
@@ -913,7 +914,7 @@ export function serverStore(call: Call = client()) {
     return {
       name: x.name.trim(),
       description: x.description ?? '',
-      category: x.category.trim(),
+      category: categoryOf(x.category),
       departments: departmentsOf(x),
       templateId: pin.id,
       templateVersion: pin.version,
