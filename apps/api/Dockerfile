@@ -6,13 +6,15 @@ RUN apk add --no-cache openssl ca-certificates git
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/api/package.json apps/api/package.json
 COPY apps/web/package.json apps/web/package.json
-RUN pnpm install --frozen-lockfile
+# Only the API and the root's Prisma CLI: the old web app's packages made the
+# image about 500 MB larger, and nothing here runs them.
+RUN pnpm install --frozen-lockfile --filter . --filter api
 COPY apps/api apps/api
 COPY deploy/scripts/github-compose-policy.mjs deploy/scripts/verify-checkout.mjs deploy/scripts/
 RUN pnpm prisma:generate && pnpm build:api
 # Lint runs in CI. Remove its packages and pnpm links in the build stage so
 # native lint binaries never enter a runtime layer, even in the migration image.
-RUN find node_modules apps/api/node_modules apps/web/node_modules \
+RUN find node_modules apps/api/node_modules \
         \( -name 'oxlint' -o -name 'oxlint-tsgolint' -o -name 'tsgolint' \
         -o -name '@oxlint' -o -name '@oxlint-tsgolint' \
         -o -name 'oxlint@*' -o -name 'oxlint-tsgolint@*' \
