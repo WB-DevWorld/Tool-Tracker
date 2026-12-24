@@ -1,6 +1,6 @@
 # Tool Tracker launch status
 
-**Target:** 26 December 2026 · **Last updated:** 2026-12-24 12:00 UTC
+**Target:** 26 December 2026 · **Last updated:** 2026-12-24 12:29 UTC
 
 > The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). A scheduled check refreshes it once an hour until launch, which is the most often the scheduler allows. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
 
@@ -40,7 +40,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 ## In progress
 
 - Checking the fix for the two sign-up faults (PR 74) on staging, once the server has rebuilt
-- Bringing `main` up to date with `staging` at `127f07d`
+- A smaller API image, so our builds use less of the shared staging disk
 
 ## Outstanding
 
@@ -77,12 +77,13 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 - Until it is in place, someone who forgets a password is locked out.
 - No production backup exists until its storage is chosen.
 - The production server is shared with other apps, so free memory must be checked on the day.
-- The shared staging server ran short of disk space on 23 December. More staging builds by any team can fill it again.
+- The shared staging server's disk was 91% full at 12:07 on 24 December, with 7.1 GB free, mostly from several teams' builds. We asked the teams to remove what they no longer need, and are making our own image smaller.
 
 ## Log
 
 | Time (UTC) | Update |
 | --- | --- |
+| 2026-12-24 12:29 | PR 76 merged at 12:29, so `main` has everything `staging` has (127f07d). Read the staging logs at 12:06: no errors found. Looked at the production server: enough memory and disk for Tool Tracker, nothing installed yet |
 | 2026-12-24 12:00 | PR 74 merged to `staging` at 11:59 after its required checks passed |
 | 2026-12-24 11:37 | ERPNext finished its production update at 10:44 and told us on #117. Matlao's release and AccessLobby's maintenance still come before our install. AccessLobby has not answered #344. The checks on PR 74 are waiting for a runner |
 | 2026-12-24 11:25 | PR 73 merged to `staging` at 11:25: one index to all project knowledge, with a check that keeps the documents in step with the code. PR 74 (the two sign-up faults) is up to date with it, and its checks are running |
