@@ -19,6 +19,13 @@ It needs no GitHub token or deploy key, because the repository and its check res
 - Roll back by hand: set `IMAGE_TAG=<previous sha>` in `.env`, then run `docker compose up -d`.
 - Secrets live only in `.env` (mode 600) on the server: database password, Better Auth secret and, once email is set up, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` and `MAIL_FROM`. After changing them, run `docker compose up -d`.
 
+## Fill from text
+It stays off until the server has an Anthropic key. Set a monthly spend limit in the Claude Console first: that limit is the real ceiling. Then run this from a computer that can sign in to the server, and paste the key at the hidden prompt:
+```sh
+ssh -t <server> bash /opt/tooltrack-v03-staging/src/deploy/staging-server/set-ai-key.sh
+```
+The script checks the key with Anthropic at no cost, saves it in `.env` and restarts only the API. A refused key changes nothing. Add `off` at the end of the command to remove the key and switch the feature off. Never paste the key into chat, a pull request or the command itself.
+
 ## Move to another address
 The timer installs `compose.yaml` but never replaces `deploy.sh`. An older `deploy.sh` keeps checking the old address, so it would roll back every deploy after the move. Update it as part of the move:
 1. Point the new name's DNS record at the server, and wait until it answers. Traefik needs that to get the certificate.

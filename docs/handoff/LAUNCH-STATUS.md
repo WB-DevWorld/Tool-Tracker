@@ -1,6 +1,6 @@
 # Tool Tracker launch status
 
-**Target:** 26 December 2026 · **Last updated:** 2026-12-24 13:45 UTC
+**Target:** 26 December 2026 · **Last updated:** 2026-12-24 17:23 UTC
 
 > The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). A scheduled check refreshes it once an hour until launch, which is the most often the scheduler allows. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
 
@@ -11,8 +11,8 @@
 | Area | State |
 | --- | --- |
 | App features for real accounts | Done, except file attachments |
-| Staging | Built automatically from `staging` after CI passes. Checked on the public site between 05:38 and 05:44 on 24 December: a new version is running, with the collections change (PR 69) in it. Its welcome and sign-up pages pass a browser check at phone and desktop size. Signed in at 10:18: tools, an expense, a team, an invitation, a collection and its settings all save and are still there after a reload, apart from the two faults under In progress. Not checked: another member adding to a collection or commenting, server logs and disk space |
-| Production | Chosen for launch, not deployed. The address is ready. Waits on backup storage, and on two more steps of other teams on the shared server |
+| Staging | Built automatically from `staging` after CI passes. Checked on the public site between 05:38 and 05:44 on 24 December: a new version is running, with the collections change (PR 69) in it. Its welcome and sign-up pages pass a browser check at phone and desktop size. Signed in at 10:18: tools, an expense, a team, an invitation, a collection and its settings all save and are still there after a reload, and at 16:16 so do a first save and a team join right after sign-up, and a second member adding to a collection and commenting. All test accounts are deleted. Logs show no errors |
+| Production | Chosen for launch, not deployed. The address is ready. Waits on backup storage, and on tonight's hosting maintenance on the shared server |
 
 ## What this team owns
 
@@ -28,7 +28,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 - Launch fixes (PR 60, which includes PRs 45 and 46): each visitor gets their own sign-in limit, no demo wording for real accounts, a faster first load, and staging deployment files with the email settings
 - Signed-in people see their own name, not a sample profile (PR 61)
 - A production package, `deploy/production-server` (PR 61): rehearsed on a throwaway machine and not deployed
-- Two faults right after sign-up, found on staging (PR 74): a first save was refused while the workspace was still loading, and someone who joined a team at once was shown their personal workspace. Fixed and merged to `staging`
+- Two faults right after sign-up, found on staging (PR 74): a first save was refused while the workspace was still loading, and someone who joined a team at once was shown their personal workspace. Fixed, and checked on staging at 16:16 on 24 December
 - One index to all project knowledge, with a check that keeps the documents in step with the code (PR 73)
 - Nine dependency updates (PR 70): merged to `staging`
 - `main` includes everything on `staging` up to 127f07d, so production can be installed from it
@@ -39,13 +39,12 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 ## In progress
 
-- Trying the fix for the two sign-up faults (PR 74) on staging: the server runs it since 12:29, and the test waits for the owner's yes on test accounts
-- PR 78 is merged: the new staging address is the default, and staging uses the same 15-minute sign-ins as production. Its build is not checked yet
+- PR 78 is merged: the new staging address is the default, and staging uses the same 15-minute sign-ins as production. The staging server runs both since 14:09, and the owner's renewal test is still to come
 - PR 79 is merged: signing in right after signing out everywhere. Not checked on staging yet
-- Bringing `main` up to date with `staging` at `d32d05c`
 
 ## Outstanding
 
+- Start the phone alarm that watches the live site, once production is installed (`deploy/alarm`)
 - Test the renewal of a 15-minute AccessLobby sign-in on staging, once PR 78 is live
 - Our own password reset is not going ahead, because AccessLobby handles recovery
 - Delete an account and its data from inside the app
@@ -67,7 +66,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 | --- | --- | --- | --- |
 | AccessLobby | A registered Tool Tracker client on staging, then one on production | Its onboarding guide starts with a signed-in person requesting the app. Its production still runs the 14 December release, and it asks for no staging installs during the teams' joint test on 24 December | **Launch dependency** since the owner's decision on 23 December |
 | DonLoft | A way for another app to store and read files | Built on 23 December, on its `main`: an app signs in through AccessLobby and gets its own storage. It works on staging first and no app has connected yet | Our attachments can now be built, but can't be live in production on 26 December, because DonLoft has no production yet |
-| Commerce repositories | A turn on the shared production server | No shared code or data. ERPNext finished its production update at 10:44 on 24 December and plans no other before the launch. Matlao's release there finished at 13:23. Still to come are AccessLobby's sign-in step for Matlao and the hosting maintenance, proposed from 18:45 and not confirmed. We install after both, unless both teams agree otherwise | Our production install goes after both, or between them if both teams agree. We write on #117 when we start and finish |
+| Commerce repositories | A turn on the shared production server | No shared code or data. ERPNext finished its production update at 10:44 on 24 December and plans no other before the launch. Matlao's release there finished at 13:23. AccessLobby's sign-in step for Matlao finished at 16:04. Still to come is the hosting maintenance, tonight from 18:45 to about 19:15 UTC. We start no deployment, staging included, from 18:40 until AccessLobby says it has finished. We install after it | Our production install goes after both, or between them if both teams agree. We write on #117 when we start and finish |
 
 **Requests we posted on 24 December:** [AccessLobby #344](https://github.com/WB-DevWorld/AccessLobby/issues/344) (our two registrations, and word when the maintenance ends) and [CETECH-ERPNext #117](https://github.com/WB-DevWorld/CETECH-ERPNext/issues/117) (hours to stay off the shared production server).
 
@@ -79,12 +78,19 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 - Until it is in place, someone who forgets a password is locked out.
 - No production backup exists until its storage is chosen.
 - The production server is shared with other apps, so free memory must be checked on the day.
-- The shared staging server's disk was 93% full at 12:32 on 24 December. At 13:06 it was 76% full with 18 GB free, after other teams removed old files. Our own image is smaller since PR 77, and the disk is read every hour.
+- The shared staging server's disk was 93% full at 12:32 on 24 December. Other teams' clean-up brought it to 18 GB free at 13:06, and by 14:36 it was down to 9.6 GB, as ERPNext measured. All teams now discuss one plan in [AccessLobby #367](https://github.com/WB-DevWorld/AccessLobby/issues/367), and merges that build on staging wait, except launch fixes. When the hold ends, builds go one at a time and only with more than 10 GB free. Our own image is smaller since PR 77, and the disk is read every hour.
 
 ## Log
 
 | Time (UTC) | Update |
 | --- | --- |
+| 2026-12-24 17:23 | PR 84 is on staging since 17:22, healthy: it keeps a sign-in in use while someone works on a page. The renewal test has not passed yet and needs a new sign-in by the owner; the production install waits for it. Staging has 9.1 GB free, below the 10 GB agreed for a build, so none of ours starts |
+| 2026-12-24 16:37 | PR 83 merged to `staging`: the owner can add the key for Fill from text safely. Its server build follows after CI. AccessLobby's sign-in step for Matlao is finished, so only tonight's hosting maintenance comes before our turn on the shared production server |
+| 2026-12-24 16:17 | The sign-up fixes pass on staging: first save, team join, and a second member in a collection. The test accounts are deleted, with the owner's yes. A phone alarm for the live site is built and tested against a pretend site; it starts with the production install. Staging has 14 GB free, 82% full |
+| 2026-12-24 15:53 | The hosting maintenance is set for tonight, 18:45 to about 19:15 UTC. Nothing of ours is queued for staging, and no merge goes there until it has finished |
+| 2026-12-24 15:37 | Read the other teams' pages. The shared staging disk stopped falling at 9.6 GB free since the teams hold their builds, as ERPNext measured at 15:10. Our storage report (PR 81) waits for the same reason. The order on the shared production server hasn't moved |
+| 2026-12-24 14:37 | The staging server runs d32d05c (PRs 77 to 79) since 14:09, healthy, with AccessLobby on. Its free disk space is falling again. Matlao's sign-in check, AccessLobby's sign-in step and the hosting maintenance still come before our turn on the shared production server |
+| 2026-12-24 14:08 | PR 80 merged at 14:07, so `main` has everything `staging` has (PRs 77 to 79). The checks passed on `staging` too, so its server can pick the changes up |
 | 2026-12-24 13:45 | PR 79 merged to `staging` (d32d05c) after its required checks passed. The staging server was healthy at 13:37 with 15 GB free, 81% full, still on 127f07d |
 | 2026-12-24 13:37 | PR 78 merged to `staging`; PR 79 is open. Matlao finished its production release at 13:23, so two steps remain before our turn on the shared production server. No other team has an open request for us |
 | 2026-12-24 13:09 | The owner signed in to staging with the real AccessLobby at 13:04, saved a tool, reloaded and signed out of all connected apps. One fault found: signing in again right after that was refused once, and a fix is being prepared |
