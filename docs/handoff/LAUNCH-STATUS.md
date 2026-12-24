@@ -1,6 +1,6 @@
 # Tool Tracker launch status
 
-**Target:** 26 December 2026 · **Last updated:** 2026-12-24 11:25 UTC
+**Target:** 26 December 2026 · **Last updated:** 2026-12-24 11:37 UTC
 
 > The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). A scheduled check refreshes it once an hour until launch, which is the most often the scheduler allows. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
 
@@ -62,7 +62,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 | --- | --- | --- | --- |
 | AccessLobby | A registered Tool Tracker client on staging, then one on production | Its onboarding guide starts with a signed-in person requesting the app. Its production still runs the 14 December release, and it asks for no staging installs during the teams' joint test on 24 December | **Launch dependency** since the owner's decision on 23 December |
 | DonLoft | A way for another app to store and read files | Built on 23 December, on its `main`: an app signs in through AccessLobby and gets its own storage. It works on staging first and no app has connected yet | Our attachments can now be built, but can't be live in production on 26 December, because DonLoft has no production yet |
-| Commerce repositories | A turn on the shared production server. Their answer on 24 December: wait for their comment that the update is finished, not for a clock time. They ask that nobody deploys there while the ERPNext update, or the planned maintenance of its deployment tool, is running | No shared code or data. At 00:32 on 24 December the ERPNext update was still waiting for the owner | Our production install waits until both are finished |
+| Commerce repositories | A turn on the shared production server | No shared code or data. ERPNext finished its production update at 10:44 on 24 December and plans no other before the launch. Two turns are still to come there: Matlao's release, which waits for the owner, and AccessLobby's sign-in step and maintenance, proposed from 18:45 UTC on 24 December | Our production install goes after both, or between them if both teams agree. We write on #117 when we start and finish |
 
 **Requests we posted on 24 December:** [AccessLobby #344](https://github.com/WB-DevWorld/AccessLobby/issues/344) (our two registrations, and word when the maintenance ends) and [CETECH-ERPNext #117](https://github.com/WB-DevWorld/CETECH-ERPNext/issues/117) (hours to stay off the shared production server).
 
@@ -80,6 +80,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 | Time (UTC) | Update |
 | --- | --- |
+| 2026-12-24 11:37 | ERPNext finished its production update at 10:44 and told us on #117. Matlao's release and AccessLobby's maintenance still come before our install. AccessLobby has not answered #344. The checks on PR 74 are waiting for a runner |
 | 2026-12-24 11:25 | PR 73 merged to `staging` at 11:25: one index to all project knowledge, with a check that keeps the documents in step with the code. PR 74 (the two sign-up faults) is up to date with it, and its checks are running |
 | 2026-12-24 10:53 | PR 74 (the two sign-up faults) had one failed check: the image was built, but storing its build cache at GitHub failed. That no longer stops a build, and the checks run again. DonLoft now offers other apps a file picker, useful for our attachments after launch. No new answers from AccessLobby or ERPNext |
 | 2026-12-24 10:22 | A signed-in check on staging with four labelled test accounts found two faults in the first moments after sign-up. Both are fixed and go to `staging` next |
