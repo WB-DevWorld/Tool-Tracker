@@ -18,7 +18,7 @@ REQUIRED_CHECK="${REQUIRED_CHECK:-CI required}"
 cd "$STACK"
 # The public address: HOST in .env, which compose.yaml reads too.
 HOST="${HOST:-$(sed -n 's/^HOST=//p' .env | tail -n 1)}"
-HOST="${HOST:-tooltrack-staging.49-12-212-170.sslip.io}"
+HOST="${HOST:-tooltrack-staging.cetechbpa.com}"
 exec 9>"$STACK/.deploy.lock"
 flock -n 9 || exit 0
 log() { echo "$(date -u +%FT%TZ) $*" | tee -a "$STACK/deploy.log"; }
