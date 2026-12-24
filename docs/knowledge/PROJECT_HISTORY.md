@@ -1,0 +1,137 @@
+# Project history
+
+12 November to 23 December 2026. Pull request numbers link to this repository unless they say otherwise. [How to read the claims](README.md#how-to-read-the-claims).
+
+## In one page
+
+| Period | What happened | Result |
+| --- | --- | --- |
+| 12 to 23 November | A two-person team built ToolTrack: accounts, a software catalogue, collections, and a careful release pipeline | Releases v0.1.0 to v0.1.4, in another account |
+| 15 to 17 December | The code moved to this repository. A daily routine made small changes | PRs 11 to 16 |
+| 17 December | The owner chose the separately made v0.3 frontend as the product. It joined the repository and its backend was started the same day | PRs 17 to 38 |
+| 18 to 20 December | Almost no progress: waiting for a server, then a deployment that stopped halfway | No merges |
+| 21 to 22 December | Staging went live with automatic deployment. A quality gate was adopted. Every v0.3 screen moved to the server | PRs 41 to 58 |
+| 23 December | An optional AI feature, a launch review that found serious faults, a production package, and AccessLobby sign-in | PRs 59 to 63; 64 and 65 open |
+
+**State at the end of 23 December:** the app works for real accounts, except file attachments. It is on staging. It is **not** in production, which waits for a web address and backup storage. Email reminders, AI and AccessLobby sign-in are built but switched off, and none of the three has run against its real outside service.
+
+Between the start of the owner-directed work on 17 December and 23 December, 45 pull requests were merged, changing 294 files and adding about 66,000 lines. About 45,000 of those are the tracker, much of it imported as it was; about 17,000 are the API and its tests.
+
+## 1. The original application (November)
+
+- **Task and reason:** a personal catalogue of software tools: what is used, by which department, with what kind of access.
+- **Built:** Next.js web app (`apps/web`), NestJS API (`apps/api`), PostgreSQL through Prisma, Better Auth sign-in, categories, department tags, private and public collections.
+- **Also built:** a strict release path with signed manifests, immutable images, migration checks, and guarded Dokploy deployment ([CI/CD architecture](../CI-CD-ARCHITECTURE.md)).
+- **Difficulties:** the first production deployment needed four small releases (v0.1.1 to v0.1.4) to teach the safety checks what a real server reports ([changelog](../../CHANGELOG.md)).
+- **Outcome:** released. Known gaps were written down honestly, including one about sign-in limits behind a proxy that came back as a launch fault a month later ([L-022](LESSONS_LEARNED.md#l-022-a-written-limitation-is-not-a-fixed-one)).
+- **Left open:** no dashboard, costs or renewals. "Subscription" was only a label.
+
+## 2. Move to this repository and the daily routine (15 to 17 December)
+
+- **PRs [11](https://github.com/WB-DevWorld/Tool-Tracker/pull/11), [12](https://github.com/WB-DevWorld/Tool-Tracker/pull/12):** CI and releases adapted to this repository, containers aligned to Node 24, and a source package anyone can run locally.
+- **PRs [13](https://github.com/WB-DevWorld/Tool-Tracker/pull/13), [14](https://github.com/WB-DevWorld/Tool-Tracker/pull/14):** the tool editor explains missing categories and keeps what was typed.
+- **PRs [15](https://github.com/WB-DevWorld/Tool-Tracker/pull/15), [16](https://github.com/WB-DevWorld/Tool-Tracker/pull/16):** a notice that search covers only the newest 100 tools. This explained the fault; PR 20 later addressed it in the API.
+- **What could be better:** the routine merged its own work with no second reviewer, and nobody could later say what had been running it.
+
+## 3. Review and change of direction (17 December)
+
+- **Task:** understand the project folder and repository before touching anything.
+- **Approach:** read-only. Every file of the local copy was compared with the repository by content.
+- **Found:** the local copy was an old release, 14 commits behind. A new frontend, v0.3, covered subscriptions, expenses, records and approvals, but ran only in the browser on sample data. The two shared no code and no data model.
+- **Also found:** any signed-in user could change or delete another person's public collection; the tool list stopped at 100.
+- **Decision:** v0.3 is the product frontend, replacing `apps/web` feature by feature ([decision log](../handoff/DECISIONS_LOG.md)).
+- **Outcome:** [PR 17](https://github.com/WB-DevWorld/Tool-Tracker/pull/17) recorded the direction and paused the old routine with a [marker file](../handoff/PAUSED).
+
+## 4. First repairs and the import of v0.3 (17 December)
+
+| PR | What and why | Notes |
+| --- | --- | --- |
+| [18](https://github.com/WB-DevWorld/Tool-Tracker/pull/18) | Only the owner edits or deletes a collection | Delete had reused the rule for viewing |
+| [19](https://github.com/WB-DevWorld/Tool-Tracker/pull/19) | v0.3 added as `apps/tracker`, unchanged except for tooling, with its 131 tests in CI | Kept on its own Next.js version |
+| [20](https://github.com/WB-DevWorld/Tool-Tracker/pull/20) | Paged search over every tool | A test failed first on the sign-up limit. `GET /tools` itself still returns 100, so old clients keep working |
+| [21](https://github.com/WB-DevWorld/Tool-Tracker/pull/21) | A small `Store` interface between the screens and storage | Made everything in sections 5 to 7 possible without rewriting screens |
+| [23](https://github.com/WB-DevWorld/Tool-Tracker/pull/23) | Owner switches: let others add, allow comments | In the first API (`/api/v1`) and `apps/web` only |
+
+## 5. The new backend, first half (17 December)
+
+- **Task:** give v0.3 a real server. New routes under `/api/v2`, following the draft contract in [openapi.json](../../apps/tracker/docs/openapi.json).
+- **Approach:** one additive slice per pull request, each with its own migration, tests and way back.
+- **Built:** workspaces, roles and tools ([22](https://github.com/WB-DevWorld/Tool-Tracker/pull/22)); subscriptions ([24](https://github.com/WB-DevWorld/Tool-Tracker/pull/24)); payments, reversals and renewals ([25](https://github.com/WB-DevWorld/Tool-Tracker/pull/25)); overview ([27](https://github.com/WB-DevWorld/Tool-Tracker/pull/27)); activity, favourites and archive ([28](https://github.com/WB-DevWorld/Tool-Tracker/pull/28)); shared workspaces and invitations ([29](https://github.com/WB-DevWorld/Tool-Tracker/pull/29)). Promoted to `main` in PRs 26 and 30.
+- **Affected:** `apps/api/src/workspaces`, `apps/api/prisma/migrations`.
+- **What could be better:** the contract had been drafted for an earlier version of the frontend. It had no expenses, several departments per tool, or uncertain amounts, so later pull requests widened tables made hours before.
+
+## 6. Real accounts and the first server-backed screens (17 December)
+
+- **Trigger:** the owner asked that every page be ready for real people.
+- **Choice put to the owner:** (A) connect each feature to proper tables, slower but safe for teams, or (B) save each workspace as one copy, quick but useless for teams. The owner chose A.
+- **Built:** a server for the static frontend that forwards sign-in and API calls ([31](https://github.com/WB-DevWorld/Tool-Tracker/pull/31)); real accounts ([32](https://github.com/WB-DevWorld/Tool-Tracker/pull/32)); switches that hide anything not yet saved on the server ([33](https://github.com/WB-DevWorld/Tool-Tracker/pull/33)); tools ([34](https://github.com/WB-DevWorld/Tool-Tracker/pull/34) to [36](https://github.com/WB-DevWorld/Tool-Tracker/pull/36)); subscriptions and payments ([37](https://github.com/WB-DevWorld/Tool-Tracker/pull/37), [38](https://github.com/WB-DevWorld/Tool-Tracker/pull/38)).
+- **Difficulty:** a database rule rejected waived payments and had to be corrected before PR 37 passed.
+- **Estimate versus reality:** option A was described as "several weeks". The screens were all connected by 22 December, five days later. File attachments and the real outside services were not.
+
+## 7. Staging (19 to 21 December)
+
+- **Task:** put the staging branch on a real server.
+- **Difficulties, in order:**
+  1. Access seemed refused. The key was held, unlocked, by the computer's key agent, which our commands did not use.
+  2. The first image build ran under a session on a personal computer. The computer went offline, the build stopped, and nothing resumed it for two days.
+  3. The tracker's calls reached a different application, because another service on the shared network also answered to the name `api`. Ours now has a unique name.
+  4. A signed-out visitor saw "Workspace unavailable", then a blank page ([44](https://github.com/WB-DevWorld/Tool-Tracker/pull/44)).
+  5. The first download was about 950 KB, sent uncompressed. Compression brought it to about 277 KB ([45](https://github.com/WB-DevWorld/Tool-Tracker/pull/45)).
+- **Then automated:** a timer on the server deploys each staging commit once its CI has passed, checks its health and goes back if it fails ([46](https://github.com/WB-DevWorld/Tool-Tracker/pull/46), [how it works](../../deploy/staging-server/README.md)). The first run failed on a file path and was fixed.
+- **Outcome:** sign-up, a subscription and a part payment were checked on the live site on 21 December.
+- **Left over:** PRs 45 and 46 were green by 22:52 on 21 December and set to merge themselves, but did not. They went in with PR 60 on 23 December ([L-030](LESSONS_LEARNED.md#l-030-auto-merge-waits-for-ever-when-branches-must-be-up-to-date)).
+
+## 8. Quality standard (21 December)
+
+- **Task:** apply the owner's wider product standard here, publishing only a short public-safe version.
+- **Built in [PR 41](https://github.com/WB-DevWorld/Tool-Tracker/pull/41):** a [design reference, experience audit and ten-question gate](../quality/README.md), a workflow that checks the ten answers, a plan for AccessLobby sign-in, and the top audit fix: a removed team member's open work is handed on.
+- **Difficulty:** the image scan had begun failing for every pull request because of a new advisory in the base image. Fixed in the same pull request.
+- **What could be better:** the gate's check reports a failure but is not one of the checks the branch rules require ([KI-10](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md)).
+
+## 9. The new backend, second half (21 to 22 December)
+
+| PR | What was added |
+| --- | --- |
+| [42](https://github.com/WB-DevWorld/Tool-Tracker/pull/42) | Versioned templates, records, revisions, handover of open work on the server |
+| [43](https://github.com/WB-DevWorld/Tool-Tracker/pull/43) | All 16 field types, conditions and calculations, worked out by the server |
+| [47](https://github.com/WB-DevWorld/Tool-Tracker/pull/47) | Favourites, Trash and archive; a repair for a new `mysql2` advisory that blocked every pull request |
+| [48](https://github.com/WB-DevWorld/Tool-Tracker/pull/48) | Follow-ups, completed rounds, related items, fixed template names |
+| [49](https://github.com/WB-DevWorld/Tool-Tracker/pull/49) | Records and Templates screens save to the server |
+| [50](https://github.com/WB-DevWorld/Tool-Tracker/pull/50) | Approvals; and a fix: records with repeating rows could not be saved |
+| [51](https://github.com/WB-DevWorld/Tool-Tracker/pull/51) | Expense payments and the Expenses screen |
+| [52](https://github.com/WB-DevWorld/Tool-Tracker/pull/52), [53](https://github.com/WB-DevWorld/Tool-Tracker/pull/53) | Branches, assignees and the team workspace |
+| [54](https://github.com/WB-DevWorld/Tool-Tracker/pull/54) | Backup and restore that respects history which cannot be undone |
+| [55](https://github.com/WB-DevWorld/Tool-Tracker/pull/55), [56](https://github.com/WB-DevWorld/Tool-Tracker/pull/56) | Collections and read-only share links |
+| [57](https://github.com/WB-DevWorld/Tool-Tracker/pull/57), [58](https://github.com/WB-DevWorld/Tool-Tracker/pull/58) | Queue brought up to date; email reminders, off until an email account exists |
+
+- **Approach that worked:** read what the screen saves, add exactly that to the server, connect the screen, then walk the journey in a browser against the real API and a real database.
+- **Difficulty:** the staging site cannot be opened from the workspace that wrote the code, so the walk-throughs ran on a local copy.
+- **Left open:** the owner's collection rules from section 4 were not fully carried into the new collections ([KI-01](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md)).
+
+## 10. An optional AI feature (23 December)
+
+- **Task:** study how a sister product uses AI and bring over what fits.
+- **Kept:** the safety rules, not the features. **Built in [PR 59](https://github.com/WB-DevWorld/Tool-Tracker/pull/59):** paste a receipt and the add form fills in. Each detail must quote the words it came from, and the API drops any detail whose words are not in the text.
+- **State:** hidden until a key is supplied. Tested with a stand-in, so its accuracy on real receipts is unknown.
+
+## 11. Launch review (23 December)
+
+- **Task:** say honestly whether the app is ready for 26 December and fix what does not need the owner.
+- **Found and fixed in [PR 60](https://github.com/WB-DevWorld/Tool-Tracker/pull/60) and [PR 61](https://github.com/WB-DevWorld/Tool-Tracker/pull/61):**
+  - Behind the proxy, all visitors shared one sign-in limit, so one person's failed attempts blocked everyone.
+  - Real accounts saw demonstration wording ("use fictional data").
+  - Signed-in people saw a sample person's name and photo as their own.
+- **Also built:** a [production package](../../deploy/production-server/README.md), rehearsed on a throwaway machine including a backup, a restore and a deliberately broken release. It has not been used on the real server.
+- **Outcome:** `main` was brought level with `staging` for the first time in six days ([62](https://github.com/WB-DevWorld/Tool-Tracker/pull/62)). Status is kept in [launch status](../handoff/LAUNCH-STATUS.md).
+- **Stopped:** a password reset by email was begun and dropped, unmerged, when the owner chose AccessLobby.
+
+## 12. AccessLobby sign-in (23 December)
+
+- **Task:** use the shared sign-in service, which also solves forgotten passwords.
+- **Built in [PR 63](https://github.com/WB-DevWorld/Tool-Tracker/pull/63):** sign-in beside the existing one, connecting an existing account only with proof of both, sessions re-checked with the service, and sign-out everywhere. 14 end-to-end tests run against a stand-in.
+- **Discovered:** the service must verify a DNS record on the app's exact host. Our temporary staging host name cannot carry one, so registration waits for a real domain name.
+- **State:** off. Never tried with the real service. [Plan and registration values](../identity/ACCESSLOBBY-SIGN-IN-PLAN.md).
+
+## 13. File attachments (started 23 December)
+
+DonLoft, the file service, added a way for other apps to store files that evening. Work on attachments began in its own thread, will stay off by default, and is agreed to stay out of staging until the launch install is done. It is [PR 65](https://github.com/WB-DevWorld/Tool-Tracker/pull/65), open when this was written.

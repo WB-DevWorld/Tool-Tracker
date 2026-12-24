@@ -11,6 +11,7 @@ Take the first unfinished item after confirming it still applies. One PR at a ti
 - [x] Server store in `apps/tracker` (`lib/serverStore.ts`) backed by `/api/v2`, switched on per feature in `lib/features.ts`.
 - [x] Sign-in in `apps/tracker` through the existing Better Auth endpoints, behind the tracker's reverse proxy. AccessLobby sign-in is built and off; it waits on a registered client (see `docs/identity`).
 - [x] Collections under `/api/v2`, on in real-user builds (2026-12-22): only the owner (a supervisor) creates, changes and deletes them; a listed collection lets members add tools they can work on and take back their own.
+- [ ] After the launch: bring `/api/v2` collections back to the owner's 17 December rule. Only the owner removes items (today members can take back their own), "others can add" is a switch separate from listing, and the owner can switch on comments. See KI-01 in `docs/knowledge/KNOWN_ISSUES_AND_TECHNICAL_DEBT.md`.
 - [x] Read-only share links for collections under `/api/v2`, on in real-user builds (2026-12-22).
 - [ ] Attachments and file shares: they can keep file details, but the files themselves wait on the owner's DonLoft setup.
 - [x] Expense payments on records under `/api/v2`, with the tracker's Expenses view on in real-user builds (2026-12-22). Payment history keeps the subscription ledger's rules; each line moves the record's follow-up.
