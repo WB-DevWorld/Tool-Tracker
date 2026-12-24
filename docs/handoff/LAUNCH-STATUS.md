@@ -1,6 +1,6 @@
 # Tool Tracker launch status
 
-**Target:** 26 December 2026 · **Last updated:** 2026-12-24 02:24 UTC
+**Target:** 26 December 2026 · **Last updated:** 2026-12-24 02:38 UTC
 
 > The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). A scheduled check refreshes it once an hour until launch, which is the most often the scheduler allows. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
 
@@ -29,11 +29,12 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 - Signed-in people see their own name, not a sample profile (PR 61)
 - A production package, `deploy/production-server` (PR 61): rehearsed on a throwaway machine and not deployed
 - `main` includes everything on `staging` up to 8286d87 (PRs 62, 64 and 67), so production can be installed from it
+- File attachments through DonLoft (PR 65): merged to `staging` at 02:28 on 24 December, off by default. Tested against stand-ins only, and not part of the 26 December launch
 - Sign-in with AccessLobby beside our own (PR 63): merged to `staging`, off until a client is registered. Tested against a stand-in only
 
 ## In progress
 
-- File attachments through DonLoft (PR 65, open): tested against stand-ins only and off by default. On 24 December the owner asked for all pending pull requests to be merged, so it goes into `staging` when its checks pass. It is still not part of the 26 December launch
+- Merging to `staging` one at a time, because each pull request must be up to date with it: PR 71 (fixes from a first visit, such as a tool that couldn't be saved without a category), PR 68 (the staging address as a setting), PR 69 (only a collection's owner removes from it) and PR 70 (nine dependency updates)
 
 ## Outstanding
 
@@ -58,7 +59,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 | --- | --- | --- | --- |
 | AccessLobby | A registered Tool Tracker client on staging, then one on production | Its onboarding guide starts with a signed-in person requesting the app. Its production still runs the 14 December release, and it asks for no staging installs during the teams' joint test on 24 December | **Launch dependency** since the owner's decision on 23 December |
 | DonLoft | A way for another app to store and read files | Built on 23 December, on its `main`: an app signs in through AccessLobby and gets its own storage. It works on staging first and no app has connected yet | Our attachments can now be built, but can't be live in production on 26 December, because DonLoft has no production yet |
-| Commerce repositories | A turn on the shared production server. They ask that nobody deploys there while the ERPNext update, or the planned maintenance of its deployment tool, is running | No shared code or data. At 00:32 on 24 December the ERPNext update was still waiting for the owner | Our production install waits until both are finished |
+| Commerce repositories | A turn on the shared production server. Their answer on 24 December: wait for their comment that the update is finished, not for a clock time. They ask that nobody deploys there while the ERPNext update, or the planned maintenance of its deployment tool, is running | No shared code or data. At 00:32 on 24 December the ERPNext update was still waiting for the owner | Our production install waits until both are finished |
 
 **Requests we posted on 24 December:** [AccessLobby #344](https://github.com/WB-DevWorld/AccessLobby/issues/344) (our two registrations, and word when the maintenance ends) and [CETECH-ERPNext #117](https://github.com/WB-DevWorld/CETECH-ERPNext/issues/117) (hours to stay off the shared production server).
 
@@ -76,6 +77,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 | Time (UTC) | Update |
 | --- | --- |
+| 2026-12-24 02:38 | PR 65 merged to `staging`. A walk through the app as a first-time visitor found faults; the fixes are in PR 71. ERPNext answered: our production install waits until they write that their update is finished. Nothing else in the other repositories affects Tool Tracker |
 | 2026-12-24 02:24 | The owner asked for all pending pull requests to be merged. Staging answers and runs our latest code. Asked AccessLobby and ERPNext for what we need, in their repositories |
 | 2026-12-24 01:37 | All checks passed on `main` at 2ea5f4b. Read the other repositories: nothing new affects Tool Tracker |
 | 2026-12-24 00:48 | PR 66 added the [project knowledge pages](../knowledge/README.md) to `staging`, and PR 67 brought them to `main`. All checks passed on both |
