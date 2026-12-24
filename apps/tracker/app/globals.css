@@ -597,6 +597,15 @@ kbd {
   width: 46px;
   border-radius: 50%;
 }
+.profile > b {
+  display: grid;
+  place-items: center;
+  height: 46px;
+  width: 46px;
+  border-radius: 50%;
+  background: var(--bluewash);
+  color: var(--primary);
+}
 .swatches {
   display: flex;
   gap: 10px;

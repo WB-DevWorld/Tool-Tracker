@@ -82,7 +82,9 @@ export default function Home() {
   const busy = useRef(false),
     channel = useRef<BroadcastChannel | null>(null),
     toast = useRef<number>(undefined),
-    reload = useRef<() => Promise<unknown>>(async () => {})
+    reload = useRef<() => Promise<unknown>>(async () => {}),
+    // The next load may move someone without a team out of the team workspace.
+    arriving = useRef(accounts)
   const notify = (s: string) => {
     say(s)
     clearTimeout(toast.current)
@@ -127,6 +129,10 @@ export default function Home() {
       ])
         .then(([next, account]) => {
           setMe(account)
+          if (arriving.current) {
+            arriving.current = false
+            if (!next.catalog?.team && !sessionStorage.getItem(JOIN_KEY)) choose('personal')
+          }
           setData((old) => (replace || !old || next.revision > old.revision ? next : old))
         })
         .catch((e) => {
@@ -168,7 +174,7 @@ export default function Home() {
       const joining = route()[0] === 'join' || !!sessionStorage.getItem(JOIN_KEY)
       choose(
         accounts
-          ? joining
+          ? joining || localStorage.getItem(SCOPE) === 'team'
             ? 'team'
             : 'personal'
           : localStorage.getItem(SCOPE) === 'personal'
@@ -244,14 +250,21 @@ export default function Home() {
   }
   function enter() {
     sessionStorage.removeItem('tt03-signed-out')
-    if (accounts) reload.current()
     // A real account starts in its own workspace, not the shared sample,
-    // unless it arrived with an invitation link.
+    // unless it arrived with an invitation link or last worked in its team.
     const joining = accounts && !!sessionStorage.getItem(JOIN_KEY)
-    switchSpace(accounts && !joining ? 'personal' : 'team')
+    const team = !accounts || joining || localStorage.getItem(SCOPE) === 'team'
+    switchSpace(team ? 'team' : 'personal')
+    if (accounts) {
+      notify('Signed in')
+      arriving.current = true
+      reload.current()
+    }
     if (joining) location.hash = '/team'
   }
   function switchSpace(w: Workspace) {
+    // The person's own choice stands, even if a load is still on its way.
+    arriving.current = false
     choose(w)
     localStorage.setItem(SCOPE, w)
     location.hash = '/overview'
@@ -300,6 +313,7 @@ export default function Home() {
       {parts[0] === 'welcome' ? (
         <Entry
           enter={enter}
+          invited={accounts && !!sessionStorage.getItem(JOIN_KEY)}
           refused={arrived?.step === 'sign-in' && arrived.result !== 'done' ? arrived.result : undefined}
           personalStarted={data.catalog!.entries.some((e) => e.workspace === 'personal')}
           start={() => {
@@ -333,7 +347,7 @@ export default function Home() {
           {...{ data: display, workspace, commit, switchSpace, notify }}
           team={teamServer}
           account={me}
-          view={parts[0] && enabled.view(parts[0]) ? parts[0] : 'overview'}
+          view={accounts && workspace === 'team' && !data.catalog?.team ? 'team' : parts[0] && enabled.view(parts[0]) ? parts[0] : 'overview'}
           collectionId={parts[0] === 'collection' ? parts[1] : undefined}
         />
       ) : role === 'Viewer' ? (

@@ -74,6 +74,7 @@
 }
 .start-panel,
 .insight-group,
+.insight-panels > .plot,
 .insight-facts > * {
   padding: 22px;
 }
@@ -287,6 +288,7 @@
 }
 section.panel,
 .insight-group,
+.insight-panels > .plot,
 .history-stack,
 .tm-section,
 .sc-page,

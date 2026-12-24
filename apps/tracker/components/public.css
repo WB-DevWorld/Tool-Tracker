@@ -70,6 +70,21 @@
   letter-spacing: -0.015em;
   text-wrap: pretty;
 }
+.tt-public-copy > .tt-invited {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 24px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  color: var(--ink);
+  font-size: 1rem;
+  text-align: left;
+}
+.tt-invited svg {
+  flex: none;
+}
 .tt-public-actions {
   gap: 10px 22px;
   flex-wrap: wrap;

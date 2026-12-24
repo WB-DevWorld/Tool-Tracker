@@ -35,6 +35,28 @@ const plain: Record<number, string> = {
   429: 'Too many changes at once. Wait a moment and try again.',
 }
 
+// Names the field the server refused, so the person knows where to look.
+const fieldNames: Record<string, string> = {
+  name: 'name',
+  description: 'notes',
+  category: 'category',
+  department: 'department',
+  departments: 'departments',
+  website: 'website',
+  email: 'email address',
+  cost: 'amount',
+  amount: 'amount',
+  renewal: 'renewal date',
+  date: 'date',
+  plan: 'plan',
+  seats: 'number of seats',
+}
+function refusedField(body: unknown) {
+  const pointer = (body as { errors?: { pointer?: unknown }[] } | undefined)?.errors?.[0]?.pointer
+  const field = typeof pointer === 'string' ? fieldNames[pointer.split('/')[1]] : undefined
+  return field && 'Check the ' + field + ' and try again.'
+}
+
 export function client(fetcher: Fetcher = (...args) => fetch(...args)): Call {
   return async (path, init = {}) => {
     const headers: Record<string, string> = {}
@@ -71,7 +93,8 @@ export function client(fetcher: Fetcher = (...args) => fetch(...args)): Call {
     if (!response.ok) {
       const code = (body as { code?: string } | undefined)?.code
       throw new ApiError(
-        plain[response.status] ?? 'Something went wrong. Please try again.',
+        (response.status === 422 && refusedField(body)) ||
+          (plain[response.status] ?? 'Something went wrong. Please try again.'),
         response.status,
         code,
       )
