@@ -484,6 +484,19 @@ describe('AccessLobby sign-in', () => {
     );
     expect(after.endsAt).toEqual(before.endsAt);
 
+    // Not in the first half of a receipt, but well before it runs out.
+    for (const [minutes, refreshes] of [
+      [8, 1],
+      [6, 2],
+    ] as const) {
+      await prisma.accessLobbySession.update({
+        where: { sessionId: after.sessionId },
+        data: { receiptExpiresAt: new Date(Date.now() + minutes * 60_000) },
+      });
+      expect((await browser.session()).status).toBe(200);
+      expect(lobby.refreshes).toBe(refreshes);
+    }
+
     // Away until the receipt ran out: it renews on return.
     await prisma.accessLobbySession.update({
       where: { sessionId: after.sessionId },
