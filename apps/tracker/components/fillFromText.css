@@ -32,3 +32,7 @@
 .ft-note {
   font-size: 0.85em;
 }
+.ft .btn[aria-disabled='true'] {
+  opacity: 0.55;
+  cursor: progress;
+}
