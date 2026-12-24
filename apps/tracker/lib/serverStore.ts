@@ -4,6 +4,7 @@ import type { State, Workspace } from './types.ts'
 import type { Handover, Member, ReviewEvent, ReviewState, Role, TeamState } from './team.ts'
 import { expensePlan } from './obligations.ts'
 import type { Draft, Drafts } from './drafts.ts'
+import type { AttachmentList, Attachments, FileTarget } from './attachments.ts'
 import type { EmailChoice, EmailDefaults, EmailTarget, ReminderEmails } from './reminderEmails.ts'
 
 // A Store backed by /api/v2. It loads the signed-in person's personal
@@ -1295,6 +1296,36 @@ export function serverStore(call: Call = client()) {
       return (await call<Draft>(at('drafts', workspace), { method: 'POST', body: { kind, text } })).body
     },
   }
-  return { mode: 'server' as const, load, save, team: teamApi, reminders, drafts }
+
+  // Files on items that have reached the server.
+  const filesAt = (target: FileTarget, rest = '') => at('attachments' + rest, target.workspace)
+  const fileQuery = (target: FileTarget, more: Record<string, string> = {}) => {
+    const ref = refs.get(target.id)
+    if (!ref) throw new Error('Save this item first, then add its files.')
+    return '?' + new URLSearchParams({ kind: target.kind, id: ref.id, ...more })
+  }
+  const attachments: Attachments = {
+    async list(target) {
+      const { body } = await call<AttachmentList>(filesAt(target, fileQuery(target)))
+      return {
+        ...body,
+        entries: body.entries.map((x) =>
+          x.paymentId ? { ...x, paymentId: localPayment.get(x.paymentId) ?? x.paymentId } : x,
+        ),
+      }
+    },
+    async add(target, file, key, payment) {
+      const paymentId = payment && (paymentIds.get(payment) ?? payment)
+      const query = fileQuery(target, { name: file.name, ...(paymentId ? { paymentId } : {}) })
+      await call(filesAt(target, query), { method: 'POST', key, file })
+    },
+    async read(target, id) {
+      return (await call<Blob>(filesAt(target, '/' + id + '/content'), { blob: true })).body
+    },
+    async remove(target, id) {
+      await call(filesAt(target, '/' + id), { method: 'DELETE' })
+    },
+  }
+  return { mode: 'server' as const, load, save, team: teamApi, reminders, drafts, attachments }
 }
 export type TeamApi = ReturnType<typeof serverStore>['team']

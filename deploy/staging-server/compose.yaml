@@ -58,6 +58,12 @@ services:
       ACCESSLOBBY_WEB: https://staging.accesslobby.com
       # "off" leaves AccessLobby as the only way in.
       PASSWORD_SIGN_IN: ${PASSWORD_SIGN_IN:-}
+      # Optional: file attachments stay off until the app's ID and key are set.
+      # See docs/ATTACHMENTS.md.
+      DONLOFT_URL: https://staging.donloft.com
+      DONLOFT_ISSUER: https://stagingiam.accesslobby.com/realms/accesslobby-first-party
+      DONLOFT_APP_ID: ${DONLOFT_APP_ID:-}
+      DONLOFT_PRIVATE_KEY: ${DONLOFT_PRIVATE_KEY:-}
     expose: ["3001"]
     depends_on:
       migrate:

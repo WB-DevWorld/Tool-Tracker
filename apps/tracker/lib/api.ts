@@ -12,7 +12,16 @@ export class ApiError extends Error {
 export type Fetcher = typeof fetch
 export type Call = <T = unknown>(
   path: string,
-  init?: { method?: string; body?: unknown; key?: string; revision?: number },
+  init?: {
+    method?: string
+    body?: unknown
+    key?: string
+    revision?: number
+    // Sent as it is, instead of a JSON body.
+    file?: Blob
+    // Returns the answer's bytes as a Blob instead of reading it as JSON.
+    blob?: boolean
+  },
 ) => Promise<{ body: T; revision?: number }>
 
 const plain: Record<number, string> = {
@@ -21,6 +30,7 @@ const plain: Record<number, string> = {
   404: 'This item is no longer available. Reload to see the latest version.',
   409: 'This change conflicts with the saved version. Reload and try again.',
   412: 'Someone changed this item since you opened it. Reload to see the latest version.',
+  413: 'This is too large to send.',
   422: 'Some details need attention. Check the entry and try again.',
   429: 'Too many changes at once. Wait a moment and try again.',
 }
@@ -29,6 +39,7 @@ export function client(fetcher: Fetcher = (...args) => fetch(...args)): Call {
   return async (path, init = {}) => {
     const headers: Record<string, string> = {}
     if (init.body !== undefined) headers['content-type'] = 'application/json'
+    if (init.file) headers['content-type'] = 'application/octet-stream'
     if (init.key) headers['idempotency-key'] = init.key
     if (init.revision !== undefined) headers['if-match'] = '"' + init.revision + '"'
     let response: Response
@@ -38,10 +49,17 @@ export function client(fetcher: Fetcher = (...args) => fetch(...args)): Call {
         credentials: 'same-origin',
         cache: 'no-store',
         headers,
-        body: init.body === undefined ? undefined : JSON.stringify(init.body),
+        body: init.file ?? (init.body === undefined ? undefined : JSON.stringify(init.body)),
       })
     } catch {
       throw new ApiError('Tool Tracker is unreachable. Check your connection and try again.', 0)
+    }
+    if (init.blob && response.ok) {
+      try {
+        return { body: (await response.blob()) as never }
+      } catch {
+        throw new ApiError('The download stopped early. Check your connection and try again.', 0)
+      }
     }
     const text = await response.text()
     let body: unknown = undefined
