@@ -1,6 +1,6 @@
 # Tool Tracker launch status
 
-**Target:** 26 December 2026 · **Last updated:** 2026-12-24 18:40 UTC
+**Target:** 26 December 2026 · **Last updated:** 2026-12-24 18:51 UTC
 
 > The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). A scheduled check refreshes it once an hour until launch, which is the most often the scheduler allows. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
 
@@ -12,7 +12,7 @@
 | --- | --- |
 | App features for real accounts | Done, except file attachments |
 | Staging | Built automatically from `staging` after CI passes. Checked on the public site between 05:38 and 05:44 on 24 December: a new version is running, with the collections change (PR 69) in it. Its welcome and sign-up pages pass a browser check at phone and desktop size. Signed in at 10:18: tools, an expense, a team, an invitation, a collection and its settings all save and are still there after a reload, and at 16:16 so do a first save and a team join right after sign-up, and a second member adding to a collection and commenting. All test accounts are deleted. Logs show no errors |
-| Production | Chosen for launch, not deployed. The address is ready. Waits on backup storage, and on tonight's hosting maintenance on the shared server |
+| Production | Chosen for launch, not deployed. The address is ready. Waits on backup storage. It is our turn on the shared server |
 
 ## What this team owns
 
@@ -66,7 +66,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 | --- | --- | --- | --- |
 | AccessLobby | A registered Tool Tracker client on staging, then one on production | Its onboarding guide starts with a signed-in person requesting the app. Its production still runs the 14 December release, and it asks for no staging installs during the teams' joint test on 24 December | **Launch dependency** since the owner's decision on 23 December |
 | DonLoft | A way for another app to store and read files | Built on 23 December, on its `main`: an app signs in through AccessLobby and gets its own storage. It works on staging first and no app has connected yet | Our attachments can now be built, but can't be live in production on 26 December, because DonLoft has no production yet |
-| Commerce repositories | A turn on the shared production server | No shared code or data. ERPNext finished its production update at 10:44 on 24 December and plans no other before the launch. Matlao's release there finished at 13:23. AccessLobby's sign-in step for Matlao finished at 16:04. Still to come is the hosting maintenance, tonight from 18:45 to about 19:15 UTC. We start no deployment, staging included, from 18:40 until AccessLobby says it has finished. We install after it | Our install follows tonight's maintenance, most likely on 25 December, and must finish before ERPNext's next production update on the morning of 27 December. We write on #117 when we start and finish, restart nothing shared and clean nothing up there |
+| Commerce repositories | A turn on the shared production server | No shared code or data. ERPNext finished its production update at 10:44 on 24 December and plans no other before the launch. Matlao's release there finished at 13:23. AccessLobby's sign-in step for Matlao finished at 16:04. The hosting maintenance finished at 18:49. No other team has work left there before our install | Our install is most likely on 25 December, and must finish before ERPNext's next production update on the morning of 27 December. We write on #117 when we start and finish, restart nothing shared and clean nothing up there |
 
 **Requests we posted on 24 December:** [AccessLobby #344](https://github.com/WB-DevWorld/AccessLobby/issues/344) (our two registrations, and word when the maintenance ends) and [CETECH-ERPNext #117](https://github.com/WB-DevWorld/CETECH-ERPNext/issues/117) (hours to stay off the shared production server).
 
@@ -84,6 +84,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 | Time (UTC) | Update |
 | --- | --- |
+| 2026-12-24 18:51 | AccessLobby finished the hosting maintenance at 18:49, so it is our turn on the shared production server. The install waits for backup storage. PR 87 (clearer words for attachments, which are off) is open and waits for disk space on staging |
 | 2026-12-24 18:40 | The renewal test passed on staging with the real AccessLobby: signed in at 18:12, renewed at 18:39, the same session. Before the production install we still need the maintenance to finish and backup storage. AccessLobby sign-in there also needs its own registration |
 | 2026-12-24 18:37 | ERPNext plans nothing on the shared production server on 25 or 26 December, so that window is open for our install. A new renewal test is under way: signed in at 18:15, reload planned before 18:38. PR 86, a sign-in fix, has passed its checks and waits until after the maintenance. The shared staging server had 8.9 GB free at 18:06 |
 | 2026-12-24 17:38 | PR 85 merged at 17:38, so `main` (c096e8c) has everything `staging` has, plus the alarm. Staging runs e91e2c9, healthy, with 9.0 GB free. We asked on #117 whether other work is planned on the production server on 25 or 26 December |
