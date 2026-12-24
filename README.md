@@ -1,7 +1,17 @@
 
 # ToolTrack
 
-ToolTrack manages a personal software catalog with department tags and private or public collections.
+Tool Tracker keeps a person's or a team's software tools, subscriptions, expenses and records in one place, with renewals, approvals and reminders.
+
+| Part | What it is |
+| --- | --- |
+| `apps/tracker` | The product frontend (v0.3) |
+| `apps/api` | The API. `/api/v2` serves the tracker, `/api/v1` serves the first app |
+| `apps/web` | The first frontend. The tracker replaces it feature by feature |
+
+**New here, or an AI agent?** Read the [AI agent guide](docs/knowledge/AI_AGENT_GUIDE.md). **From another team?** The [knowledge base](docs/knowledge/README.md) holds our history, decisions, mistakes and lessons.
+
+The setup and tag sections below describe the first app. The tracker has its own [README](apps/tracker/README.md).
 
 **Start or resume** with [the WB handoff](docs/handoff/README.md). For a private local copy with Node 24 and Docker Compose v2, run `node deploy/scripts/checkpoint.mjs up`. Open http://localhost:3100 after the smoke checks pass. Keep the generated local credentials private.
 
@@ -56,7 +66,7 @@ The frontend will use port 3000 and the backend will use port 3001.
 
 A tool has one category and can have several tags. Department tags describe where software is used. Collections group saved tools independently of their categories and tags.
 
-In My Tools, open **Department Tags** during the details step of Add Tool or when editing. Search by department name and select or clear any checkboxes. Cards show up to two badges and an overflow count. Tool Details shows all attached tags. **Filter by department** matches any selected department and applies together with search, category and access-type filters. Filters run on the tools loaded by the page. The API list returns at most the 100 most recently created tools.
+In My Tools, open **Department Tags** during the details step of Add Tool or when editing. Search by department name and select or clear any checkboxes. Cards show up to two badges and an overflow count. Tool Details shows all attached tags. **Filter by department** matches any selected department and applies together with search, category and access-type filters. Filters run on the tools loaded by the page. The API list returns at most the 100 most recently created tools; `GET /api/v1/tools/search` pages through all of them.
 
 Tool Management owns the `Tag` catalog and the `ToolTag` junction. Each tool/tag pair is unique. Deleting a tool cascades to its junction rows and preserves the shared tags. Tool owners receive their tag assignments through the authenticated Tools API. Collection tool summaries omit tag assignments, including summaries used for public collaboration.
 
@@ -67,8 +77,7 @@ The existing Prisma seed upserts all 18 CETECH departments as system-managed `DE
 - main is the stable branch.
 - Implement features in short-lived branches.
 - Open pull requests for review.
-- Both developers work across the full stack.
-- Rotate implementation and review responsibilities.
+- Follow the [working agreement](AGENTS.md).
 
 Read [CURRENT-STATE.md](CURRENT-STATE.md) for verified progress and blockers. Features target staging after bootstrap; reviewed promotions target main. See [development/release policy](docs/DEVELOPMENT-RELEASE-POLICY.md), [pipeline architecture](docs/CI-CD-ARCHITECTURE.md), [Dokploy setup](docs/DOKPLOY-SETUP.md), [deployment runbook](docs/DEPLOYMENT-RUNBOOK.md), and [backup/restore](docs/BACKUP-RESTORE.md).
 
@@ -88,8 +97,8 @@ These scripts create only randomly named disposable test resources. Dokploy read
 
 ## Project scope
 
-The initial MVP includes authentication, tool management, predefined categories, search and filtering.
+The first app includes authentication, tool management, predefined categories, search and filtering.
 
-Tool and collection links are implemented. Public collections currently allow edits and deletion by any signed-in user.
+Tool and collection links are implemented. Only the owner edits or deletes a public collection. The owner can let others add tools and can switch on comments.
 
-The dashboard is implemented last.
+Subscriptions, payments, expenses, records, approvals, teams and the overview are in the tracker and `/api/v2`. See [implementation status](docs/handoff/IMPLEMENTATION_STATUS.md).
