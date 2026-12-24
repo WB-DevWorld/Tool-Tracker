@@ -1,6 +1,6 @@
 # Tool Tracker launch status
 
-**Target:** 26 December 2026 · **Last updated:** 2026-12-24 10:53 UTC
+**Target:** 26 December 2026 · **Last updated:** 2026-12-24 11:25 UTC
 
 > The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). A scheduled check refreshes it once an hour until launch, which is the most often the scheduler allows. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
 
@@ -80,6 +80,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 | Time (UTC) | Update |
 | --- | --- |
+| 2026-12-24 11:25 | PR 73 merged to `staging` at 11:25: one index to all project knowledge, with a check that keeps the documents in step with the code. PR 74 (the two sign-up faults) is up to date with it, and its checks are running |
 | 2026-12-24 10:53 | PR 74 (the two sign-up faults) had one failed check: the image was built, but storing its build cache at GitHub failed. That no longer stops a build, and the checks run again. DonLoft now offers other apps a file picker, useful for our attachments after launch. No new answers from AccessLobby or ERPNext |
 | 2026-12-24 10:22 | A signed-in check on staging with four labelled test accounts found two faults in the first moments after sign-up. Both are fixed and go to `staging` next |
 | 2026-12-24 10:11 | The owner asked for a living record on GitHub and in the local project folder. The scheduler refused a 15-minute schedule again, so the check stays hourly, and this file is also updated whenever something changes. Read the other teams' status files: none has an open request for Tool Tracker |
