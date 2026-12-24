@@ -387,6 +387,12 @@ export const accessLobby = (options: {
           } catch (error) {
             outcome = refusal(error, ctx.context.logger);
           }
+          // Right after signing out everywhere, AccessLobby can still offer the
+          // sign-in that just ended. Ask it for a new one, once.
+          if (outcome === 'ended' && flow && !flow.connect && !flow.again)
+            throw ctx.redirect(
+              `${webOrigin}/api/auth/accesslobby/sign-in?again=1`,
+            );
           throw ctx.redirect(back(key, outcome));
         },
       ),

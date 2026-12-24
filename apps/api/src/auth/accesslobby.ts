@@ -13,6 +13,8 @@ export type AccessLobbyConfig = {
   web: string;
   clientId: string;
   clientSecret?: string;
+  // Ask for the 15-minute receipts even where 12-hour ones are offered.
+  shortReceipts: boolean;
   // Tool Tracker's own address, as registered with AccessLobby.
   origin: string;
 };
@@ -50,6 +52,8 @@ export type Flow = {
   startedAt: number;
   // The signed-in session that asked to connect its account.
   connect?: string;
+  // AccessLobby was told to ask for the password again.
+  again?: boolean;
 };
 
 export type Receipt = {
@@ -102,6 +106,7 @@ export function accessLobbyConfig(
   return {
     clientId: env.ACCESSLOBBY_CLIENT_ID,
     clientSecret: env.ACCESSLOBBY_CLIENT_SECRET || undefined,
+    shortReceipts: env.ACCESSLOBBY_SHORT_RECEIPTS === 'on',
     issuer: address('ACCESSLOBBY_ISSUER', env.ACCESSLOBBY_ISSUER),
     api: address('ACCESSLOBBY_API', env.ACCESSLOBBY_API),
     web: address('ACCESSLOBBY_WEB', env.ACCESSLOBBY_WEB),
@@ -170,6 +175,7 @@ export class AccessLobby {
       verifier: secret(),
       startedAt: Date.now(),
       connect: options.connect,
+      again: options.again,
     };
     const url = new URL(authorize);
     const query = {
@@ -377,12 +383,14 @@ export class AccessLobby {
     }
   }
 
-  // The lasting person ID and a session receipt, the longest kind on offer.
+  // The lasting person ID and a session receipt: the longest kind on
+  // offer, unless the settings ask for short ones.
   private async identify(
     accessToken: string,
   ): Promise<Receipt & { personId: string }> {
     const offer = await this.ask('/v1/consumer-capabilities', {});
     const long =
+      !this.config.shortReceipts &&
       Array.isArray(offer.peerSessionVersions) &&
       offer.peerSessionVersions.includes('accesslobby.peer-session.v0.2');
     const me = await this.ask('/v1/me', {

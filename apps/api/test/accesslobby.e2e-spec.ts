@@ -262,6 +262,7 @@ describe('AccessLobby sign-in', () => {
   const people: Person[] = [];
   let base: string;
   let only: string;
+  let short: string;
 
   beforeAll(async () => {
     await lobby.start();
@@ -271,13 +272,14 @@ describe('AccessLobby sign-in', () => {
       ACCESSLOBBY_API: lobby.origin,
       ACCESSLOBBY_WEB: lobby.origin,
     };
-    [base, only] = await Promise.all([
+    [base, only, short] = await Promise.all([
       startApi(env),
       startApi({
         ...env,
         PASSWORD_SIGN_IN: 'off',
         ACCESSLOBBY_CLIENT_SECRET: 'client secret',
       }),
+      startApi({ ...env, ACCESSLOBBY_SHORT_RECEIPTS: 'on' }),
     ]);
   }, 40_000);
 
@@ -495,6 +497,35 @@ describe('AccessLobby sign-in', () => {
     });
     lobby.refresh.clear();
     expect((await browser.session()).status).toBe(401);
+  });
+
+  it('asks for a new sign-in, once, when AccessLobby offers an ended one', async () => {
+    lobby.entry = { status: 401, error: 'session_ended' };
+    const browser = new Browser(base);
+    const first = await arrive(browser);
+    expect(first.asked.searchParams.get('prompt')).toBeNull();
+    expect(first.landed).toBe(`${base}/api/auth/accesslobby/sign-in?again=1`);
+    // Still ended after that: say so instead of going round again.
+    const second = await arrive(browser, '?again=1');
+    expect(second.asked.searchParams.get('prompt')).toBe('login');
+    expect(second.landed).toBe(`${base}/?sign-in=ended#/welcome`);
+    lobby.entry = { status: 200 };
+    expect((await arrive(browser, '?again=1')).landed).toContain('done');
+    expect((await browser.session()).status).toBe(200);
+  });
+
+  it('uses short receipts where long ones are offered, when asked to', async () => {
+    const soon = () => Date.now() + 20 * 60_000;
+    await arrive(new Browser(base));
+    const long = await row();
+    expect(long.receiptExpiresAt.getTime()).toBeGreaterThan(soon());
+    expect(long.refreshToken).toBeNull();
+    lobby.who = person('esi');
+    people.push(lobby.who);
+    await arrive(new Browser(short));
+    const brief = await row();
+    expect(brief.receiptExpiresAt.getTime()).toBeLessThan(soon());
+    expect(brief.refreshToken).not.toBeNull();
   });
 
   it('never outlives twelve hours', async () => {
