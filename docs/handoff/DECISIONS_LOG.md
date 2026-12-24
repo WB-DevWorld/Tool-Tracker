@@ -1,5 +1,9 @@
 # Decision log
 
+## 2026-12-24
+
+- **Pending pull requests.** The owner asked for all pending pull requests to be merged between 02:19 and 10:19 UTC. Required checks still apply, so TypeScript 7 (PR 6) and Node 26 (PRs 39 and 40) stay open: their checks fail. This lifts the hold on dependency updates and on attachments (PR 65). It does not cover installing on production.
+
 ## 2026-12-23
 
 - **Sharing lessons.** The owner asked for the project's full history and lessons to be kept in this repository, shared with the Complicated Storefront team, and updated with new findings every three days. This is owner-directed documentation work, so `PAUSED` does not stop it. It lives in `docs/knowledge/` and changes no product code.
