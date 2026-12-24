@@ -44,6 +44,12 @@ export function reviewSignature(row?: Entry) {
 export type Handover = { at: number; from: string; to?: string; by: string; reason: string }
 export type CommunityCollection = {
   listed?: boolean
+  // The owner's switches for a listed collection: others may add tools, and
+  // may comment. Only the owner ever removes tools.
+  allowContributions?: boolean
+  commentsEnabled?: boolean
+  // False when another supervisor owns it. Left out, the supervisor owns it.
+  owned?: boolean
   contributions?: { tool: string; by: string }[]
 }
 
@@ -319,19 +325,39 @@ export function publishedTools(c: Catalog, group: Collection) {
     )
     .map(({ id, name, category }) => ({ id, name, category }))
 }
+export const ownsCollection = (c: Catalog, group: Collection) =>
+  roleOf(c) === 'Supervisor' && group.owned !== false
+// The owner adds anything; others add tools once the owner allows it.
+export const canAddTo = (c: Catalog, group: Collection, kinds: Entry['kind'][] = ['tool']) =>
+  ownsCollection(c, group) ||
+  (roleOf(c) !== 'Viewer' &&
+    !!group.listed &&
+    !!group.allowContributions &&
+    kinds.every((kind) => kind === 'tool'))
+
+const settings = {
+  List: { listed: true },
+  Unlist: { listed: false },
+  'Allow adding': { allowContributions: true },
+  'Stop adding': { allowContributions: false },
+  'Allow comments': { commentsEnabled: true },
+  'Stop comments': { commentsEnabled: false },
+} as const
+
 export function changeCollection(
   c: Catalog,
   groupId: string,
-  action: 'List' | 'Unlist' | 'Share' | 'Revoke' | 'Add' | 'Withdraw',
+  action: keyof typeof settings | 'Share' | 'Revoke' | 'Add' | 'Remove',
   key = '',
 ): Catalog {
   const group = c.collections.find((g) => g.id === groupId)
   if (!group || roleOf(c) === 'Viewer') throw Error('You cannot change this collection.')
-  const supervisorMode = roleOf(c) === 'Supervisor'
+  const owner = ownsCollection(c, group)
   const who = identity(c).id
   let next = { ...group },
     entries = c.entries
-  if (action === 'Add' || action === 'Withdraw') {
+  if (action === 'Remove' && !owner) throw Error('Only the collection’s owner can remove tools from it.')
+  if (action === 'Add' || action === 'Remove') {
     const tool = entries.find(
       (e) =>
         e.id === key &&
@@ -340,16 +366,13 @@ export function changeCollection(
         e.workspace === group.workspace &&
         visibleToMember(c, e),
     )
-    if (!tool || (!supervisorMode && !group.listed))
+    if (!tool || (action === 'Add' && !canAddTo(c, group)))
       throw Error('Choose an available tool and collection.')
     const includes = tool.collections.includes(group.id)
-    const author = group.contributions?.find((x) => x.tool === key)?.by
-    if (
-      action === 'Add' ? includes || !canEdit(c, tool) : !includes || (!supervisorMode && author !== who)
-    )
+    if (action === 'Add' ? includes || !canEdit(c, tool) : !includes)
       throw Error('This action is unavailable for the selected tool.')
     const contributions = (group.contributions ?? []).filter((e) => e.tool !== key)
-    if (action === 'Add') contributions.push({ tool: key, by: who })
+    if (action === 'Add' && !owner) contributions.push({ tool: key, by: who })
     next = { ...group, contributions }
     entries = entries.map((e) =>
       e === tool
@@ -364,14 +387,14 @@ export function changeCollection(
         : e,
     )
   } else {
-    if (!supervisorMode) throw Error('Only a supervisor can change visibility.')
+    if (!owner) throw Error('Only the collection’s owner can change its settings.')
     if (action === 'Share' || action === 'Revoke') {
       next = {
         ...group,
         shared: action === 'Share',
         shareId: action === 'Share' ? id() : undefined,
       }
-    } else next = { ...group, listed: action === 'List' }
+    } else next = { ...group, ...settings[action] }
   }
   return { ...c, entries, collections: c.collections.map((g) => (g === group ? next : g)) }
 }

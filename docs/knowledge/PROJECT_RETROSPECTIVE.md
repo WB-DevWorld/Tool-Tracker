@@ -76,7 +76,7 @@ Each table row gives what could have been better, why the original was weaker, t
 | Could be better | Why the original was weaker | Better way | Benefit | When |
 | --- | --- | --- | --- | --- |
 | Contract file and code kept in step by hand | Nothing proves they match | Generate or test one against the other | Other teams can rely on it | Before others integrate |
-| New collections differ from the owner's rules | Behaviour copied from the prototype | Port rules as tests | Owner's intent survives | After the launch ([R-01](RECOMMENDATIONS.md)) |
+| New collections differ from the owner's rules | Behaviour copied from the prototype | Port rules as tests | Owner's intent survives | Done on 24 December ([R-01](RECOMMENDATIONS.md)) |
 
 ### Security and performance
 

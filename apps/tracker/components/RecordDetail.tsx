@@ -24,6 +24,7 @@ import { Logo, calendar, relative } from './Overview'
 import { Modal, Icon, TypeIcon } from './Kit'
 import { RecordValues } from './RecordFields'
 import { EmailChoiceSection } from './ReminderEmails'
+import { FileSection, useAttachments } from './Attachments'
 export function RecordDetail({
   row,
   catalog,
@@ -59,6 +60,8 @@ export function RecordDetail({
 }) {
   const [pay, set] = useState(paying)
   const readOnly = !canEdit(catalog, row)
+  const shelf = useAttachments({ id: row.id, kind: row.kind, workspace: row.workspace }, row.modified)
+  const receipts = (payment: string) => <FileSection shelf={shelf} payment={payment} />
   const operational = canLog(catalog, row)
   const bill = row.kind === 'record' && isExpense(row) ? expensePlan(row) : undefined
   const saveBill = async (ledger: Subscription) => {
@@ -193,6 +196,7 @@ export function RecordDetail({
                 row={bill}
                 save={saveBill}
                 readOnly={!operational || !activeRecord(row)}
+                receipts={receipts}
               />
             </section>
           )}
@@ -234,7 +238,14 @@ export function RecordDetail({
               Record payment
             </button>
           )}
-          <PaymentHistory files={files} showFile={showFile} row={row} save={save} readOnly={readOnly} />
+          <PaymentHistory
+            files={files}
+            showFile={showFile}
+            row={row}
+            save={save}
+            readOnly={readOnly}
+            receipts={receipts}
+          />
         </>
       )}
       {linked.map((x) => (
@@ -305,6 +316,7 @@ export function RecordDetail({
           Collections<b>{memberships.map((c) => c.name).join(', ')}</b>
         </div>
       )}
+      <FileSection shelf={shelf} />
       {row.attachments.length > 0 && (
         <>
           <h3>Attachments · DonLoft preview</h3>

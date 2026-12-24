@@ -24,7 +24,7 @@ import {
   encodeCursor,
   unavailable,
 } from './paging.js';
-import { recordActivity } from './activity.js';
+import { dropAttachments, recordActivity } from './activity.js';
 import { Problem, type ProblemField } from './problem.js';
 import {
   canSee,
@@ -508,6 +508,7 @@ export class SubscriptionsService {
           targetId: id,
         },
       });
+      await dropAttachments(tx, workspaceId, TargetKind.SUBSCRIPTION, id);
       await recordActivity(tx, workspaceId, userId, 'subscription.deleted');
     });
   }

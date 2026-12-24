@@ -163,7 +163,7 @@ function validateCatalog(c: Catalog, space: Workspace, other: Catalog, otherFile
         text(g.color) &&
         /^#[a-f0-9]{6}$/i.test(g.color),
     )
-    guard(!g.shared && !g.shareId && optionalFlags(g.listed))
+    guard(!g.shared && !g.shareId && optionalFlags(g.listed, g.allowContributions, g.commentsEnabled))
     if (g.contributions !== undefined)
       guard(Array.isArray(g.contributions) && g.contributions.every((x) => row(x.tool) && text(x.by)))
   }
@@ -443,7 +443,7 @@ export async function makeBackup(data: State, space: Workspace): Promise<Blob> {
   canManage(data, space)
   const catalog = isolate(data.catalog, space)
   // Recipient tokens are transient, never part of an offline restore.
-  catalog.collections = catalog.collections.map(({ shared, shareId, ...group }) => group)
+  catalog.collections = catalog.collections.map(({ shared, shareId, owned, ...group }) => group)
   const bodies: Blob[] = []
   const items = data.items
     .filter((x) => x.workspace === space)

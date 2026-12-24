@@ -42,6 +42,7 @@ Two builds of the tracker matter. The **demonstration** build keeps sample data 
 corepack enable && pnpm install --frozen-lockfile
 pnpm typecheck && pnpm lint && pnpm test   # includes the tracker build and offline check
 pnpm --dir apps/api test:e2e               # needs PostgreSQL and a migrated database
+pnpm --dir apps/tracker test:e2e           # first visit in a browser; see docs/quality/FIRST-VISIT-CHECK.md
 node --test deploy/tests/*.test.mjs
 ```
 

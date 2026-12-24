@@ -113,6 +113,13 @@ function fakeApi({ team = false } = {}) {
         else delete g.shareToken
         return { body: g }
       }
+      if (parts[4] === 'comments') {
+        g.comments ??= []
+        if (method === 'GET') return { body: { enabled: g.commentsEnabled, comments: g.comments } }
+        if (method === 'DELETE') g.comments = g.comments.filter((c) => c.id !== parts[5])
+        else g.comments.push({ id: nextId(), ...init.body })
+        return { body: g.comments.at(-1) }
+      }
       if (parts[4] === 'items') {
         const { target, included } = init.body
         g.items = g.items.filter((i) => i.id !== target.id)
@@ -1067,6 +1074,34 @@ test('saves collections and which items are in them, and loads them back', async
   await store.save(state)
   assert.equal(api.groups.size, 0)
   assert.equal(api.tools.size, 2)
+})
+
+test('keeps collection settings, ownership and comments on the server', async () => {
+  const api = fakeApi({ team: true })
+  const store = serverStore(api.call)
+  let state = await store.load(seed)
+  const group = {
+    id: crypto.randomUUID(),
+    workspace: 'team',
+    name: 'Ops',
+    color: '#2089fc',
+    listed: true,
+    allowContributions: true,
+    commentsEnabled: true,
+  }
+  state = withEntries(state, [])
+  state.catalog.collections = [group]
+  await store.save(state)
+  const [made] = api.groups.values()
+  assert.deepEqual([made.allowContributions, made.commentsEnabled], [true, true])
+  const said = await store.comments.add(group.id, 'Hello')
+  assert.deepEqual((await store.comments.list(group.id)).comments.map((c) => c.body), ['Hello'])
+  await store.comments.remove(group.id, said.id)
+  assert.equal((await store.comments.list(group.id)).comments.length, 0)
+
+  made.isOwner = false
+  const [seen] = (await serverStore(api.call).load(seed)).catalog.collections
+  assert.deepEqual([seen.allowContributions, seen.commentsEnabled, seen.owned], [true, true, false])
 })
 
 test('keeps email reminder choices on the server', async () => {

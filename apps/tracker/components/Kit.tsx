@@ -56,6 +56,7 @@ export function Modal({
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const d = ref.current!
+    const opener = document.activeElement
     d.showModal()
     d.querySelector<HTMLInputElement>('input[autofocus]')?.focus()
     const old = document.body.style.overflow
@@ -63,6 +64,8 @@ export function Modal({
     return () => {
       document.body.style.overflow = old
       d.close()
+      // React has already removed the dialog, so the browser can't do this.
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true })
     }
   }, [])
   return (

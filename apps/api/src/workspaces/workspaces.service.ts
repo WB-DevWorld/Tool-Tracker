@@ -26,7 +26,7 @@ import {
   checkChange,
   seen,
 } from './access.js';
-import { recordActivity } from './activity.js';
+import { dropAttachments, recordActivity } from './activity.js';
 import { Problem } from './problem.js';
 import {
   dateKey,
@@ -453,6 +453,7 @@ export class WorkspacesService {
       await tx.workspaceFavorite.deleteMany({
         where: { workspaceId, targetKind: TargetKind.TOOL, targetId: toolId },
       });
+      await dropAttachments(tx, workspaceId, TargetKind.TOOL, toolId);
       await recordActivity(tx, workspaceId, userId, 'tool.deleted');
     });
   }

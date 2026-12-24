@@ -186,3 +186,36 @@ test('limits sign-in per visitor: takes the address the trusted proxy recorded',
   assert.equal(config({ TRUST_PROXY: '1' }).proxies, 1)
   assert.throws(() => config({ TRUST_PROXY: 'yes' }), /TRUST_PROXY/)
 })
+
+test('passes files through unchanged, both ways', async (t) => {
+  const data = Buffer.alloc(3 * 1024 * 1024, 'file')
+  const api = createServer(async (req, res) => {
+    const chunks = []
+    for await (const chunk of req) chunks.push(chunk)
+    assert.equal(req.headers['content-type'], 'application/octet-stream')
+    res.writeHead(200, {
+      'content-type': 'application/octet-stream',
+      'content-disposition': 'attachment; filename="a.pdf"',
+      'content-security-policy': "sandbox; default-src 'none'",
+    })
+    res.end(Buffer.concat(chunks))
+  })
+  const root = await mkdtemp(join(tmpdir(), 'tracker-files-'))
+  await writeFile(join(root, 'index.html'), 'x')
+  const server = await start(
+    { port: 0, host: '127.0.0.1', api: 'http://127.0.0.1:' + (await listen(api)), public: 'https://tracker.example' },
+    root,
+  )
+  t.after(() => {
+    server.close()
+    api.close()
+  })
+  const reply = await fetch('http://127.0.0.1:' + server.address().port + '/api/v2/workspaces/w/attachments', {
+    method: 'POST',
+    headers: { 'content-type': 'application/octet-stream' },
+    body: data,
+  })
+  assert.equal(reply.headers.get('content-disposition'), 'attachment; filename="a.pdf"')
+  assert.match(reply.headers.get('content-security-policy'), /sandbox/)
+  assert.ok(Buffer.from(await reply.arrayBuffer()).equals(data))
+})

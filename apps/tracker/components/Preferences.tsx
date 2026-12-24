@@ -249,6 +249,12 @@ const help = [
     '',
   ],
   [
+    'Use it like an app',
+    'Use Install app or Add to Home Screen in your browser. You need a connection to see or change your items.',
+    '',
+    '',
+  ],
+  [
     'Protect local data',
     'The review stores files and records in this browser profile. Anyone with access to it can reopen the workspace, even after sign-out. Clearing site data can remove all changes. Use Settings → Backup and restore as a supervisor or personal user to download an unencrypted workspace copy. CSV reports contain selected details only.',
     '',
@@ -257,9 +263,10 @@ const help = [
 ] as const
 // Tips for parts a real-user build does not have yet, or that only describe
 // the browser-only demo, are left out there.
-const DEMO_ONLY = new Set(['Work with files', 'Protect local data'])
+const DEMO_ONLY = new Set(['Work with files', 'Protect local data', 'Install and work offline'])
+const ACCOUNT_ONLY = new Set(['Use it like an app'])
 function Help({ open }: { open?: (path: string) => void }) {
-  const tips = help.filter(([title, , path]) => (enabled.demo || !DEMO_ONLY.has(title)) && (!path || enabled.view(path)))
+  const tips = help.filter(([title, , path]) => !(enabled.demo ? ACCOUNT_ONLY : DEMO_ONLY).has(title) && (!path || enabled.view(path)))
   return (
     <div className="tt-prefs-help">
       {tips.map(([title, description, path, action]) => (

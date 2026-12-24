@@ -3594,11 +3594,13 @@ describe('compiled API against disposable PostgreSQL', () => {
     ).toBe('NOT_PAYABLE');
   });
 
-  it('keeps collections to the owner, with contributions once listed', async () => {
+  it('lets only the owner edit, remove from or delete a collection, with switches for adding and comments', async () => {
     const users: string[] = [];
     for (const [name, ip] of [
       ['Collection Lead', '192.0.2.111'],
       ['Collection Staff', '192.0.2.112'],
+      ['Collection Second', '192.0.2.113'],
+      ['Collection Viewer', '192.0.2.114'],
     ]) {
       cookie = '';
       const response = await post(
@@ -3613,7 +3615,7 @@ describe('compiled API against disposable PostgreSQL', () => {
       expect(response.ok).toBe(true);
       users.push(cookie);
     }
-    const [lead, staff] = users;
+    const [lead, staff, second, viewer] = users;
     const call = async (
       path: string,
       actor: string,
@@ -3656,6 +3658,23 @@ describe('compiled API against disposable PostgreSQL', () => {
       method: 'POST',
       body: { token: invitation.body.token },
     });
+    for (const [actor, role] of [
+      [second, 'Supervisor'],
+      [viewer, 'Viewer'],
+    ]) {
+      const invited = await call(`${at}/invitations`, lead, {
+        method: 'POST',
+        body: { role, ...(role === 'Viewer' ? { branch: 'Osu' } : {}) },
+      });
+      expect(
+        (
+          await call('/invitations/accept', actor, {
+            method: 'POST',
+            body: { token: invited.body.token },
+          })
+        ).status,
+      ).toBeLessThan(300);
+    }
     const tool = async (name: string, extra: object = {}) =>
       (
         await call(`${at}/tools`, lead, {
@@ -3684,7 +3703,7 @@ describe('compiled API against disposable PostgreSQL', () => {
       })
     ).body.id as string;
 
-    // Only the owner (a supervisor) creates collections; names are unique.
+    // Only supervisors create collections; names are unique.
     expect(
       (
         await call(`${at}/collections`, staff, {
@@ -3737,48 +3756,113 @@ describe('compiled API against disposable PostgreSQL', () => {
       ).status,
     ).toBe(412);
 
-    // Once listed, staff see it with only the items in their reach, add a
-    // tool they work on, and take back only their own.
+    const item = async (actor: string, id: string, included: boolean) => {
+      const { status, body } = await call(`${group}/items`, actor, {
+        method: 'PUT',
+        body: { target: { kind: 'tool', id }, included },
+      });
+      return [status, body.code];
+    };
+    let tag = listed.etag;
+    const set = async (settings: object) => {
+      const changed = await call(group, lead, {
+        method: 'PUT',
+        body: { name: 'Store operations', color: '#9374f8', ...settings },
+        ifMatch: tag,
+      });
+      expect(changed.status).toBe(200);
+      tag = changed.etag;
+      return changed.body;
+    };
+
+    // Listing shows it to every member, each with the items in their reach,
+    // and nothing more: adding is a separate switch, off at first.
     const seen = await call(group, staff);
-    expect(seen.body.items).toEqual([{ kind: 'tool', id: shared }]);
-    expect(
-      (
-        await call(`${group}/items`, staff, {
-          method: 'PUT',
-          body: { target: { kind: 'tool', id: mine }, included: true },
-        })
-      ).status,
-    ).toBe(204);
-    expect(
-      (
-        await call(`${group}/items`, staff, {
-          method: 'PUT',
-          body: { target: { kind: 'tool', id: shared }, included: false },
-        })
-      ).status,
-    ).toBe(403);
-    expect(
-      (
-        await call(`${group}/items`, staff, {
-          method: 'PUT',
-          body: { target: { kind: 'tool', id: kumasi }, included: true },
-        })
-      ).status,
-    ).toBe(404);
-    const after = await call(group, lead);
-    expect(after.body.items).toEqual([
+    expect(seen.body).toMatchObject({
+      items: [{ kind: 'tool', id: shared }],
+      allowContributions: false,
+      commentsEnabled: false,
+      isOwner: false,
+    });
+    expect(await item(staff, mine, true)).toEqual([403, 'CONTRIBUTIONS_OFF']);
+    expect(await item(second, mine, true)).toEqual([403, 'CONTRIBUTIONS_OFF']);
+
+    // The owner lets others add. They add tools they work on, and never
+    // remove anything, not even what they added.
+    expect(await set({ allowContributions: true })).toMatchObject({
+      listed: true,
+      allowContributions: true,
+      isOwner: true,
+    });
+    expect((await item(staff, mine, true))[0]).toBe(204);
+    expect((await item(staff, mine, true))[0]).toBe(204);
+    expect((await item(staff, kumasi, true))[0]).toBe(404);
+    expect((await item(viewer, shared, true))[0]).toBe(403);
+    for (const actor of [staff, second, viewer])
+      expect(await item(actor, mine, false)).toEqual([403, 'FORBIDDEN']);
+    expect((await call(group, lead)).body.items).toEqual([
       { kind: 'tool', id: shared },
       { kind: 'tool', id: kumasi },
       { kind: 'tool', id: mine, contributedBy: expect.any(String) },
     ]);
+    expect((await item(lead, mine, false))[0]).toBe(204);
+
+    // Hiding the collection closes it to additions too.
+    await set({ listed: false });
+    expect((await item(staff, mine, true))[0]).toBe(404);
+    expect(await item(second, mine, true)).toEqual([403, 'CONTRIBUTIONS_OFF']);
+    await set({ listed: true });
+
+    // Another supervisor sees the collection but can't change it.
+    expect((await call(group, second)).body.isOwner).toBe(false);
     expect(
       (
-        await call(`${group}/items`, staff, {
+        await call(group, second, {
           method: 'PUT',
-          body: { target: { kind: 'tool', id: mine }, included: false },
+          body: { name: 'Taken over', color: '#9374f8' },
+          ifMatch: tag,
         })
       ).status,
-    ).toBe(204);
+    ).toBe(403);
+
+    // Comments: off until the owner switches them on, then open to anyone
+    // who can see the collection.
+    const comments = `${group}/comments`;
+    const say = (actor: string, text: string) =>
+      call(comments, actor, { method: 'POST', body: { body: text } });
+    expect((await call(comments, staff)).body).toEqual({
+      enabled: false,
+      comments: [],
+    });
+    expect((await say(staff, 'Too early')).body.code).toBe('COMMENTS_OFF');
+    await set({ commentsEnabled: true });
+    const fromStaff = await say(staff, ' Useful list ');
+    expect(fromStaff.status).toBe(201);
+    expect(fromStaff.body).toMatchObject({
+      authorName: 'Collection Staff',
+      body: 'Useful list',
+      isAuthor: true,
+      canDelete: true,
+    });
+    expect(fromStaff.body).not.toHaveProperty('userId');
+    const fromViewer = await say(viewer, 'Thanks');
+    expect(fromViewer.status).toBe(201);
+    for (const text of ['  ', 'x'.repeat(2001)])
+      expect((await say(staff, text)).status).toBeGreaterThanOrEqual(400);
+    const remove = async (actor: string, id: unknown) =>
+      (await call(`${comments}/${String(id)}`, actor, { method: 'DELETE' }))
+        .status;
+    expect(await remove(second, fromStaff.body.id)).toBe(403);
+    expect(await remove(staff, fromViewer.body.id)).toBe(403);
+    expect(await remove(staff, fromStaff.body.id)).toBe(204);
+    expect(await remove(lead, fromViewer.body.id)).toBe(204);
+    await say(viewer, 'Still here');
+    await set({ commentsEnabled: false });
+    expect((await say(viewer, 'Too late')).body.code).toBe('COMMENTS_OFF');
+    expect((await call(comments, viewer)).body).toMatchObject({
+      enabled: false,
+      comments: [{ body: 'Still here', canDelete: true }],
+    });
 
     // A read-only link shows live tool names and categories to anyone.
     const token = crypto.randomUUID();
@@ -3794,7 +3878,8 @@ describe('compiled API against disposable PostgreSQL', () => {
       (await call(`${group}/share`, lead, { method: 'PUT', body: { token } }))
         .body.shareToken,
     ).toBe(token);
-    expect((await call(group, staff)).body.shareToken).toBeUndefined();
+    for (const actor of [staff, second])
+      expect((await call(group, actor)).body.shareToken).toBeUndefined();
     const anonymous = async (t: string) => {
       const response = await fetch(`${base}/api/v2/shared-collections/${t}`);
       return {
@@ -3818,16 +3903,39 @@ describe('compiled API against disposable PostgreSQL', () => {
     });
     expect((await anonymous(token)).status).toBe(404);
 
-    // Deleting a collection leaves its items in the workspace.
+    // Only the owner deletes it, and its items stay in the workspace.
+    for (const actor of [staff, second, viewer])
+      expect(
+        (await call(group, actor, { method: 'DELETE', ifMatch: tag })).status,
+      ).toBe(403);
     expect(
-      (await call(group, staff, { method: 'DELETE', ifMatch: listed.etag }))
-        .status,
-    ).toBe(403);
-    expect(
-      (await call(group, lead, { method: 'DELETE', ifMatch: listed.etag }))
-        .status,
+      (await call(group, lead, { method: 'DELETE', ifMatch: tag })).status,
     ).toBe(204);
     expect((await call(`${at}/tools/${shared}`, lead)).status).toBe(200);
+
+    // When an owner leaves, the remaining supervisors look after theirs.
+    const left = await call(`${at}/collections`, second, {
+      method: 'POST',
+      body: { name: 'Left behind', color: '#2089fc' },
+    });
+    const orphan = `${at}/collections/${String(left.body.id)}`;
+    const drop = () =>
+      call(orphan, lead, { method: 'DELETE', ifMatch: left.etag });
+    expect((await drop()).status).toBe(403);
+    const people = (await call(`${at}/members`, second)).body.entries as {
+      userId: string;
+      isYou: boolean;
+    }[];
+    const self = people.find((person) => person.isYou)!.userId;
+    expect(
+      (
+        await call(`${at}/members/${encodeURIComponent(self)}`, second, {
+          method: 'DELETE',
+        })
+      ).status,
+    ).toBe(204);
+    expect((await call(orphan, lead)).body.isOwner).toBe(true);
+    expect((await drop()).status).toBe(204);
   });
 
   it('fills a form from pasted text, for editors only, and saves nothing', async () => {

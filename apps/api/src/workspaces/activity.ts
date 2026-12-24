@@ -31,3 +31,17 @@ export function recordActivity(
     },
   });
 }
+
+// Lets go of a deleted item's files. attachments.service.ts then moves them to
+// DonLoft's Trash.
+export function dropAttachments(
+  tx: Prisma.TransactionClient,
+  workspaceId: string,
+  targetKind: TargetKind,
+  targetId: string,
+) {
+  return tx.workspaceAttachment.updateMany({
+    where: { workspaceId, targetKind, targetId, removedAt: null },
+    data: { removedAt: new Date() },
+  });
+}

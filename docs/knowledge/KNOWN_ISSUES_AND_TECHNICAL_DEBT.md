@@ -8,7 +8,7 @@ This is a public page. Security gaps are described by effect only; give details 
 
 | No. | Issue | Evidence | Status |
 | --- | --- | --- | --- |
-| KI-01 | In the new collections, a member can remove an item they added. The owner's rule of 17 December is that only the owner removes items. Showing a collection and letting others add share one switch, and there are no collection comments. The first API (`/api/v1`) has all three as asked | [`collections.service.ts`](../../apps/api/src/workspaces/collections.service.ts), `setItem`; PRs 23 and 55 | Open. The owner's rule stands; planned after the launch ([queue](../handoff/QUEUE.md)) |
+| KI-01 | Until 24 December, a member could remove an item they added to a new collection, showing a collection and letting others add shared one switch, and there were no collection comments. The owner's rule of 17 December says otherwise | [`collections.service.ts`](../../apps/api/src/workspaces/collections.service.ts), `setItem`; PRs 23 and 55 | Fixed on 24 December. Only the collection's owner edits, deletes or removes items, with separate switches for adding and comments, enforced in the API |
 
 ## Built but not proven
 

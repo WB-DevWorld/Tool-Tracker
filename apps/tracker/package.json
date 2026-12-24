@@ -11,24 +11,26 @@
     "preview": "node scripts/preview.mjs",
     "start": "node scripts/serve.mjs",
     "test:offline": "node scripts/check-offline.mjs",
+    "test:e2e": "node --test e2e/*.test.mjs",
     "verify": "pnpm run typecheck && pnpm test && pnpm run build && pnpm run test:offline"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "^5.2.5",
+    "fflate": "^0.8.2",
+    "idb": "^8.0.0",
+    "lucide-react": "^1.0.0",
     "next": "16.5.3",
     "react": "^19.2.0",
-    "react-dom": "^19.2.0",
-    "lucide-react": "^1.0.0",
-    "@fontsource-variable/inter": "^5.2.5",
-    "idb": "^8.0.0",
-    "fflate": "^0.8.2"
+    "react-dom": "^19.2.0"
   },
   "devDependencies": {
     "@types/node": "^24",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "typescript": "~5.9.3",
-    "prettier": "^3.7.4",
-    "axe-core": "^4.10.2"
+    "axe-core": "^4.10.2",
+    "playwright-core": "1.63.0",
+    "prettier": "^3.10.3",
+    "typescript": "~5.9.3"
   },
   "engines": {
     "node": ">=24.13.0 <25"

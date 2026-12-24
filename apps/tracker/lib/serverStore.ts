@@ -1,9 +1,11 @@
 import { client, type Call } from './api.ts'
+import { categoryOf } from './tracker.ts'
 import type { Catalog, Collection, Entry, Field, Payment, RecordItem, Subscription, Template, Tool, Values } from './tracker.ts'
 import type { State, Workspace } from './types.ts'
 import type { Handover, Member, ReviewEvent, ReviewState, Role, TeamState } from './team.ts'
 import { expensePlan } from './obligations.ts'
 import type { Draft, Drafts } from './drafts.ts'
+import type { AttachmentList, Attachments, FileTarget } from './attachments.ts'
 import type { EmailChoice, EmailDefaults, EmailTarget, ReminderEmails } from './reminderEmails.ts'
 
 // A Store backed by /api/v2. It loads the signed-in person's personal
@@ -138,6 +140,9 @@ type ServerCollection = {
   name: string
   color: string
   listed: boolean
+  allowContributions?: boolean
+  commentsEnabled?: boolean
+  isOwner?: boolean
   revision: number
   items: { kind: Entry['kind']; id: string; contributedBy?: string }[]
 }
@@ -168,7 +173,7 @@ export function toolInput(x: Tool) {
   return {
     name: x.name.trim(),
     description: x.description ?? '',
-    category: x.category.trim(),
+    category: categoryOf(x.category),
     ...(departments.length ? { department: departments[0], departments } : {}),
     website: x.website?.trim() || null,
     access: x.access,
@@ -204,7 +209,7 @@ export function subscriptionInput(x: Subscription, toolId: string | null) {
   return {
     name: x.name.trim(),
     description: x.description ?? '',
-    category: x.category.trim(),
+    category: categoryOf(x.category),
     departments,
     toolId,
     status: x.status,
@@ -428,7 +433,7 @@ export function recordShape(x: RecordItem) {
   return {
     name: x.name.trim(),
     description: x.description ?? '',
-    category: x.category.trim(),
+    category: categoryOf(x.category),
     departments,
     template: [x.template.id, x.template.version, !!x.template.localOnly],
     values: x.values,
@@ -532,7 +537,7 @@ function scope(hasTeam: () => boolean) {
       .concat([[state.catalog?.team ?? null]])
       .concat(
         [...keptCollections(state).values()]
-          .map((g) => [g.id, collectionInput(g), contributions(g), shareOf(g)])
+          .map((g) => [g.id, collectionInput(g), contributions(g), shareOf(g), g.owned !== false])
           .sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
       )
   return {
@@ -549,7 +554,13 @@ function scope(hasTeam: () => boolean) {
 
 // What the server keeps for a collection.
 export function collectionInput(g: Collection) {
-  return { name: g.name.trim(), color: g.color, listed: !!g.listed }
+  return {
+    name: g.name.trim(),
+    color: g.color,
+    listed: !!g.listed,
+    allowContributions: !!g.allowContributions,
+    commentsEnabled: !!g.commentsEnabled,
+  }
 }
 // The collection's read-only link, or null.
 const shareOf = (g: Collection) => (g.shared && g.shareId ? g.shareId : null)
@@ -566,6 +577,9 @@ export function collectionEntry(g: ServerCollection, localId: string, w: Workspa
     name: g.name,
     color: g.color,
     ...(g.listed ? { listed: true } : {}),
+    ...(g.allowContributions ? { allowContributions: true } : {}),
+    ...(g.commentsEnabled ? { commentsEnabled: true } : {}),
+    ...(g.isOwner === false ? { owned: false } : {}),
     ...(g.shareToken ? { shared: true, shareId: g.shareToken } : {}),
     ...(by.length ? { contributions: by.map((i) => ({ tool: id(i.id), by: i.contributedBy! })) } : {}),
   }
@@ -913,7 +927,7 @@ export function serverStore(call: Call = client()) {
     return {
       name: x.name.trim(),
       description: x.description ?? '',
-      category: x.category.trim(),
+      category: categoryOf(x.category),
       departments: departmentsOf(x),
       templateId: pin.id,
       templateVersion: pin.version,
@@ -1295,6 +1309,67 @@ export function serverStore(call: Call = client()) {
       return (await call<Draft>(at('drafts', workspace), { method: 'POST', body: { kind, text } })).body
     },
   }
-  return { mode: 'server' as const, load, save, team: teamApi, reminders, drafts }
+  // Comments on a team collection. They are read when a collection is opened,
+  // so they are not part of the loaded workspace.
+  const commentsAt = (collectionId: string, rest = '') => {
+    const ref = collectionRefs.get(collectionId)
+    if (!ref) throw new Error('Save this collection first.')
+    return teamPath('collections/' + ref.id + '/comments' + rest)
+  }
+  const comments: CollectionComments = {
+    async list(collectionId) {
+      return (await call<{ enabled: boolean; comments: CollectionComment[] }>(commentsAt(collectionId))).body
+    },
+    async add(collectionId, body) {
+      return (await call<CollectionComment>(commentsAt(collectionId), { method: 'POST', body: { body } })).body
+    },
+    async remove(collectionId, commentId) {
+      await call(commentsAt(collectionId, '/' + commentId), { method: 'DELETE' })
+    },
+  }
+
+  // Files on items that have reached the server.
+  const filesAt = (target: FileTarget, rest = '') => at('attachments' + rest, target.workspace)
+  const fileQuery = (target: FileTarget, more: Record<string, string> = {}) => {
+    const ref = refs.get(target.id)
+    if (!ref) throw new Error('Save this item first, then add its files.')
+    return '?' + new URLSearchParams({ kind: target.kind, id: ref.id, ...more })
+  }
+  const attachments: Attachments = {
+    async list(target) {
+      const { body } = await call<AttachmentList>(filesAt(target, fileQuery(target)))
+      return {
+        ...body,
+        entries: body.entries.map((x) =>
+          x.paymentId ? { ...x, paymentId: localPayment.get(x.paymentId) ?? x.paymentId } : x,
+        ),
+      }
+    },
+    async add(target, file, key, payment) {
+      const paymentId = payment && (paymentIds.get(payment) ?? payment)
+      const query = fileQuery(target, { name: file.name, ...(paymentId ? { paymentId } : {}) })
+      await call(filesAt(target, query), { method: 'POST', key, file })
+    },
+    async read(target, id) {
+      return (await call<Blob>(filesAt(target, '/' + id + '/content'), { blob: true })).body
+    },
+    async remove(target, id) {
+      await call(filesAt(target, '/' + id), { method: 'DELETE' })
+    },
+  }
+  return { mode: 'server' as const, load, save, team: teamApi, reminders, drafts, comments, attachments }
+}
+export type CollectionComment = {
+  id: string
+  authorName: string
+  body: string
+  createdAt: string
+  isAuthor: boolean
+  canDelete: boolean
+}
+export type CollectionComments = {
+  list(collectionId: string): Promise<{ enabled: boolean; comments: CollectionComment[] }>
+  add(collectionId: string, body: string): Promise<CollectionComment>
+  remove(collectionId: string, commentId: string): Promise<void>
 }
 export type TeamApi = ReturnType<typeof serverStore>['team']

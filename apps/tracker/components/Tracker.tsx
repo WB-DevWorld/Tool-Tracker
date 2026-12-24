@@ -63,6 +63,7 @@ import {
   day,
   monthly,
   shift,
+  categoryOf,
 } from '../lib/tracker'
 import { recordText, activeSubs, palette, collectionPublic } from '../lib/catalog'
 import { spaces, photo } from '../lib/seed'
@@ -76,7 +77,7 @@ import SharePanel from './SharePanel'
 import './tracker.css'
 import { Team, Explore, type TeamServer } from './Team'
 import { type Account, accountMember, signInOptions, signOutEverywhere } from '../lib/account'
-import { roleOf, identity, canEdit, reviewState } from '../lib/team'
+import { roleOf, identity, canAddTo, canEdit, ownsCollection, reviewState } from '../lib/team'
 import { isolate, mergeScope, scoped, pinEvidence, planProtected } from '../lib/workspace'
 import { chargeLabel } from '../lib/finance'
 import { Calendar } from './Calendar'
@@ -128,7 +129,13 @@ type Dialog = {
   ids?: string[]
   template?: Template
   parent?: Entry
+  currency?: Money
 }
+// A category left blank is kept as Other, as the server does.
+const filed = <T extends Entry>(x: T): T =>
+  enabled.demo ? x : { ...x, category: categoryOf(x.category) }
+const sortName = (order: string) =>
+  order === 'Name' ? 'Name A–Z' : order === 'Latest' ? 'Recently updated' : order
 const nav = [
   ['overview', 'Overview', LayoutDashboard],
   ['tools', 'Tools', Boxes],
@@ -277,6 +284,8 @@ export default function Tracker({
   const catalog = data.catalog!
   const whole = isolate(catalog, workspace)
   const local = scoped(whole)
+  // Team is chosen, but the person has not started or joined one yet.
+  const noTeam = !enabled.demo && workspace === 'team' && !whole.team
   const readOnly = roleOf(local) === 'Viewer',
     manager = roleOf(local) === 'Supervisor'
   const person = !enabled.demo && !local.team ? accountMember(account) : identity(local)
@@ -436,6 +445,7 @@ export default function Tracker({
   }
   function startCollection(c?: Collection) {
     if (!manager) return notify('Only supervisors can manage collections.')
+    if (c && !ownsCollection(local, c)) return notify('Only the collection’s owner can change it.')
     setName(c?.name || '')
     paint(c?.color || palette[0])
     modal('collection', c?.id)
@@ -566,13 +576,13 @@ export default function Tracker({
     }
     await update({ ...whole, entries: upsert(whole.entries, next) }, row.name + ' updated')
   }
-  function createExpense() {
+  function createExpense(unit = currency) {
     if (readOnly) return
     const template =
       local.templates.find((t) => t.id === workspace + '-recurring' && !t.archived) ??
       local.templates.find((t) => t.id === workspace + '-expense' && !t.archived)
     if (!template) return notify('Restore an expense template in Templates first.')
-    show({ kind: 'editor', create: 'record', template })
+    show({ kind: 'editor', create: 'record', template, currency: unit })
   }
   function addRelated(parent: Entry, service: boolean) {
     const t = local.templates.find(
@@ -583,7 +593,7 @@ export default function Tracker({
   async function importRows(items: Entry[]) {
     if (readOnly || !items.length) return
     const edits = items.map((x) => ({
-      ...x,
+      ...filed(x),
       created: x.created ?? x.modified,
       ...(manager ? {} : { assignee: person.name, branch: person.branch }),
     }))
@@ -626,7 +636,7 @@ export default function Tracker({
       .slice(data.items.length)
       .filter((f) => !f.tint)
       .map((f) => f.id)
-    row = pinEvidence({ ...row, attachments: [...row.attachments, ...newIds] }, next)
+    row = pinEvidence({ ...filed(row), attachments: [...row.attachments, ...newIds] }, next)
     const templates =
       row.kind === 'record' &&
       manager &&
@@ -878,8 +888,14 @@ export default function Tracker({
       keys.some((k) => local.entries.some((x) => x.id === k && planProtected(x)))
     )
       return notify('Entries with payment history are kept in the archive.')
-    setTarget(local.collections[0]?.id || '')
+    setTarget(addable(keys)[0]?.id || '')
     modal(status, keys[0], { ids: keys })
+  }
+  // Collections these entries can go in: the person's own, or for tools, ones
+  // whose owner lets others add.
+  function addable(keys: string[]) {
+    const kinds = local.entries.filter((x) => keys.includes(x.id)).map((x) => x.kind)
+    return local.collections.filter((g) => canAddTo(local, g, kinds))
   }
   async function apply() {
     const keys = dlg?.ids || [dlg!.key!],
@@ -945,6 +961,7 @@ export default function Tracker({
         {nav
           .filter(([k]) => workspace === 'team' || !['team', 'explore'].includes(k))
           .filter(([k]) => enabled.view(k))
+          .filter(([k]) => !noTeam || k === 'team')
           .map(([key, name, Glyph]) => (
             <button
               key={key}
@@ -970,7 +987,7 @@ export default function Tracker({
             </button>
           ))}
       </nav>
-{enabled.collections && (
+{enabled.collections && !noTeam && (
       <nav className="pinned" aria-label="Collections">
         <div className="navtitle row">
           Collections
@@ -1096,7 +1113,7 @@ export default function Tracker({
               </p>
             </div>
             <div className="actions">
-              {manager && collection && !isSearch && (
+              {collection && ownsCollection(local, collection) && !isSearch && (
                 <Icon label="Manage collection" onClick={() => startCollection(collection)}>
                   <Settings />
                 </Icon>
@@ -1184,6 +1201,7 @@ export default function Tracker({
           {special && view === 'expenses' && (
             <Expenses
               catalog={local}
+              space={spaces[workspace]}
               workspace={workspace}
               open={open}
               create={createExpense}
@@ -1244,13 +1262,13 @@ export default function Tracker({
               open={open}
             />
           )}
-          {home && rows.length === 0 && activeStart && (
+          {home && rows.length === 0 && activeStart && !readOnly && (
             <section className="panel start-panel">
               <Icon label="Dismiss welcome" onClick={() => showStart(false)}>
                 <X />
               </Icon>
-              <h2>Start your personal tracker</h2>
-              <p>Use a template or add something you already pay for.</p>
+              <h2>{workspace === 'team' ? 'Start your team’s tracker' : 'Start your personal tracker'}</h2>
+              <p>{workspace === 'team' ? 'Use a template or add something your team already pays for.' : 'Use a template or add something you already pay for.'}</p>
               <div className="row">
                 <button className="btn primary" onClick={() => go('templates')}>
                   <Layers3 />
@@ -1332,7 +1350,7 @@ export default function Tracker({
                   {!ren && (
                     <button className="btn" onClick={(e) => context(e, 'sort', 150, true)}>
                       <ArrowUpDown />
-                      {order}
+                      {sortName(order)}
                     </button>
                   )}
                   <div className="push row">
@@ -1481,11 +1499,11 @@ export default function Tracker({
                     >
                       Clear filters and search
                     </button>
-                  ) : collection ? (
+                  ) : collection && ownsCollection(local, collection) ? (
                     <button className="btn" onClick={() => startCollection(collection)}>
                       Choose items
                     </button>
-                  ) : home ? (
+                  ) : home && !readOnly ? (
                     <button className="btn" onClick={() => add('tool')}>
                       Add a tool
                     </button>
@@ -1522,7 +1540,7 @@ export default function Tracker({
           {menu.key === 'sort' &&
             ['Latest', 'Recently added', 'Oldest', 'Name', 'Name Z–A'].map((k) =>
               menuButton(
-                k === 'Name' ? 'Name A–Z' : k === 'Latest' ? 'Recently updated' : k,
+                sortName(k),
                 order === k ? <Check /> : <ArrowUpDown />,
                 () => {
                   sort(k)
@@ -1535,7 +1553,9 @@ export default function Tracker({
               <small>Switch workspace</small>
               {(['team', 'personal'] as const).filter((w) => enabled.teamWorkspace || w === 'personal').map((w) =>
                 menuButton(
-                  spaces[w],
+                  !enabled.demo && w === 'team' && !data.catalog?.team
+                    ? 'Set up or join a team'
+                    : spaces[w],
                   w === workspace ? <Check /> : w === 'team' ? <Building2 /> : <UserRound />,
                   () => {
                     slide(false)
@@ -1551,6 +1571,11 @@ export default function Tracker({
               <small>{workspace === 'personal' ? 'Personal' : person.role}
                 {enabled.demo ? ' · Local sample' : ''}
               </small>
+              {menuButton(
+                'Notifications' + (soon.length ? ' (' + soon.length + ')' : ''),
+                <Bell />,
+                () => modal('Notifications'),
+              )}
               {menuButton('Profile & appearance', <SlidersHorizontal />, () => modal('Profile'))}
               {enabled.connections && menuButton('Connections', <Link2 />, () => modal('Connections'))}
               <hr />
@@ -1613,11 +1638,12 @@ export default function Tracker({
           initialAccess={view === 'tools' ? query.access : undefined}
           initialCategory={view === 'tools' ? query.category : undefined}
           useTemplate={dlg.template}
+          currency={dlg.currency ?? currency}
           parent={dlg.parent}
           {...{ workspace, files, save, close }}
           entry={opened}
           catalog={local}
-          collection={manager ? collection?.id : undefined}
+          collection={collection && ownsCollection(local, collection) ? collection.id : undefined}
           linkTool={rows.find((x) => x.id === dlg.from && x.kind === 'tool') as Tool | undefined}
         />
       )}
@@ -1921,7 +1947,7 @@ export default function Tracker({
               <>
                 <strong>{(dlg.ids?.length || 0) > 1 ? dlg.ids!.length + ' items' : opened?.name}</strong>
                 {dlg.kind === 'Collect' ? (
-                  local.collections.length ? (
+                  addable(dlg.ids ?? []).length ? (
                     <>
                       <p>Add the selection to this collection. Other memberships are preserved.</p>
                       <select
@@ -1930,7 +1956,7 @@ export default function Tracker({
                         value={target}
                         onChange={(e) => setTarget(e.target.value)}
                       >
-                        {local.collections.map((c) => (
+                        {addable(dlg.ids ?? []).map((c) => (
                           <option key={c.id} value={c.id}>
                             {c.name}
                           </option>
@@ -2040,8 +2066,10 @@ export default function Tracker({
                   </>
                 )}
                 <small>
-                  {offline ? 'Offline shell is ready.' : 'Offline shell is not confirmed yet.'} Use
-                  Install app or Add to Home Screen if available.
+                  {!enabled.demo
+                    ? 'Use Install app or Add to Home Screen in your browser to open Tool Tracker like an app. You need a connection to see or change your items.'
+                    : (offline ? 'Offline shell is ready.' : 'Offline shell is not confirmed yet.') +
+                      ' Use Install app or Add to Home Screen if available.'}
                 </small>
                 <footer>
                   <button className="btn" onClick={() => go('welcome')}>
