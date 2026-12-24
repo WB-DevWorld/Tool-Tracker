@@ -51,6 +51,8 @@ A signed-in person requests the app on AccessLobby's developer tools page, once 
 | Visibility | hidden | the owner's choice; hidden until launch |
 | Who may enter | everyone signed in (`authenticated_open`) | the owner's choice; `authenticated_open` for an open launch |
 
+For staging, first move the server to its new address: see "Move to another address" in `deploy/staging-server/README.md`. The questions to AccessLobby about timing and early tests are in [AccessLobby issue 342](https://github.com/WB-DevWorld/AccessLobby/issues/342).
+
 Then:
 
 1. Publish the TXT record the request shows, at `_accesslobby-verify.HOST`, and choose **Verify DNS record**.

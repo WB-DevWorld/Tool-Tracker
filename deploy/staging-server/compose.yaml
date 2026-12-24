@@ -1,6 +1,6 @@
 # The v0.3 staging stack, run by deploy.sh on the staging server.
 # Secrets and IMAGE_TAG come from .env next to it (mode 600, generated on
-# the server, never committed).
+# the server, never committed). HOST in .env sets the public address.
 name: tooltrack-v03-staging
 services:
   postgres:
@@ -91,10 +91,10 @@ services:
     labels:
       traefik.enable: "true"
       traefik.docker.network: dokploy-network
-      traefik.http.routers.ttv03-staging.rule: Host(`tooltrack-staging.49-12-212-170.sslip.io`)
+      traefik.http.routers.ttv03-staging.rule: Host(`${HOST:-tooltrack-staging.49-12-212-170.sslip.io}`)
       traefik.http.routers.ttv03-staging.entrypoints: websecure
       traefik.http.routers.ttv03-staging.tls.certresolver: letsencrypt
-      traefik.http.routers.ttv03-staging-http.rule: Host(`tooltrack-staging.49-12-212-170.sslip.io`)
+      traefik.http.routers.ttv03-staging-http.rule: Host(`${HOST:-tooltrack-staging.49-12-212-170.sslip.io}`)
       traefik.http.routers.ttv03-staging-http.entrypoints: web
       traefik.http.routers.ttv03-staging-http.middlewares: redirect-to-https@file
       traefik.http.services.ttv03-staging.loadbalancer.server.port: "3000"
