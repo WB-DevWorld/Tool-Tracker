@@ -233,7 +233,7 @@ test('1. running applications remain unaffected: used images are protected and o
   assert.equal(decisions.shop2.reason, 'a container uses it');
   const allowed = ['ps', 'info', 'container inspect', 'image ls', 'image inspect', 'service ls', 'service inspect', 'system df'];
   for (const call of calls()) assert.ok(allowed.includes(call[0]) || allowed.includes(call.slice(0, 2).join(' ')), call.join(' '));
-  for (const command of [['image', 'rm', 'x'], ['volume', 'rm', 'x'], ['system', 'prune'], ['builder', 'prune'], ['stop', 'x'], ['exec', 'x']]) {
+  for (const command of [['image', 'rm', 'x'], ['volume', 'rm', 'x'], ['system', 'prune'], ['builder', 'prune'], ['buildx', 'history', 'ls'], ['stop', 'x'], ['exec', 'x']]) {
     const tried = spawnSync('python3', ['-B', '-c', 'import sys; sys.path.insert(0, sys.argv[1]); import storage_report; storage_report.docker(*sys.argv[2:])',
       folder, ...command], { encoding: 'utf8' });
     assert.match(tried.stderr, /refused/);

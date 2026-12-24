@@ -72,4 +72,4 @@ The model proposes; code drops any detail whose words are not in the text; a per
 
 ## TD-14 A storage report before any clean-up
 
-A read-only report decides, with a reason, what could be removed from a shared server, and nothing acts on it yet ([details](../../deploy/storage-report/README.md)). Unknown means protected. **Alternatives:** Docker's own prune commands, which know nothing of owners, deployment locks or versions kept for going back; or buying more disk, which postpones the same problem. **Cost:** it frees nothing by itself.
+A read-only report decides, with a reason, what could be removed from a shared server, and nothing acts on it yet ([details](../../deploy/storage-report/README.md)). Unknown means protected. **Alternatives:** Docker's own prune commands, which know nothing of owners, deployment locks or versions kept for going back; or buying more disk, which postpones the same problem. **Cost:** it frees nothing by itself. The nine teams on the shared servers chose this report for all of them on 24 December 2026 ([agreement](../operations/SHARED-SERVERS.md)).

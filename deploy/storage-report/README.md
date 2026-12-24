@@ -2,7 +2,7 @@
 
 A daily report of what uses a shared Docker server's disk, who owns it, and what a clean-up could remove. **It removes nothing.** It is stage 1 of permanent storage management: the owner asked on 24 December 2026 for read-only discovery first, and for tests before any clean-up.
 
-**Not installed on any server yet.** Installing it needs the owner's go.
+**Not installed on any server yet.** Installing it needs the owner's go. The teams that share the servers [agreed](../../docs/operations/SHARED-SERVERS.md) to use this one report, and that its first run on staging is by hand, at an announced hour. It uses `docker system df`, which is heavy, so run it at most twice a day.
 
 ## What it decides
 
