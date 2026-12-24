@@ -1,0 +1,71 @@
+# Technical decisions
+
+The choices that shape the system, why they were made, and when to reconsider. Release and hosting decisions from November are in [docs/DECISIONS.md](../DECISIONS.md). What the owner approved is in the [decision log](../handoff/DECISIONS_LOG.md). This page does not repeat either.
+
+| No. | Decision | Status |
+| --- | --- | --- |
+| [TD-01](#td-01-the-tracker-replaces-appsweb-feature-by-feature) | The tracker replaces `apps/web` feature by feature | In progress |
+| [TD-02](#td-02-a-static-frontend-with-a-small-server) | Static frontend with a small server | In use |
+| [TD-03](#td-03-one-store-interface-two-stores) | One store interface, two stores | In use |
+| [TD-04](#td-04-proper-tables-not-one-saved-copy) | Proper tables, not one saved copy | In use |
+| [TD-05](#td-05-safe-repeats-and-conflict-checks-on-every-write) | Safe repeats and conflict checks | In use |
+| [TD-06](#td-06-payments-are-added-or-reversed-never-edited) | Payments added or reversed, never edited | In use |
+| [TD-07](#td-07-published-forms-never-change) | Published forms never change | In use |
+| [TD-08](#td-08-permissions-in-one-file-hidden-means-missing) | Permissions in one file | In use |
+| [TD-09](#td-09-outside-services-are-off-until-configured) | Outside services off until configured | In use |
+| [TD-10](#td-10-staging-fetches-its-own-releases) | Staging fetches its own releases | In use |
+| [TD-11](#td-11-accesslobby-beside-the-existing-sign-in) | AccessLobby beside existing sign-in | Built, off |
+| [TD-12](#td-12-files-stay-in-donlofts-care) | Files stay in DonLoft's care | In progress |
+| [TD-13](#td-13-ai-may-only-quote) | AI may only quote | Built, off |
+
+## TD-01 The tracker replaces `apps/web` feature by feature
+
+**Why:** the owner chose it (17 December). Its screens cover the product; the old app covers a small part. **Alternatives:** rewrite the old app, or switch over in one step. **Cost:** two frontends and two API versions for a while. **Reconsider:** no. Finish it.
+
+## TD-02 A static frontend with a small server
+
+`apps/tracker` is built to static files and served by [`serve.mjs`](../../apps/tracker/scripts/serve.mjs), which forwards only `/api/auth` and `/api/v2` to the API. **Why:** it kept the prototype's build and offline use, and gives browser and API one origin, so sign-in cookies stay simple. **Cost:** addresses use `#/`, and we must provide compression, limits and visitor addresses ourselves. **Reconsider:** if pages must be found by search engines.
+
+## TD-03 One store interface, two stores
+
+[`store.ts`](../../apps/tracker/lib/store.ts) defines how screens load and save. The demonstration uses the browser; real builds use [`serverStore.ts`](../../apps/tracker/lib/serverStore.ts). **Cost:** the interface assumes everything is loaded at once, which the server store inherits ([KI-04](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md)). **Reconsider:** the load step, when workspaces grow.
+
+## TD-04 Proper tables, not one saved copy
+
+**Alternative:** save each workspace as one document, ready within days. **Why not:** no permissions per item, and two people would overwrite each other. The owner chose tables. It took five days for the screens rather than the weeks we estimated.
+
+## TD-05 Safe repeats and conflict checks on every write
+
+Creating needs an `Idempotency-Key`. Changing needs `If-Match` with the item's revision: missing gives 428, outdated gives 412. Errors use one format, `application/problem+json`. **Why:** a phone that retries must not pay twice or overwrite someone. **Cost:** every client must handle a conflict.
+
+## TD-06 Payments are added or reversed, never edited
+
+Money uses exact decimals. A mistake is corrected by a reversing line ([`ledger.ts`](../../apps/api/src/workspaces/ledger.ts)). Payment and due date move in one transaction. **Why:** history can be trusted. **Cost:** restoring a backup cannot rewind payments.
+
+## TD-07 Published forms never change
+
+Editing a template creates a new version; a record keeps the version it used. The server calculates totals itself and discards hidden fields. **Why:** old records must stay readable, and a total must match its inputs.
+
+## TD-08 Permissions in one file, hidden means missing
+
+[`access.ts`](../../apps/api/src/workspaces/access.ts) decides who sees and who changes. What a person may not see returns 404. **Cost:** protection depends on every query using it; there are no database row rules behind it.
+
+## TD-09 Outside services are off until configured
+
+Email, AI and AccessLobby switch on only when their settings exist, and screens hide what is off. **Why:** code can be merged and reviewed before accounts exist. **Risk:** "built" can sound like "works". None has run against the real service yet.
+
+## TD-10 Staging fetches its own releases
+
+A timer on the server looks for a commit whose CI passed, builds it, checks health and returns to the previous one on failure ([details](../../deploy/staging-server/README.md)). **Alternative:** GitHub connects to the server, which needs a stored server key. **Cost:** building on the server uses its disk, and a failed commit is not retried. Production is deliberately manual ([details](../../deploy/production-server/README.md)).
+
+## TD-11 AccessLobby beside the existing sign-in
+
+Both can run together; password sign-in has its own switch. Accounts are connected only with proof of both, never by matching email. **Why:** no one is locked out while the shared service is proven. **Owner decision pending:** when to turn passwords off. [Plan](../identity/ACCESSLOBBY-SIGN-IN-PLAN.md).
+
+## TD-12 Files stay in DonLoft's care
+
+Tool Tracker will keep a file's identity and exact version, not the file itself. **Alternative:** our own file storage, which was offered at first. **Why:** one place for files across the products, and an approved record keeps pointing at the version that was approved (EA-005).
+
+## TD-13 AI may only quote
+
+The model proposes; code drops any detail whose words are not in the text; a person saves ([`drafts.ts`](../../apps/api/src/workspaces/drafts.ts)). Text is not stored or logged. **Cost:** it will miss things it could have guessed. That is intended.
