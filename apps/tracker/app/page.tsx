@@ -10,6 +10,7 @@ import {
   accountsEnabled,
   arrival,
   currentAccount,
+  keepSignedIn,
   loadFailure,
   refusalMessage,
   signOut,
@@ -107,6 +108,13 @@ export default function Home() {
         choose('team')
         path = ['team']
       }
+      // Only leaving a page of the app for the welcome page signs out. Someone
+      // whose tab opens on that address is still signed in; the load below
+      // brings the welcome page back if they aren't.
+      if (accounts && !event && path[0] === 'welcome' && !sessionStorage.getItem('tt03-signed-out')) {
+        history.replaceState(history.state, '', '#/overview')
+        path = ['overview']
+      }
       if (path[0] === 'welcome') {
         // Leaving for the welcome page ends a real session too.
         if (accounts && !sessionStorage.getItem('tt03-signed-out')) signOut().catch(() => {})
@@ -189,6 +197,11 @@ export default function Home() {
       channel.current = new BroadcastChannel('tt03-live')
       channel.current.onmessage = () => load()
     }
+    const stopKeeping = accounts
+      ? keepSignedIn(async () => {
+          if (!sessionStorage.getItem('tt03-signed-out')) await currentAccount()
+        })
+      : undefined
     window.addEventListener('hashchange', navigate)
     window.addEventListener('focus', onFocus)
     window.addEventListener('online', network)
@@ -198,6 +211,7 @@ export default function Home() {
         .register('/sw.js')
         .catch(() => notify('Offline setup unavailable. You can still work here.'))
     return () => {
+      stopKeeping?.()
       window.removeEventListener('hashchange', navigate)
       window.removeEventListener('focus', onFocus)
       window.removeEventListener('offline', network)

@@ -2,6 +2,7 @@
 // the person is; what they may do stays with Tool Tracker. The endpoints and
 // the session check plug into Better Auth, so every API route that asks for a
 // session gets the check too.
+import { Logger } from '@nestjs/common';
 import type { BetterAuthPlugin } from 'better-auth';
 import {
   APIError,
@@ -31,10 +32,15 @@ import {
   type Refusal,
 } from './accesslobby.js';
 
+const log = new Logger('AccessLobby');
+
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
 const CHECK_EVERY = 30 * SECOND;
 const RETRY_EVERY = 15 * SECOND;
+// Longer than the five minutes between the checks an open page makes while the
+// person works, so one of them always renews a 15-minute receipt in time.
+const RENEW_BEFORE = 7 * MINUTE;
 // How long a session may go on while AccessLobby can't be reached.
 const GRACE = 90 * SECOND;
 const LONGEST = 12 * 60 * MINUTE;
@@ -58,11 +64,11 @@ export const accessLobby = (options: {
   const running = new Map<string, Promise<State>>();
   const failedAt = new Map<string, number>();
 
-  // Renew a short receipt in its last two minutes, or after it ran out while
+  // Renew a short receipt in its last seven minutes, or after it ran out while
   // the person was away.
   const renewable = (row: AccessLobbySession) =>
     !!row.refreshToken &&
-    Date.now() >= row.receiptExpiresAt.getTime() - 2 * MINUTE;
+    Date.now() >= row.receiptExpiresAt.getTime() - RENEW_BEFORE;
 
   function settled(row: AccessLobbySession): State | undefined {
     const now = Date.now();
@@ -162,8 +168,15 @@ export const accessLobby = (options: {
       failedAt.delete(sessionId);
       return 'active';
     } catch (error) {
-      if (error instanceof AccessLobbyError && error.kind === 'expired')
+      if (error instanceof AccessLobbyError && error.kind === 'expired') {
+        const idle = Math.round(
+          (startedAt.getTime() - row.checkedAt.getTime()) / MINUTE,
+        );
+        log.log(
+          `AccessLobby refused a renewal ${idle} minutes after the last check; the person signs in again`,
+        );
         return 'ended';
+      }
       throw error;
     }
   }
