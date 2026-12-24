@@ -1,6 +1,6 @@
 # Tool Tracker launch status
 
-**Target:** 26 December 2026 · **Last updated:** 2026-12-24 12:46 UTC
+**Target:** 26 December 2026 · **Last updated:** 2026-12-24 12:54 UTC
 
 > The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). A scheduled check refreshes it once an hour until launch, which is the most often the scheduler allows. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
 
@@ -40,7 +40,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 ## In progress
 
 - Trying the fix for the two sign-up faults (PR 74) on staging: the server runs it since 12:29, and the test waits for the owner's yes on test accounts
-- A smaller API image, so our builds use less of the shared staging disk
+- Making the new staging address the default in the staging files (PR 78), then bringing `main` up to date
 
 ## Outstanding
 
@@ -82,6 +82,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 | Time (UTC) | Update |
 | --- | --- |
+| 2026-12-24 12:54 | PR 77 merged to `staging` at 12:53 (a996bb5): the API image is about 500 MB smaller. Its staging build follows after CI and is not checked yet |
 | 2026-12-24 12:46 | Both web addresses exist in DNS. Staging moved to https://tooltrack-staging.cetechbpa.com at 12:43 and answers there, on 127f07d. The old staging address has stopped |
 | 2026-12-24 12:38 | Staging runs 127f07d since 12:29, healthy, with no errors in its logs. AccessLobby answered on #344: our planned registration values pass its rules, production keeps its release for the launch, and its hosting maintenance is proposed from 18:45 today, not confirmed. Neither web address exists in DNS yet. ERPNext answered on #117 that it builds nothing on the shared staging server |
 | 2026-12-24 12:29 | PR 76 merged at 12:29, so `main` has everything `staging` has (127f07d). Read the staging logs at 12:06: no errors found. Looked at the production server: enough memory and disk for Tool Tracker, nothing installed yet |
