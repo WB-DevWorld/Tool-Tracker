@@ -14,14 +14,18 @@ What we suggest next, in order of value. These are proposals. Work enters the pl
 
 | No. | Do | Because | Effort | Who decides |
 | --- | --- | --- | --- | --- |
-| R-04 | Add one automated browser journey to CI (sign up, subscription, part payment, record with repeating rows, reload) and an accessibility check on the same pages | [KI-09](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md); would have caught PR 50's fault | Medium | Team |
+| R-04 | Extend the browser journey in CI, which since 24 December covers a first visit with accessibility checks, to a part payment, an approval and a record with repeating rows | [KI-09](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md); would have caught PR 50's fault | Medium | Team |
 | R-05 | Run one shared table of examples against the browser and server rules, then move the rules to a shared package | [KI-08](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md) | Small, then medium | Team |
 | R-06 | Decide what happens to data in the first app, then retire `apps/web`, `/api/v1` and the old release path together | [KI-17 to KI-19](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md) | Medium | **owner** |
 | R-07 | Test every `/api/v2` route with a second workspace, from one list, so that a new route without a test fails | [KI-07](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md) | Medium | Team |
 | R-08 | Make CI finish quickly for document-only changes, use a merge queue, delete merged branches | [KI-13 to KI-15](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md) | Small | **owner** for branch rules |
 | R-09 | Make the quality gate a required check, and ask for a second reader on access, money and stored-data changes | [KI-10](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md) | Small | **owner** |
 | R-10 | Let the staging deployer retry a failed commit a limited number of times | [KI-12](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md) | Small | Team |
-| R-11 | Add a public-safety check like the one in Complicated Storefront | [KI-11](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md) | Small | Team |
+| R-11 | Done in part on 24 December: a public-safety check for documents. Extend it to pull request text | [KI-11](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md) | Small | Team |
+| R-16 | Watch production from outside, and send an alarm when it is down or a backup is late | [KI-25 and KI-26](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md) | Small | **owner** says who is told |
+| R-17 | Generate the API contract from the code and compare it in CI | [KI-23](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md) | Medium | Team |
+| R-18 | Choose a licence or make the repository private | [KI-24](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md) | Small | **owner** |
+| R-19 | Agree a retention period, a privacy notice and what deleting an account does | [KI-27](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md), [assessment](../standards/STANDARDS_ASSESSMENT.md#data-protection) | Small to decide, medium to build | **owner** |
 
 ## When use grows
 

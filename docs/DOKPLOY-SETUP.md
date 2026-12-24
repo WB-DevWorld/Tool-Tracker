@@ -1,5 +1,7 @@
 # Dokploy setup
 
+> HISTORICAL for the current product. This is the first app's release path. The tracker is delivered as described in [operations](operations/OPERATIONS.md).
+
 See [current WB activation gates](handoff/README.md) before using this guide. Treat server settings as requirements to verify.
 
 The owners configure all Dokploy dashboard resources manually. Codex must not create, modify or deploy Dokploy resources through the connector. The official GitHub App is used only for source access; GitHub Actions controls deployment after validation and image publication. Do not enable deployment flags until this procedure and installed-version checks are complete.
@@ -59,7 +61,7 @@ Codex needs afterward: installed Dokploy version, Project/Environment/Compose ID
 
 ## HUMAN ACTION REQUIRED — GitHub configuration
 
-Repository: `WB-DevWorld/Tool-Tracker`, Settings → Environments → staging/production. Approval environments are created by implementation when access permits; verify required reviewers Benjamin and Emmanuel and Prevent self-review. Production/release allow only main; staging only staging. Never create deployment credentials as repository-wide secrets.
+Repository: `WB-DevWorld/Tool-Tracker`, Settings → Environments → staging/production. Approval environments are created by implementation when access permits; verify that the two maintainers are required reviewers and Prevent self-review. Production/release allow only main; staging only staging. Never create deployment credentials as repository-wide secrets.
 
 Each deployment Environment needs variables `DOKPLOY_URL` (HTTPS admin origin), `DOKPLOY_PROJECT_ID`, `DOKPLOY_ENVIRONMENT_ID`, `DOKPLOY_COMPOSE_ID`, `DOKPLOY_VERIFIER_IMAGE`, `WEB_ORIGIN`; and Environment secret `DOKPLOY_API_KEY`. Scope keys to the smallest available project/environment permission. The workflow token reads GitHub branch provenance; it is not the Dokploy GitHub App credential. Actions only patches WEB_IMAGE, API_IMAGE and its three reserved TOOLTRACK_SOURCE_REVISION / TOOLTRACK_COMPOSE_SHA256 / TOOLTRACK_DEPLOYMENT_NONCE fields. All unrelated environment text is preserved. Do not hand-edit those reserved fields or run a concurrent dashboard deployment.
 

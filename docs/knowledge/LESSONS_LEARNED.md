@@ -99,6 +99,11 @@ Each lesson comes from something that happened here. It names the task, the prob
 ### L-026 A test tool that is installed is not a test
 **Task:** accessibility. **Problem:** `axe-core` is a dependency of the tracker, but no test uses it, and the manual keyboard and screen reader check (EA-008) is still open.
 **Do:** wire a tool into CI in the same change that installs it.
+**Since then:** the first-visit browser test has used it in CI since 24 December (PR 71). The screen reader check is still open.
+
+### L-027 A contract nobody compares with the code will drift
+**Task:** knowledge base, 24 December. **Problem:** the API contract was drafted before the server. A week later 23 working operations were missing from it and 11 in it had never been built. No test read it, so nobody knew.
+**Do:** generate a contract from the code, or compare the two in CI. The route list in [API](../architecture/API.md) is now compared on every pull request.
 
 ## Delivery and operations
 
@@ -214,3 +219,7 @@ Each lesson comes from something that happened here. It names the task, the prob
 ### L-078 Documents go stale one merge at a time
 **Task:** this review. **Problem:** six days after PR 18, the README still said any signed-in user could delete public collections, and it did not mention the new frontend at all.
 **Do:** search the documents for the behaviour you changed, in the same pull request.
+
+### L-079 A folder on a computer is an archive until it is compared
+**Task:** knowledge base, 24 December. **Problem:** the owner's project folder held a clone that was behind, several old exports, five identical copies of one file and unique early design notes, all looking equally current.
+**Do:** keep one clone and update it from GitHub. Compare the rest by content, take over what is unique, and label it as an archive. Do not delete it without asking.

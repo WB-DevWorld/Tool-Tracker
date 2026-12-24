@@ -1,0 +1,113 @@
+# Operations
+
+How a change reaches people, how to see what is running, and what to do when something breaks. For the exact server steps, use the page for that server.
+
+| Environment | Runs | State on 2026-12-24 | Server guide |
+| --- | --- | --- | --- |
+| Local | Anything | [Development guide](../engineering/DEVELOPMENT.md) | |
+| Staging | Tracker, API, PostgreSQL | Live, deploys itself from `staging` | [Staging server](../../deploy/staging-server/README.md) |
+| Production | The same stack | **Prepared, not deployed** | [Production kit](../../deploy/production-server/README.md) |
+
+Launch readiness changes daily and is only in [launch status](../handoff/LAUNCH-STATUS.md).
+
+## From change to staging
+
+```mermaid
+flowchart LR
+  B[Branch] --> P[Pull request to staging]
+  P --> C{Three required checks}
+  C -->|green| M[Merge]
+  M --> R[CI again on staging]
+  R -->|CI required passes| S["Server fetches the commit<br/>within 5 minutes"]
+  S --> H{Healthy?}
+  H -->|yes| L[Running]
+  H -->|no| O[Previous version returns]
+```
+
+| Check | Required | What it does |
+| --- | --- | --- |
+| `CI required` | Yes | Types, lint, tests, builds, database, browser journey, container images |
+| `dependencies` | Yes | Known high or critical vulnerabilities |
+| `secrets-and-config` | Yes | Secrets and risky settings in files |
+| Quality gate | No (KI-10) | The ten answers are filled in |
+| GitGuardian | No | Secrets, by an outside service |
+
+Branches must be up to date before merging. No approving review is required by the rules; [the release policy](../DEVELOPMENT-RELEASE-POLICY.md) says which changes need one anyway.
+
+CI after a merge has taken 24 to 46 minutes, then the server needs up to five more plus the build. Until then the change is merged, not deployed.
+
+**Promotion.** `main` is updated from `staging` by a pull request. Production deploys only a commit on `main`, by hand, with the owner's go.
+
+## Two release paths
+
+| Path | For | Use it? |
+| --- | --- | --- |
+| `deploy/staging-server`, `deploy/production-server` | The tracker and API | **Yes** |
+| `deploy/dokploy`, `release.yml`, `deploy-staging.yml`, `deploy-production.yml` | The first app | No new use. Switched off by repository variables |
+
+These pages describe the second path and are HISTORICAL for the current product: [CI/CD architecture](../CI-CD-ARCHITECTURE.md), [deployment runbook](../DEPLOYMENT-RUNBOOK.md), [Dokploy setup](../DOKPLOY-SETUP.md). Their safety reasoning is still worth reading. Retiring the path is [R-06](../knowledge/RECOMMENDATIONS.md).
+
+## See what is running
+
+| Question | Where |
+| --- | --- |
+| Which version? | `.deployed` and `IMAGE_TAG` in the stack's folder on the server |
+| Did the last deploy work? | `deploy.log` there; `build.log` for image builds |
+| What did the app say? | `docker compose logs api` or `tracker` |
+| Is it up? | `GET /api/v1/health` for the API, `/` for the tracker, `/api/auth/get-session` for both together |
+
+What to know about them:
+
+- **The health check only says that the process answers.** It does not test the database (KI-25). Use `/api/auth/get-session` or sign in for a real check.
+- **Logs are only on the server.** They go to the containers' output. Production keeps five files of 10 MB for each. Nothing collects them or sends an alarm (KI-26).
+- **Logs must not hold** passwords, cookies, tokens, pasted text or file contents. Failures of outside services are logged as short codes.
+
+## Routine
+
+| When | Do |
+| --- | --- |
+| Each merge | Confirm that staging took it |
+| Each week | Dependency updates; disk space on the shared server |
+| Before a migration that changes data | Backup, and a test restore |
+| Daily, once in production | The backup job ends with "copied to" |
+| Monthly, once in production | Restore a backup somewhere else and sign in to it |
+| Before touching a shared server | See what else runs there and who plans to deploy ([L-039](../knowledge/LESSONS_LEARNED.md#l-039-shared-servers-need-shared-manners)) |
+
+## When something is wrong
+
+1. **Write down the time and what people see.** Decide who acts and who watches.
+2. **Stop making it worse.** Pause deployment (`systemctl stop` the timer on staging).
+3. **Look:** health, `docker compose ps`, logs, disk space, then the last deployed commit.
+4. **Choose the way back** from the table.
+5. **Check as a person would:** sign in, open an item, save, reload.
+6. **Afterwards:** a test that would have caught it, a line in [lessons](../knowledge/LESSONS_LEARNED.md), and an update to this page if it misled you.
+
+| Trouble | First move |
+| --- | --- |
+| A new version misbehaves | Set the previous `IMAGE_TAG` and `docker compose up -d`, then revert the pull request |
+| Staging does not update | CI on `staging` failed, or that commit failed once and is not tried again (KI-12). A new commit, or remove `.failed` after fixing the cause |
+| The disk is full | Remove our own old images. Never remove another team's |
+| An outside service fails | Empty its setting and restart. The app works without it |
+| Everyone is locked out of sign-in | `TRUST_PROXY` does not match the number of proxies |
+| A credential leaked | Replace it at its source first, then in `.env`, restart, and tell the owner. Removing it from Git is not enough |
+| Someone saw what they should not | Tell the owner at once. Keep the logs. Do not discuss it in this public repository |
+| Data is wrong or missing | Stop writing. Do not repair by hand in the database before a backup |
+
+**Migrations are never reversed.** The previous version must run on the newer database. If it cannot, fix forward or restore.
+
+## Backup and disaster recovery
+
+The method is in [backup and restore](../BACKUP-RESTORE.md); the script is [`backup.sh`](../../deploy/production-server/backup.sh), which dumps, proves that the dump restores, encrypts it and copies it off the server.
+
+| Loss | What brings it back | State |
+| --- | --- | --- |
+| A bad release | Previous images | Rehearsed 23 December |
+| The production database | Last daily backup. Up to a day of work is lost | Rehearsed on a throwaway machine. **Storage off the server does not exist yet** |
+| The whole production server | A new server, the kit, `.env` from safe keeping, the last backup | UNKNOWN: never rehearsed. No target time agreed |
+| Staging | Built again from `staging`. Its data is not backed up | Accepted: test data only |
+| Attached files | DonLoft keeps them. Our backup holds only their identity | Depends on DonLoft |
+| GitHub | Any clone. Every clone holds the whole history | VERIFIED: the owner's computer has one |
+
+Kept outside this repository and needed for recovery: the server's `.env`, the backup passphrase and the domain account. A backup without its passphrase cannot be opened.
+
+RECOMMENDED, for the owner to decide: how much work may be lost and how long recovery may take. Today's design implies one day and a few hours.
