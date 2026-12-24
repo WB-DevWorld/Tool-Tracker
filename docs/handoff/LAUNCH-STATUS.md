@@ -1,6 +1,6 @@
 # Tool Tracker launch status
 
-**Target:** 26 December 2026 · **Last updated:** 2026-12-24 21:47 UTC
+**Target:** 26 December 2026 · **Last updated:** 2026-12-24 22:34 UTC
 
 > The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). A scheduled check refreshes it once an hour until launch, which is the most often the scheduler allows. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
 
@@ -84,6 +84,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 | Time (UTC) | Update |
 | --- | --- |
+| 2026-12-24 22:34 | A last walk through the app as a new visitor found one fault to fix before the install: with AccessLobby as the only sign-in, signing out on a shared device left AccessLobby signed in without saying so. PR 92 fixes the message. PR 91 now carries 81, 87, 90, 92 and the finished install kit as one staging build; all 6 browser tests pass on the result. It is first in line after 00:07 on 25 December, if more than 10 GB stays free. GitHub's machines are shared by all teams tonight, so checks take long |
 | 2026-12-24 21:47 | Staging runs `cbf6e2e` and is healthy, with 9.6 GB free at 21:45. PRs 81, 87 and 90 fit together without conflicts, and our tracker and delivery tests pass on the result. GitHub's checks are waiting for free machines, for other teams' work too. Our build on staging comes after DonLoft, AccessLobby, the CETECH shop, Matlao and Medusa, and only with enough space |
 | 2026-12-24 21:44 | PR 89 is in `main`. The live install is rehearsed from start to finish on a throwaway machine, with backups to both a Storage Box type server and an S3 bucket, so it can start as soon as the owner chooses the storage. The owner asked for all pending pull requests to be merged tonight: 81, 87 and 90 go into staging as one build when our turn comes. 6, 39 and 40 stay open because their checks fail |
 | 2026-12-24 21:18 | PR 86 has been live on staging since 21:17: AccessLobby sign-ins renew earlier while someone works, and the welcome address no longer signs a person out. The earlier renewal has not been watched with the real AccessLobby yet. All teams report their staging apps back. Staging has 10.5 GB free after two teams moved backups to the new disk. This update brings PR 86 to `main`. We build nothing more on staging before the launch unless it is a launch fix, so PRs 81 and 87 wait until after it |
