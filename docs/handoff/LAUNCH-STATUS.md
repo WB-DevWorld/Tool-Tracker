@@ -1,12 +1,12 @@
 # Tool Tracker launch status
 
-**Target:** 26 December 2026 · **Last updated:** 2026-12-24 18:37 UTC
+**Target:** 26 December 2026 · **Last updated:** 2026-12-24 18:40 UTC
 
 > The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). A scheduled check refreshes it once an hour until launch, which is the most often the scheduler allows. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
 
 ## Readiness
 
-**Not ready for production yet.** The app works for real accounts and its tests pass. The owner chose on 23 December to launch on the production server. Its address, `tooltrack.cetechbpa.com`, exists since 24 December. Off-server backups are still needed first. On the same day the owner decided that Tool Tracker should use AccessLobby for sign-in. That works on staging with the real AccessLobby since 13:04 UTC on 24 December, beside our own sign-in. Renewing a 15-minute sign-in, which production needs, is still to be tested.
+**Not ready for production yet.** The app works for real accounts and its tests pass. The owner chose on 23 December to launch on the production server. Its address, `tooltrack.cetechbpa.com`, exists since 24 December. Off-server backups are still needed first. On the same day the owner decided that Tool Tracker should use AccessLobby for sign-in. That works on staging with the real AccessLobby since 13:04 UTC on 24 December, beside our own sign-in. Renewing a 15-minute sign-in, which production needs, passed there at 18:39.
 
 | Area | State |
 | --- | --- |
@@ -39,14 +39,13 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 ## In progress
 
-- PR 78 is merged: the new staging address is the default, and staging uses the same 15-minute sign-ins as production. The staging server runs both since 14:09, and the owner's renewal test is still to come
+- PR 78 is merged: the new staging address is the default, and staging uses the same 15-minute sign-ins as production. The staging server runs both since 14:09. The renewal test passed at 18:39
 - PR 79 is merged: signing in right after signing out everywhere. Not checked on staging yet
 
 ## Outstanding
 
 - Merge PR 86 after the maintenance: sign-ins renew earlier, and opening the welcome address no longer signs people out
 - Start the phone alarm that watches the live site, once production is installed (`deploy/alarm`)
-- Test the renewal of a 15-minute AccessLobby sign-in on staging, once PR 78 is live
 - Our own password reset is not going ahead, because AccessLobby handles recovery
 - Delete an account and its data from inside the app
 - A person's keyboard and screen reader check (EA-008)
@@ -85,6 +84,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 | Time (UTC) | Update |
 | --- | --- |
+| 2026-12-24 18:40 | The renewal test passed on staging with the real AccessLobby: signed in at 18:12, renewed at 18:39, the same session. Before the production install we still need the maintenance to finish and backup storage. AccessLobby sign-in there also needs its own registration |
 | 2026-12-24 18:37 | ERPNext plans nothing on the shared production server on 25 or 26 December, so that window is open for our install. A new renewal test is under way: signed in at 18:15, reload planned before 18:38. PR 86, a sign-in fix, has passed its checks and waits until after the maintenance. The shared staging server had 8.9 GB free at 18:06 |
 | 2026-12-24 17:38 | PR 85 merged at 17:38, so `main` (c096e8c) has everything `staging` has, plus the alarm. Staging runs e91e2c9, healthy, with 9.0 GB free. We asked on #117 whether other work is planned on the production server on 25 or 26 December |
 | 2026-12-24 17:37 | PR 85 brings `main` up to date and adds the phone alarm; its checks are running. AccessLobby confirms that a sign-in without "Keep me signed in" can go 30 minutes without a renewal, and 10 hours in total. Medusa reports that Matlao's opening moved to 28 December. Our own target stays 26 December |
