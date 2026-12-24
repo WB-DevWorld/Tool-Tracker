@@ -24,7 +24,9 @@ READ_ONLY = {
     ("system", "df"),
 }
 LEVELS = [(95, "critical"), (90, "urgent"), (80, "act"), (70, "watch"), (0, "ok")]
-PROJECT_KEYS = {"images", "compose", "keep", "locks", "references"}
+PROJECT_KEYS = {"images", "compose", "keep", "locks", "references", "healthy"}
+SETTLE_MINUTES = 30  # after a new container, a release may still be going on or back
+QUIET_DAYS = 30
 POLICY_KEYS = {"environment", "min_age_hours", "cache_limit_gb", "projects"}
 COMPOSE_LABEL = "com.docker.compose.project"
 KEEP_LABEL = "cetech.storage.keep"  # agreed between the teams that share the servers
@@ -81,10 +83,10 @@ def load_policy(path):
     check(not set(policy) - POLICY_KEYS, f"unknown setting {sorted(set(policy) - POLICY_KEYS)}")
     check(policy.get("environment") in ("development", "staging", "production"),
           "environment must be development, staging or production")
-    policy.setdefault("min_age_hours", 48)
+    policy.setdefault("min_age_hours", 72)
     policy.setdefault("cache_limit_gb", None)
-    check(isinstance(policy["min_age_hours"], (int, float)) and policy["min_age_hours"] >= 24,
-          "min_age_hours must be 24 or more")
+    check(isinstance(policy["min_age_hours"], (int, float)) and policy["min_age_hours"] >= 72,
+          "min_age_hours must be 72 or more")
     check(isinstance(policy.get("projects"), dict), "projects must be an object")
     for name, project in policy["projects"].items():
         check(isinstance(project, dict), f"{name} must be an object")
@@ -94,8 +96,9 @@ def load_policy(path):
         for pattern in project["images"] + project["compose"]:
             check(isinstance(pattern, str) and re.match(r"[a-z0-9]", pattern),
                   f"{name}: a name must start with a letter or digit, not a wildcard")
-        check(isinstance(project.setdefault("keep", 3), int) and project["keep"] >= 2,
-              f"{name}: keep must be 2 or more")
+        check(isinstance(project.setdefault("keep", 3), int) and project["keep"] >= 3,
+              f"{name}: keep must be 3 or more")
+        check(str(project.setdefault("healthy", None) or "/").startswith("/"), f"{name}: healthy needs a full path")
         for index, lock in enumerate(project["locks"]):
             lock = {"path": lock} if isinstance(lock, str) else lock
             check(isinstance(lock, dict) and str(lock.get("path", "")).startswith("/")
@@ -148,6 +151,17 @@ def reference_values(project):
     return values, None
 
 
+def healthy_releases(project):
+    """The project's healthy releases, oldest first: one line each, written after its health check."""
+    if not project["healthy"]:
+        return [], "it keeps no record of healthy releases"
+    try:
+        with open(project["healthy"], encoding="utf-8") as file:
+            return [set(line.split()) for line in file if line.strip()], None
+    except (OSError, UnicodeError):
+        return [], "its record of healthy releases cannot be read"
+
+
 def build_running(proc):
     """True when any Docker client on the server is building or deploying."""
     busy = {"build", "bake", "--build", "up", "pull", "push", "load"}
@@ -171,7 +185,7 @@ def inspect_many(kind, ids, template):
 
 # Templates name the fields they need, so environment values, commands and
 # other places where secrets live never enter this program.
-CONTAINER = ('{"id":{{json .Id}},"name":{{json .Name}},"image":{{json .Image}},"state":{{json .State.Status}},'
+CONTAINER = ('{"id":{{json .Id}},"name":{{json .Name}},"image":{{json .Image}},"state":{{json .State.Status}},"created":{{json .Created}},'
              '"project":{{json (index .Config.Labels "' + COMPOSE_LABEL + '")}},"log":{{json .LogPath}},'
              '"log_limit":{{json (index .HostConfig.LogConfig.Config "max-size")}},'
              '"volumes":[{{range .Mounts}}{{if eq .Type "volume"}}{{json .Name}},{{end}}{{end}}null]}')
@@ -208,11 +222,14 @@ def steady(read):
 
 def activity(policy, proc):
     """What must not be disturbed right now. Read at the start and the end."""
-    holds, named = {}, {}
+    holds, named, healthy = {}, {}, {}
     building = build_running(proc)
     for name, project in policy["projects"].items():
         reasons = [state for state in (lock_state(lock, proc) for lock in project["locks"]) if state]
         named[name], problem = reference_values(project)
+        if problem:
+            reasons.append(problem)
+        healthy[name], problem = healthy_releases(project)
         if problem:
             reasons.append(problem)
         if building:
@@ -220,7 +237,7 @@ def activity(policy, proc):
         if reasons:
             holds[name] = reasons[0]
     found = steady(containers)
-    return {"holds": holds, "named": named, "containers": found, "building": building,
+    return {"holds": holds, "named": named, "healthy": healthy, "containers": found, "building": building,
             "services": steady(service_images)}
 
 
@@ -279,24 +296,40 @@ def decide(images, policy, moments, unused_since, now):
     running = {row["image"] for moment in moments for row in moment["containers"] if row["state"] == "running"}
     services = set().union(*(moment["services"] for moment in moments))
     building = any(moment["building"] for moment in moments)
+    # A container without a readable date counts as new.
+    settling = any(now - (seconds(row["created"]) or now) < SETTLE_MINUTES * 60 for moment in moments for row in moment["containers"])
     newest = {}
     for image in images:
+        image.setdefault("arrived", max(image["created"], image["tagged"]))
         image["owner"], image["doubt"] = owner_of(image, policy)
         if image["owner"]:
             for name in {repository(ref) for ref in image["refs"]} or {""}:
                 newest.setdefault((image["owner"], name), []).append(image)
-    kept = set()
+    kept, unproven = set(), set()
     for (owner, _), group in newest.items():
-        # By arrival on this server: a version can be pulled or rebuilt long
-        # after its creation date. Counting starts at the version that runs, so
-        # newer ones that failed or wait never take the place of the way back.
-        arrival = {image["id"]: max(image["created"], image["tagged"]) for image in group}
-        live = [arrival[image["id"]] for image in group if image["id"] in running]
-        order = sorted(arrival.values(), reverse=True)
-        start = order.index(max(live)) if live else 0
-        oldest = order[start:start + policy["projects"][owner]["keep"]][-1]
-        # Versions that tie with the last one stay too.
-        kept |= {id_ for id_, time_ in arrival.items() if time_ >= oldest}
+        keep = policy["projects"][owner]["keep"]
+        # By arrival on this server, since a version can be pulled or rebuilt
+        # long after its creation date, and by that date as well, since a second
+        # tag makes an old version look new. Either order can only add versions.
+        # Counting starts at the version that runs, so newer ones that failed or
+        # wait never take the place of the way back.
+        for order_by in ("arrived", "created"):
+            live = [image[order_by] for image in group if image["id"] in running]
+            order = sorted((image[order_by] for image in group), reverse=True)
+            start = order.index(max(live)) if live else 0
+            oldest = order[start:start + keep][-1]
+            # Versions that tie with the last one stay too.
+            kept |= {image["id"] for image in group if image[order_by] >= oldest}
+        # Dates cannot tell a failed release from a good one; the record can.
+        for moment in moments:
+            releases = []
+            for line in reversed(moment["healthy"].get(owner, [])):
+                release = {image["id"] for image in group if is_named(image, line)}
+                if release and release not in releases:
+                    releases.append(release)
+            if len(releases) < keep:
+                unproven |= {image["id"] for image in group}
+            kept |= set().union(*releases[:keep])
     for image in images:
         owner = image["owner"]
         image["unused_since"] = unused_since.get(image["id"], now)
@@ -316,14 +349,20 @@ def decide(images, policy, moments, unused_since, now):
             decision, reason = "protected", hold or "a build is running"
         elif image["id"] in kept:
             decision, reason = "protected", f"one of the {policy['projects'][owner]['keep']} versions to go back to, or newer"
+        elif image["id"] in unproven:
+            decision, reason = "protected", f"fewer than {policy['projects'][owner]['keep']} healthy versions of it are on record here"
+        elif not image["copy"].startswith("claimed"):
+            decision, reason = "protected", "no copy off this server is known"
         elif not image["created"]:
             decision, reason = "protected", "its age is unknown"
         elif fresh < policy["min_age_hours"] * 3600:
             decision, reason = "waiting", f"new or unused for less than {policy['min_age_hours']} hours"
+        elif settling:
+            decision, reason = "waiting", f"a container was created less than {SETTLE_MINUTES} minutes ago"
         elif policy["environment"] == "production":
             decision, reason = "needs approval", "unused, but production needs a person's approval"
         else:
-            decision, reason = "candidate", "unused, old enough, and newer versions are kept"
+            decision, reason = "candidate", "unused, old enough, and newer versions are kept; check its copy elsewhere first"
         image["decision"], image["reason"] = decision, reason
     return images
 
@@ -375,6 +414,7 @@ def build_report(policy, options):
     latest = os.path.join(options.state, "latest.json")
     before = previous_report(latest)
     unused_since = {row["id"]: row["unused_since"] for row in before.get("images", []) if row["unused_since"]}
+    arrived = {row["id"]: row["arrived"] for row in before.get("images", []) if row.get("arrived")}
     first = activity(policy, options.proc)
     usage = json.loads(docker("system", "df", "-v", "--format",
                               '{"Images":{{json .Images}},"Volumes":{{json .Volumes}},"BuildCache":{{json .BuildCache}}}'))
@@ -384,7 +424,12 @@ def build_report(policy, options):
     cache = usage["BuildCache"] or []
     in_use = sum(str(row.get("InUse")).lower() == "true" for row in cache)
     first["building"] = first["building"] or in_use > 0
+    for image in images:
+        # The first sight counts: a tag added later does not make a version new.
+        image["arrived"] = arrived.get(image["id"]) or max(image["created"], image["tagged"])
     images = decide(images, policy, [first, second], unused_since, started)
+    latest_of = {name: max((image["arrived"] for image in images if image["owner"] == name), default=0) for name in policy["projects"]}
+    quiet = sorted(name for name, last in latest_of.items() if started - last > QUIET_DAYS * 24 * 3600)
 
     attached = {name for moment in (first, second) for row in moment["containers"] for name in row["volumes"] if name}
     volumes = [{"name": row["Name"], "bytes": size(row.get("Size")), "attached": row["Name"] in attached,
@@ -403,7 +448,7 @@ def build_report(policy, options):
         "time": datetime.fromtimestamp(started, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "environment": policy["environment"], "mode": "report only, nothing removed", "disk": disk,
         "used_since_last": disk["used"] - before["disk"]["used"] if before else None,
-        "holds": {**first["holds"], **second["holds"]}, "totals": totals,
+        "holds": {**first["holds"], **second["holds"]}, "totals": totals, "quiet": quiet,
         "cache": {"bytes": cache_total, "in_use": in_use,
                   "over_limit": max(0, cache_total - int(limit * 1000 ** 3)) if limit else None},
         "logs": {"bytes": sum(row["bytes"] for row in logs), "without_limit": sum(not row["limited"] for row in logs)},
@@ -440,6 +485,8 @@ def summary(report):
     lines.append(f"Volumes: {len(report['volumes'])}, {gb(report['volume_bytes'])}, all protected")
     lines.append(f"Build cache {gb(report['cache']['bytes'])}; container logs {gb(report['logs']['bytes'])}, "
                  f"{report['logs']['without_limit']} containers without a limit")
+    if report["quiet"]:
+        lines.append(f"No new version for {QUIET_DAYS} days: {', '.join(report['quiet'])}")
     lines += [f"On hold: {name}: {reason}" for name, reason in sorted(report["holds"].items())]
     return "\n".join(lines)
 

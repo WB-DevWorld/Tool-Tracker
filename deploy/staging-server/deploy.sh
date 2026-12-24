@@ -85,6 +85,9 @@ healthy() {
   done
   return 1
 }
+# One line for each release that passed its health check. The storage report
+# reads it to know which versions can be gone back to.
+record() { echo "$(date -u +%FT%TZ) $1" >>"$STACK/.healthy"; }
 
 # Older commits have no compose file of their own: keep the current one.
 next_compose="$STACK/src-next/deploy/staging-server/compose.yaml"
@@ -93,15 +96,21 @@ if switch "$tag" "$next_compose" && healthy; then
   echo "$head" >"$STACK/.deployed"
   rm -f "$STACK/.failed"
   rm -rf "$STACK/src" && mv "$STACK/src-next" "$STACK/src"
+  record "$tag"
   log "deployed $tag"
-  # Keep the running images and the previous ones; drop older builds.
+  # Keep the running images and the last two healthy releases before them.
+  keep=$(tac "$STACK/.healthy" | awk '!seen[$2]++ { print $2 }' | head -n 3)
+  # Until three are on record, remove nothing.
+  [ "$(wc -l <<<"$keep")" -eq 3 ] || exit 0
   for kind in api tracker; do
-    docker images "tooltrack-v03-$kind" --format '{{.Tag}}' |
-      grep -v -e "^$tag\$" -e "^$previous\$" | xargs -r -I{} docker image rm "tooltrack-v03-$kind:{}" >/dev/null 2>&1 || true
+    docker images "tooltrack-v03-$kind" --format '{{.Tag}}' | grep -vxF -e "$keep" -e "$previous" -e '<none>' |
+      while read -r old; do
+        docker image rm "tooltrack-v03-$kind:$old" >/dev/null 2>&1 || log "could not remove tooltrack-v03-$kind:$old"
+      done || true
   done
 else
   log "health check failed for $tag; rolling back to $previous"
   echo "$head" >"$STACK/.failed"
-  switch "$previous" compose.previous.yaml && healthy && log "rolled back to $previous" || log "ROLLBACK FAILED: check the stack"
+  switch "$previous" compose.previous.yaml && healthy && record "$previous" && log "rolled back to $previous" || log "ROLLBACK FAILED: check the stack"
   exit 1
 fi

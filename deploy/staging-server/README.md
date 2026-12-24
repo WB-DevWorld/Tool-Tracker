@@ -9,6 +9,7 @@ A systemd timer runs `deploy.sh` every 5 minutes. The script:
 3. Clones the commit, builds `tooltrack-v03-api:<sha>` and `tooltrack-v03-tracker:<sha>` on the server, and installs this folder's `compose.yaml`.
 4. Starts the new version, then checks both health checks, the page through Traefik, and `/api/auth/get-session` through the tracker's proxy.
 5. If any check fails, rolls back to the previous images and compose file. It then skips that commit until a newer one arrives.
+6. After a healthy release, adds a line to `.healthy` and keeps the running images and the last two healthy releases before them. It removes nothing until three are on record, and logs what it could not remove.
 
 It needs no GitHub token or deploy key, because the repository and its check results are public. Production is never touched.
 
@@ -17,6 +18,7 @@ It needs no GitHub token or deploy key, because the repository and its check res
 - Deploy now: `systemctl start tooltrack-v03-staging-deploy.service`
 - Pause deploys: `systemctl stop tooltrack-v03-staging-deploy.timer`
 - Roll back by hand: set `IMAGE_TAG=<previous sha>` in `.env`, then run `docker compose up -d`.
+- `deploy.sh` is installed by hand, so a merged change to it does nothing until someone installs it (step 3 below).
 - Secrets live only in `.env` (mode 600) on the server: database password, Better Auth secret and, once email is set up, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` and `MAIL_FROM`. After changing them, run `docker compose up -d`.
 
 ## Move to another address

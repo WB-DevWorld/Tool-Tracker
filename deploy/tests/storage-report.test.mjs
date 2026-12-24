@@ -39,10 +39,12 @@ else: sys.exit("not a read-only command: " + " ".join(args))
 `;
 
 const stamp = hours => new Date(Date.now() - hours * HOUR).toISOString();
+// Every image has a copy in a registry, unless a test says otherwise.
+const away = tag => (tag.includes('/') ? tag : `ghcr.io/team/${tag}`).replace(/:[^:/]*$/, '');
 const image = (id, tag, hours, extra = {}) =>
-  ({ id, tags: tag ? [tag] : null, digests: null, created: stamp(hours), tagged: stamp(hours), bytes: 5e8, labels: null, ...extra });
+  ({ id, tags: tag ? [tag] : null, digests: tag ? [`${away(tag)}@${id}`] : null, created: stamp(hours), tagged: stamp(hours), bytes: 5e8, labels: null, ...extra });
 const container = (id, imageId, extra = {}) =>
-  ({ id, name: `/${id}`, image: imageId, state: 'running', project: 'shop', log: '', log_limit: '', volumes: [null], ...extra });
+  ({ id, name: `/${id}`, image: imageId, state: 'running', created: stamp(500), project: 'shop', log: '', log_limit: '', volumes: [null], ...extra });
 
 let count = 0;
 function setup(docker = {}, project = {}, policy = {}) {
@@ -53,6 +55,7 @@ function setup(docker = {}, project = {}, policy = {}) {
   writeFileSync(join(here, 'proc/locks'), '');
   writeFileSync(join(here, 'deploy.lock'), '');
   writeFileSync(join(here, '.env'), 'UNRELATED=do-not-show\nIMAGE_TAG=v6\n');
+  writeFileSync(join(here, 'healthy'), [1, 2, 3, 4, 5, 6].map(n => `2026-01-0${n}T00:00:00Z v${n}\n`).join(''));
   const images = docker.images ?? [6, 5, 4, 3, 2, 1].map(n => image(`sha256:shop${n}`, `shop:v${n}`, 1000 - n * 100));
   const data = { containers: [container('web', 'sha256:shop6')], ...docker, images };
   writeFileSync(join(here, 'docker.json'), JSON.stringify(data));
@@ -62,9 +65,9 @@ function setup(docker = {}, project = {}, policy = {}) {
   writeFileSync(join(here, 'policy.json'), JSON.stringify({
     environment: 'staging',
     projects: {
-      shop: { images: ['shop'], compose: ['shop'], keep: 3, locks: [join(here, 'deploy.lock')],
+      shop: { images: ['shop', 'ghcr.io/team/shop'], healthy: join(here, 'healthy'), compose: ['shop'], keep: 3, locks: [join(here, 'deploy.lock')],
         references: [{ file: join(here, '.env'), keys: ['IMAGE_TAG'] }], ...project },
-      other: { images: ['other', 'registry.example.com:5000/team/*'], compose: ['other'] },
+      other: { images: ['other', 'ghcr.io/team/other', 'registry.example.com:5000/team/*'], healthy: join(here, 'healthy'), compose: ['other'] },
     },
     ...policy,
   }));
@@ -95,11 +98,76 @@ test('an ordinary day: only old, unused versions beyond the newest three are pro
 
 test('the newest versions are the last to arrive, to the fraction of a second, and ties are kept', () => {
   const at = (n, time) => image(`sha256:shop${n}`, `shop:v${n}`, 900, { created: `2026-01-01T00:00:0${time}Z`, tagged: `2026-01-01T00:00:0${time}Z` });
-  const run = images => proposed(report({ images, containers: [] }, { keep: 2, references: [] }).decisions);
-  assert.deepEqual(run([at(1, '1.100'), at(3, '1.300'), at(2, '1.200')]), ['shop1']);
-  assert.deepEqual(run([at(1, '1.1'), at(2, '1.1'), at(3, '2')]), []);
+  const run = images => proposed(report({ images, containers: [] }, { references: [] }).decisions);
+  assert.deepEqual(run([at(1, '1.100'), at(3, '1.300'), at(2, '1.200'), at(4, '1.400')]), ['shop1']);
+  assert.deepEqual(run([at(1, '1.1'), at(2, '1.1'), at(3, '2'), at(4, '3')]), []);
   // Created long ago, but pulled after the others.
-  assert.deepEqual(run([{ ...at(1, '1'), tagged: '2026-01-02T00:00:00Z' }, at(2, '2'), at(3, '3')]), ['shop2']);
+  assert.deepEqual(run([{ ...at(1, '1'), tagged: '2026-01-02T00:00:00Z' }, at(2, '2'), at(3, '3'), at(4, '4'), at(5, '5')]), ['shop2']);
+});
+
+// A case from the ERPNext team: Docker's tag time changes with every new tag.
+test('a second tag on an old version never takes the place of a version to go back to', () => {
+  const six = tagged => [6, 5, 4, 3, 2, 1].map(n => image(`sha256:shop${n}`, `shop:v${n}`, 1000 - n * 100, n === 1 ? { tagged: stamp(tagged) } : {}));
+  // The record is not what protects release 4 here: it names other releases as well.
+  const lines = ['v4', 'v1', 'v2', 'v3'];
+  for (const tagged of [401, 100]) {
+    const run = setup({ images: six(tagged) });
+    writeFileSync(join(run.here, 'healthy'), lines.join('\n'));
+    assert.equal(run.run().status, 0);
+    const kept = Object.fromEntries(run.latest().images.map(row => [row.id.slice(7), row.decision]));
+    assert.equal(kept.shop4, 'protected');
+  }
+  // Seen before the second tag: the first arrival counts.
+  const again = setup({ images: six(100) });
+  const state = join(again.here, 'state/latest.json');
+  const before = JSON.parse(readFileSync(state, 'utf8'));
+  for (const row of before.images) row.arrived = (Date.now() - (1000 - Number(row.id.slice(-1)) * 100) * HOUR) / 1000;
+  writeFileSync(state, JSON.stringify(before));
+  assert.equal(again.run().status, 0);
+  assert.deepEqual(again.latest().images.filter(row => row.decision === 'candidate').map(row => row.id.slice(7)).sort(), ['shop1', 'shop2', 'shop3']);
+});
+
+test('the last healthy releases stay, and without a record of them everything stays', () => {
+  const with_ = (lines, docker) => {
+    const run = setup(docker, { references: [] });
+    writeFileSync(join(run.here, 'healthy'), lines.join('\n'));
+    assert.equal(run.run().status, 0);
+    return Object.fromEntries(run.latest().images.map(row => [row.id.slice(7), row]));
+  };
+  // 6 runs but never became healthy, like 5, 4 and 3: 2, 1 and 0 were the last good ones.
+  const seven = [6, 5, 4, 3, 2, 1, 0].map(n => image(`sha256:shop${n}`, `shop:v${n}`, 1000 - n * 100));
+  assert.deepEqual(proposed(with_(['x v0', 'x v1', 'x v2'], { images: seven })), ['shop3']);
+  // Going back to a release counts it once, as the newest.
+  assert.deepEqual(proposed(with_(['v1', 'v2', 'v3', 'v4', 'v3'], {})), ['shop1']);
+  // Two are not enough to know the way back, however often they are written.
+  const few = with_(['v5', 'v6', 'v5', 'v6'], {});
+  assert.deepEqual(proposed(few), []);
+  assert.equal(few.shop1.reason, 'fewer than 3 healthy versions of it are on record here');
+  assert.deepEqual(proposed(with_([], {})), []);
+  for (const healthy of [undefined, '/no/such/file']) assert.deepEqual(proposed(report({}, { healthy }).decisions), []);
+});
+
+test('an image with no known copy off the server stays', () => {
+  const images = digests => [6, 5, 4, 3, 2, 1].map(n => image(`sha256:shop${n}`, `shop:v${n}`, 1000 - n * 100, n < 3 ? { digests } : {}));
+  assert.deepEqual(proposed(report({ images: images(null) }).decisions), ['shop3']);
+  assert.deepEqual(proposed(report({ images: images(['shop@sha256:abc']) }).decisions), ['shop3']);
+});
+
+test('nothing is proposed within 30 minutes of a new container', () => {
+  const containers = created => [container('web', 'sha256:shop6'), container('new', 'sha256:shop6', { created })];
+  assert.equal(proposed(report({ containers: containers(stamp(0.6)) }).decisions).length, 3);
+  for (const created of [stamp(0.4), '']) {
+    const { decisions } = report({ containers: containers(created) });
+    assert.deepEqual(proposed(decisions), []);
+    assert.equal(decisions.shop1.decision, 'waiting');
+  }
+});
+
+test('teams without a new version for 30 days are listed', () => {
+  const others = [image('sha256:other1', 'other:v1', 31 * 24)];
+  const { latest, output } = report({ images: [image('sha256:shop6', 'shop:v6', 29 * 24), ...others] });
+  assert.deepEqual(latest.quiet, ['other']);
+  assert.match(output, /No new version for 30 days: other/);
 });
 
 // A case from the Matlao team: ours counted the newest versions by date alone.
@@ -125,6 +193,29 @@ test('a digest is not taken for a copy elsewhere', () => {
 
 test('our own deployment never clears the build cache that every team shares', () => {
   assert.doesNotMatch(readFileSync(new URL('../staging-server/deploy.sh', import.meta.url), 'utf8'), /prune/);
+});
+
+test('our own deployment keeps the running release and two healthy ones, and says what it could not remove', () => {
+  const deploy = readFileSync(new URL('../staging-server/deploy.sh', import.meta.url), 'utf8');
+  const part = (from, to) => deploy.slice(deploy.indexOf(from), deploy.indexOf(to, deploy.indexOf(from)));
+  const run = (healthy, tag) => {
+    const here = mkdtempSync(join(root, 'deploy-'));
+    if (healthy) writeFileSync(join(here, '.healthy'), healthy.map(name => `2026-01-01T00:00:00Z ${name}\n`).join(''));
+    const done = spawnSync('bash', ['-c', `set -euo pipefail
+STACK="$1"; tag="$2"; previous=p; log() { echo "LOG $*"; }
+docker() { if [ "$1" = images ]; then printf '%s\\n' a b c d e p new '<none>'; else echo "$3" >>"$STACK/removed"; [ "$3" != tooltrack-v03-api:a ]; fi; }
+${part('record() {', '\n')}
+${part('  record "$tag"', 'else\n  log "health check failed')}`, 'bash', here, tag], { encoding: 'utf8' });
+    assert.equal(done.status, 0, done.stderr);
+    const removed = join(here, 'removed');
+    return { out: done.stdout, removed: existsSync(removed) ? readFileSync(removed, 'utf8').trim().split('\n') : [] };
+  };
+  const { out, removed } = run(['a', 'b', 'c', 'd', 'd'], 'new');
+  assert.deepEqual(removed, ['a', 'b', 'e'].flatMap(name => [`tooltrack-v03-api:${name}`]).concat(['a', 'b', 'e'].map(name => `tooltrack-v03-tracker:${name}`)));
+  assert.match(out, /LOG could not remove tooltrack-v03-api:a\n/);
+  // Until three healthy releases are on record, nothing goes.
+  assert.deepEqual(run(null, 'new').removed, []);
+  assert.deepEqual(run(['c', 'c'], 'new').removed, []);
 });
 
 test('the label that teams agreed on keeps an image, and is never needed to keep one', () => {
@@ -177,8 +268,7 @@ test('3. active builds and deployment dependencies are protected', () => {
   assert.equal(process_.latest().totals.candidate, undefined);
   assert.deepEqual(proposed(report({ cache: [{ Size: '1GB', InUse: 'true' }] }).decisions), []);
   // Something built or pulled just now, however old the image itself is.
-  const fresh = report({ containers: [], images: [1, 2, 3].map(n => image(`sha256:shop${n}`, `shop:v${n}`, 900, { tagged: stamp(5 - n) })) },
-    { keep: 2, references: [] });
+  const fresh = report({ containers: [], images: [1, 2, 3, 4].map(n => image(`sha256:shop${n}`, `shop:v${n}`, 900 - n, { tagged: stamp(5 - n) })) }, { references: [] });
   assert.equal(fresh.decisions.shop1.decision, 'waiting');
 });
 
@@ -195,7 +285,7 @@ test('5. user-owned data cannot be proposed: whatever the policy does not know i
   assert.deepEqual(proposed(decisions), []);
   for (const row of Object.values(decisions)) assert.equal(row.reason, 'no known owner');
   // A rule wide enough to claim everything is refused, as is any unknown setting.
-  for (const [project, policy] of [[{ images: ['*'] }], [{ images: ['?hop'] }], [{ keep: 1 }], [{ volumes: ['*'] }], [{}, { min_age_hours: 1 }],
+  for (const [project, policy] of [[{ images: ['*'] }], [{ images: ['?hop'] }], [{ keep: 2 }], [{ volumes: ['*'] }], [{}, { min_age_hours: 71 }],
     [{}, { delete: true }], [{}, { environment: 'live' }]]) {
     const run = setup({}, project, policy);
     const done = run.run();
@@ -307,24 +397,27 @@ test('on a real Docker, carrying out the proposal leaves the application, its da
     const build = version => spawnSync('docker', ['build', '--progress=plain', '-t', `${name}:v${version}`, '--build-arg', `VERSION=${version}`, '-'], {
       encoding: 'utf8', input: 'FROM alpine:3.22\nRUN echo shared > /shared\nARG VERSION\nRUN echo $VERSION > /version\n' });
     const policy = join(here, 'policy.json');
-    writeFileSync(policy, JSON.stringify({ environment: 'development', projects: { mine: { images: [name], keep: 2 } } }));
-    // The same script with its clock moved on, since nothing here is 48 hours old.
+    writeFileSync(policy, JSON.stringify({ environment: 'development', projects: { mine: { images: [name], healthy: join(here, 'healthy') } } }));
+    writeFileSync(join(here, 'healthy'), 'v1\nv2\nv3\nv4\nv5\n');
+    // The same script with its clock moved on, since nothing here is 72 hours old,
+    // and with a copy elsewhere assumed, since nothing here was ever sent to a registry.
     const run = hours => execFileSync('python3', ['-B', '-c', `import sys, time
 sys.path.insert(0, sys.argv.pop(1)); import storage_report
+storage_report.copy_of = lambda digests: 'claimed by this test'
 real = time.time; storage_report.time.time = lambda: real() + ${hours} * 3600
 sys.exit(storage_report.main())`, folder, '--policy', policy, '--state', join(here, 'state')], { encoding: 'utf8' });
     const mine = () => JSON.parse(readFileSync(join(here, 'state/latest.json'), 'utf8')).images.filter(row => row.refs.some(ref => ref.startsWith(name)));
     const state = () => docker('container', 'inspect', name, '--format', '{{.Id}} {{.State.StartedAt}} {{.State.Status}} {{.RestartCount}}');
     const data = () => docker('exec', name, 'sha256sum', '/data/file');
     try {
-      for (const version of [1, 2, 3, 4, 5]) assert.equal(build(version).status, 0);
-      docker('run', '-d', '--name', name, '-v', `${name}:/data`, `${name}:v4`, 'sh', '-c', 'echo precious > /data/file; exec sleep 600');
+      for (const version of [1, 2, 3, 4, 5, 6]) assert.equal(build(version).status, 0);
+      docker('run', '-d', '--name', name, '-v', `${name}:/data`, `${name}:v5`, 'sh', '-c', 'echo precious > /data/file; exec sleep 600');
       docker('volume', 'create', `${name}-unattached`);
       while (!docker('exec', name, 'ls', '/data')) { /* the file is being written */ }
       const before = [state(), data()];
       run(0);
       assert.ok(mine().every(row => row.decision !== 'candidate'));
-      run(60);
+      run(80);
       const candidates = mine().filter(row => row.decision === 'candidate');
       assert.deepEqual(candidates.flatMap(row => row.refs.filter(ref => ref.includes(':v'))).sort(), [`${name}:v1`, `${name}:v2`]);
       assert.deepEqual([state(), data()], before);
@@ -334,12 +427,12 @@ sys.exit(storage_report.main())`, folder, '--policy', policy, '--state', join(he
       assert.ok(docker('volume', 'ls', '-q').includes(`${name}-unattached`));
       // The way back still starts.
       docker('run', '--rm', `${name}:v3`, 'true');
-      const again = build(6);
+      const again = build(7);
       assert.equal(again.status, 0);
       assert.match(again.stderr, /CACHED/);
     } finally {
       spawnSync('docker', ['rm', '-f', name]);
       spawnSync('docker', ['volume', 'rm', name, `${name}-unattached`]);
-      spawnSync('docker', ['image', 'rm', ...[1, 2, 3, 4, 5, 6].map(version => `${name}:v${version}`)]);
+      spawnSync('docker', ['image', 'rm', ...[1, 2, 3, 4, 5, 6, 7].map(version => `${name}:v${version}`)]);
     }
   });

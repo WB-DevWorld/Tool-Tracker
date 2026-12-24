@@ -10,12 +10,14 @@ Every image gets one decision and a reason. The first rule that applies wins, an
 
 | Decision | When |
 | --- | --- |
-| Protected | A container uses it, running or stopped; a Docker service runs it or would go back to it; no owner, or more than one; a deployment file names it; its project's lock is held; a build is running; its label `cetech.storage.keep` says so; it is one of the versions to go back to, counted for each image name from the one that runs, or newer than that; its age is unknown |
-| Waiting | New, or unused for less than `min_age_hours` |
+| Protected | A container uses it, running or stopped; a Docker service runs it or would go back to it; no owner, or more than one; a deployment file names it; its project's lock is held; a build is running; its label `cetech.storage.keep` says so; it is one of the versions to go back to, counted for each image name from the one that runs, or newer than that; it is one of its name's last healthy releases, or fewer of those than `keep` are on record; no copy off this server is known; its age is unknown |
+| Waiting | New, or unused for less than `min_age_hours`, counted from when a report first saw it unused; or any container was created in the last 30 minutes |
 | Needs approval | It could go, but this is production |
 | Candidate | It could go: unused, old enough, one known owner, newer versions kept |
 
-Each image also shows whether a copy elsewhere is claimed. A digest alone proves none: some versions of Docker give one to images that never left the server.
+A candidate has a digest that claims a copy elsewhere. **Check that copy before removing anything:** some versions of Docker give a digest to images that never left the server.
+
+Versions are ordered by when a report first saw them and by creation date, and either order protects, so a second tag on an old version takes no place from a newer one. The report also lists teams without a new version for 30 days.
 
 Volumes are always protected, attached or not. The build cache and the container logs are measured, never proposed.
 
@@ -40,12 +42,13 @@ Access to Docker is as powerful as root, so only the server's administrator may 
 | Setting | Meaning |
 | --- | --- |
 | `environment` | `development`, `staging` or `production` |
-| `min_age_hours` | 24 or more, 48 if left out |
+| `min_age_hours` | 72 or more, 72 if left out |
 | `cache_limit_gb` | Optional. Shows how far the build cache is over it |
 | `projects.<name>.images` | Image names it owns. `*` may not come first |
 | `projects.<name>.compose` | Its Compose project names |
-| `projects.<name>.keep` | Versions to keep for each image name, the running one included: 2 or more, 3 if left out. Newer ones that failed or wait stay as well |
+| `projects.<name>.keep` | Versions to keep for each image name, the running one included: 3 or more, 3 if left out. Newer ones that failed or wait stay as well |
 | `projects.<name>.locks` | Its deployment and backup lock files. A missing file protects the project, unless written as `{"path": "…", "may_be_absent": true}` |
+| `projects.<name>.healthy` | A file with one line for each release that passed its health check, newest last: the tag, image name or digest, with other words such as the time allowed. If it is left out, missing or unreadable, everything of that project stays |
 | `projects.<name>.references` | Files that name a version in use, and the keys to read |
 
 ## Install
@@ -73,4 +76,4 @@ Levels: `watch` from 70% used, `act` from 80%, `urgent` from 90%, `critical` fro
 
 `node --test deploy/tests/storage-report.test.mjs` has a test for each of the owner's eight safety points, against a stand-in for Docker. With `STORAGE_DOCKER_TESTS=1` it also carries out a proposal on the real Docker and checks that the application, its data and its build cache are whole. **Use that only on a Docker you can throw away.** CI does.
 
-VERIFIED on 2026-12-24 with Docker 29.10 on both its older (`overlay2`) and newer image store. Not covered: builds started through Docker's interface without its command line and not shown as in use. Project locks remain the main protection.
+VERIFIED on 2026-12-24 with Docker 29.10 on its newer image store. An earlier version also passed on the older one (`overlay2`). Not covered: builds started through Docker's interface without its command line and not shown as in use. Project locks remain the main protection. The report cannot read a mark in a registry yet, so a team that records its healthy releases only there keeps everything.
