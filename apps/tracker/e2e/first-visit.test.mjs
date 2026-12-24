@@ -184,3 +184,23 @@ test('a team starts, invites a viewer and the viewer stays in it', async () => {
   assert.equal(await main(guest).getByRole('button', { name: /Add|New|Start/ }).count(), 0)
   await sound(guest, 'Team overview')
 })
+
+test('opening the welcome address keeps a sign-in; signing out ends it', async () => {
+  const page = await visitor(desk)
+  await page.goto(origin)
+  await register(page, 'Yaa Tabs')
+  await page.getByRole('heading', { name: 'Start your personal tracker' }).waitFor()
+  // The browser can suggest the welcome address for a new tab.
+  const tab = await page.context().newPage()
+  await tab.goto(origin + '/#/welcome')
+  await tab.getByRole('heading', { name: 'Start your personal tracker' }).waitFor()
+  const session = () => page.evaluate(() => fetch('/api/auth/get-session').then((r) => r.json()))
+  assert.ok(await session())
+  await tab.evaluate(() => (location.hash = '/welcome'))
+  await tab.getByRole('button', { name: 'Create a free account' }).first().waitFor()
+  while (await session()) await tab.waitForTimeout(50)
+  // Signed out, the address shows the welcome page.
+  const last = await page.context().newPage()
+  await last.goto(origin + '/#/welcome')
+  await last.getByRole('button', { name: 'Create a free account' }).first().waitFor()
+})
