@@ -1,6 +1,6 @@
 # Tool Tracker launch status
 
-**Target:** 26 December 2026 · **Last updated:** 2026-12-24 16:37 UTC
+**Target:** 26 December 2026 · **Last updated:** 2026-12-24 17:23 UTC
 
 > The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). A scheduled check refreshes it once an hour until launch, which is the most often the scheduler allows. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
 
@@ -84,6 +84,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 | Time (UTC) | Update |
 | --- | --- |
+| 2026-12-24 17:23 | PR 84 is on staging since 17:22, healthy: it keeps a sign-in in use while someone works on a page. The renewal test has not passed yet and needs a new sign-in by the owner; the production install waits for it. Staging has 9.1 GB free, below the 10 GB agreed for a build, so none of ours starts |
 | 2026-12-24 16:37 | PR 83 merged to `staging`: the owner can add the key for Fill from text safely. Its server build follows after CI. AccessLobby's sign-in step for Matlao is finished, so only tonight's hosting maintenance comes before our turn on the shared production server |
 | 2026-12-24 16:17 | The sign-up fixes pass on staging: first save, team join, and a second member in a collection. The test accounts are deleted, with the owner's yes. A phone alarm for the live site is built and tested against a pretend site; it starts with the production install. Staging has 14 GB free, 82% full |
 | 2026-12-24 15:53 | The hosting maintenance is set for tonight, 18:45 to about 19:15 UTC. Nothing of ours is queued for staging, and no merge goes there until it has finished |
