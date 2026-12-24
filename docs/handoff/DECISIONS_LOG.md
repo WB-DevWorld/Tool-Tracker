@@ -2,6 +2,7 @@
 
 ## 2026-12-24
 
+- **Fill from text.** The owner agreed to an Anthropic key with a spending limit for it, and to pasted text being kept by Anthropic for up to 30 days. It goes on staging first. This is not an approval for production.
 - **Project knowledge.** The owner asked for one complete, evidence-based body of knowledge in this repository, kept in step with the code as a permanent rule and not a one-off exercise. The way in is `PROJECT_KNOWLEDGE_INDEX.md`; the rules are in `DOCUMENTATION_MAINTENANCE.md`. Nothing confidential goes into this public repository, no standard is claimed without evidence, and local files are not overwritten before they are saved.
 - **Merging and record.** The owner asked that each finished piece is merged as soon as it is ready, tested and safe, and that the project record is kept both on GitHub and in the local project folder. Reporting must not replace the work itself. This is not an approval to install on production.
 - **Pending pull requests.** The owner asked for all pending pull requests to be merged between 02:19 and 10:19 UTC. Required checks still apply, so TypeScript 7 (PR 6) and Node 26 (PRs 39 and 40) stay open: their checks fail. This lifts the hold on dependency updates and on attachments (PR 65). It does not cover installing on production.
