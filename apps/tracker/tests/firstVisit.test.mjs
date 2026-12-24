@@ -48,3 +48,11 @@ test('a refused entry names the field to check', async () => {
   await assert.rejects(refuse({ errors: [{ pointer: '/values/x' }] }), /Some details need attention/)
   await assert.rejects(refuse({}), /Some details need attention/)
 })
+
+test('an unreachable sign-in service is not reported as a lost session or an unknown fault', async () => {
+  const refuse = (status, code) =>
+    client(async () => new Response(JSON.stringify({ code }), { status }))('workspaces')
+  await assert.rejects(refuse(503, 'SIGN_IN_CHECK_UNAVAILABLE'), { message: /AccessLobby can’t be reached/ })
+  await assert.rejects(refuse(503, 'constructor'), { message: /Something went wrong/ })
+  await assert.rejects(refuse(401, 'UNAUTHENTICATED'), { message: /new tab/ })
+})

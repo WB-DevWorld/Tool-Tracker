@@ -8,7 +8,7 @@ The living record of Tool Tracker experience problems. Add new findings at the e
 
 Findings EA-001 to EA-008 come from the v0.3 review build (`c33a853`, browser-local mode, 17 December 2026). Several describe the prototype, not the server-backed build, and need a retest once the related feature is on the server.
 
-Findings EA-009 to EA-018 come from the [first-visit walk-through](FIRST-VISIT-CHECK.md) of the real-user build (`8286d87`, 24 December 2026).
+Findings EA-009 to EA-018 come from the [first-visit walk-through](FIRST-VISIT-CHECK.md) of the real-user build (`8286d87`, 24 December 2026). EA-019 to EA-023 come from its repeat on `c237ee7` with AccessLobby as the only sign-in.
 
 | ID | Sev | Area | Finding | Expected behaviour | Status |
 | --- | --- | --- | --- | --- | --- |
@@ -30,3 +30,8 @@ Findings EA-009 to EA-018 come from the [first-visit walk-through](FIRST-VISIT-C
 | EA-016 | S3 | Tools | A website typed as `example.com` was refused in the form and the import. | It is completed to `https://`. | Fixed, awaiting recheck on staging |
 | EA-017 | S3 | Wording | Real accounts read about working offline, receipts and supporting files they do not have, and printed expense reports carried the sample team's name. | Text describes what the build does, and reports carry the workspace's own name. | Fixed, awaiting recheck on staging |
 | EA-018 | S3 | Phone | Reminders could not be opened from a phone: the bell is hidden there. Insights was wider than the screen. | Notifications are in the profile menu. Insights fits. | Fixed, awaiting recheck on staging |
+| EA-019 | S2 | Sign-in, privacy | The privacy page said to sign out on a shared device. With AccessLobby, plain Sign out leaves AccessLobby signed in, so the next person could choose Continue and open the first person's account. | The privacy page names Sign out of all connected apps, plain Sign out says AccessLobby is still signed in, and Settings offers both. | Fixed, awaiting recheck on staging |
+| EA-020 | S2 | Sign-in, saving | When a sign-in ended while a form was open, the message said to sign in again but not how, and reloading loses the form. | The message says to sign in in a new tab and come back. The form is kept and then saves. | Fixed, awaiting recheck on staging |
+| EA-021 | S3 | Sign-in | While AccessLobby could not be reached, the app said only "Something went wrong". | It says AccessLobby can't be reached and that saved work is safe. | Fixed, awaiting recheck on staging |
+| EA-022 | S3 | Wording | Where AccessLobby is the only way in, the privacy page and one refusal still spoke of a Tool Tracker password. | Password text shows only where passwords work. | Fixed, awaiting recheck on staging |
+| EA-023 | S3 | Team, invitations | An invitation is remembered in one browser tab. Someone whose AccessLobby sign-up continues in another tab lands in an empty personal workspace. | The invitation note says to open the link again there. | Fixed, awaiting recheck on staging |

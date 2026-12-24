@@ -6,81 +6,13 @@
 // real-user build of the tracker (NEXT_PUBLIC_TRACKER_STORE=server). It uses
 // the installed Chrome, or the browser named in CHROME_PATH.
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { createRequire } from 'node:module'
 import { after, before, test } from 'node:test'
-import { fileURLToPath } from 'node:url'
-import { chromium } from 'playwright-core'
+import { button, close, desk, dialog, main, open, phone, sound, view, visitor } from './app.mjs'
 
-const WEB = 3410
-const API = 3411
-const origin = 'http://localhost:' + WEB
-const phone = { width: 390, height: 844 }
-const desk = { width: 1366, height: 800 }
-const axe = createRequire(import.meta.url).resolve('axe-core/axe.min.js')
-const running = []
-let browser
-
-function start(folder, args, env) {
-  const child = spawn(process.execPath, args, {
-    cwd: fileURLToPath(new URL(folder, import.meta.url)),
-    env: { ...process.env, ...env },
-    stdio: ['ignore', 'ignore', 'inherit'],
-  })
-  running.push(child)
-}
-
-before(async () => {
-  assert.ok(process.env.DATABASE_URL, 'Set DATABASE_URL to a migrated test database.')
-  start('../../api/', ['dist/main.js'], {
-    PORT: String(API),
-    BETTER_AUTH_SECRET: randomUUID() + randomUUID(),
-    BETTER_AUTH_URL: origin,
-    WEB_ORIGIN: origin,
-  })
-  start('../', ['scripts/serve.mjs'], {
-    PORT: String(WEB),
-    HOST: '127.0.0.1',
-    API_ORIGIN: 'http://127.0.0.1:' + API,
-    WEB_ORIGIN: origin,
-  })
-  const ready = () =>
-    fetch('http://127.0.0.1:' + WEB + '/api/auth/accesslobby/options').then(
-      (r) => r.ok,
-      () => false,
-    )
-  const limit = Date.now() + 30_000
-  while (!(await ready())) {
-    assert.ok(Date.now() < limit, 'The app did not start.')
-    await new Promise((done) => setTimeout(done, 250))
-  }
-  browser = await chromium.launch(
-    process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' },
-  )
-})
-after(async () => {
-  await browser?.close()
-  for (const child of running) child.kill()
-})
-
-async function visitor(viewport) {
-  const context = await browser.newContext({ viewport })
-  // A distant server: the workspace arrives a moment after the page does.
-  await context.route('**/api/v2/**', async (route) => {
-    await new Promise((done) => setTimeout(done, 300))
-    await route.continue()
-  })
-  const page = await context.newPage()
-  page.setDefaultTimeout(10_000)
-  page.faults = []
-  page.on('pageerror', (e) => page.faults.push(String(e)))
-  return page
-}
-const button = (page, name) => page.getByRole('button', { name, exact: true })
-const dialog = (page) => page.getByRole('dialog')
-const main = (page) => page.getByRole('main')
-const view = (page, name) => page.evaluate((path) => (location.hash = '/' + path), name)
+const origin = 'http://localhost:3410'
+before(() => open(3410))
+after(close)
 
 async function register(page, name) {
   await button(page, 'Create a free account').click()
@@ -88,19 +20,6 @@ async function register(page, name) {
   await page.getByLabel('Email').fill(randomUUID() + '@example.com')
   await page.getByLabel('Password').fill('first-visit-' + randomUUID())
   await button(page, 'Create account').click()
-}
-// No sideways scrolling, no script errors and no serious accessibility fault.
-async function sound(page, where) {
-  const spill = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
-  assert.ok(spill <= 0, where + ' scrolls sideways by ' + spill + ' px')
-  await page.addScriptTag({ path: axe })
-  const found = await page.evaluate(async () =>
-    (await window.axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'] })).violations
-      .filter((v) => ['serious', 'critical'].includes(v.impact))
-      .map((v) => v.id + ': ' + v.nodes.map((n) => n.target.join(' ')).join(', ')),
-  )
-  assert.deepEqual(found, [], where + ' has accessibility faults')
-  assert.deepEqual(page.faults, [], where + ' has script errors')
 }
 
 test('a newcomer on a phone saves a first tool and expense and finds them again', async () => {

@@ -25,7 +25,7 @@ export type Call = <T = unknown>(
 ) => Promise<{ body: T; revision?: number }>
 
 const plain: Record<number, string> = {
-  401: 'Your session ended. Sign in again to keep working.',
+  401: 'Your session ended. Sign in again in a new tab, then come back and try again here.',
   403: 'Your access does not allow this change.',
   404: 'This item is no longer available. Reload to see the latest version.',
   409: 'This change conflicts with the saved version. Reload and try again.',
@@ -33,6 +33,12 @@ const plain: Record<number, string> = {
   413: 'This is too large to send.',
   422: 'Some details need attention. Check the entry and try again.',
   429: 'Too many changes at once. Wait a moment and try again.',
+}
+
+// The sign-in service is out of reach. The person is still signed in.
+const reasons: Record<string, string> = {
+  SIGN_IN_CHECK_UNAVAILABLE:
+    'AccessLobby can’t be reached to check your sign-in. Wait a minute and try again. What you saved is safe.',
 }
 
 // Names the field the server refused, so the person knows where to look.
@@ -94,6 +100,7 @@ export function client(fetcher: Fetcher = (...args) => fetch(...args)): Call {
       const code = (body as { code?: string } | undefined)?.code
       throw new ApiError(
         (response.status === 422 && refusedField(body)) ||
+          (code && Object.hasOwn(reasons, code) && reasons[code]) ||
           (plain[response.status] ?? 'Something went wrong. Please try again.'),
         response.status,
         code,
