@@ -1,6 +1,6 @@
 # Tool Tracker launch status
 
-**Target:** 26 December 2026 · **Last updated:** 2026-12-24 09:37 UTC
+**Target:** 26 December 2026 · **Last updated:** 2026-12-24 10:11 UTC
 
 > The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). A scheduled check refreshes it once an hour until launch, which is the most often the scheduler allows. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
 
@@ -37,7 +37,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 ## In progress
 
-- A signed-in browser check of the new version on staging. It needs test accounts there, which wait for the owner's yes
+- A signed-in browser check of the new version on staging. The owner agreed to test accounts at 10:10 on 24 December, and the check has started
 
 ## Outstanding
 
@@ -66,7 +66,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 **Requests we posted on 24 December:** [AccessLobby #344](https://github.com/WB-DevWorld/AccessLobby/issues/344) (our two registrations, and word when the maintenance ends) and [CETECH-ERPNext #117](https://github.com/WB-DevWorld/CETECH-ERPNext/issues/117) (hours to stay off the shared production server).
 
-**What other teams need from us:** nothing found in their repositories.
+**What other teams need from us:** nothing open. Read on 24 December at 10:10: the status files of AccessLobby, ERPNext, Medusa, Matlao, DonLoft and the delivery engine. ERPNext asks us to install on the shared server only after its comment on #117. DonLoft waits for us to register for file storage, which needs the owner.
 
 ## Risks
 
@@ -80,6 +80,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 | Time (UTC) | Update |
 | --- | --- |
+| 2026-12-24 10:11 | The owner asked for a living record on GitHub and in the local project folder. The scheduler refused a 15-minute schedule again, so the check stays hourly, and this file is also updated whenever something changes. Read the other teams' status files: none has an open request for Tool Tracker |
 | 2026-12-24 09:37 | Read the other repositories: nothing new affects Tool Tracker. Neither AccessLobby #344 nor CETECH-ERPNext #117 has a new answer |
 | 2026-12-24 06:38 | Staging runs a new version, and its signed-out pages work. Read the other repositories: nothing new affects Tool Tracker, and AccessLobby has not answered #344 yet |
 | 2026-12-24 05:39 | PR 72 merged at 05:07: `main` matches `staging`, and all checks passed on both. Three pull requests stay open, the updates whose checks fail. AccessLobby has not answered #344 yet. Nothing in the other repositories affects Tool Tracker |
