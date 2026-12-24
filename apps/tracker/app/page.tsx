@@ -108,6 +108,13 @@ export default function Home() {
         choose('team')
         path = ['team']
       }
+      // Only leaving a page of the app for the welcome page signs out. Someone
+      // whose tab opens on that address is still signed in; the load below
+      // brings the welcome page back if they aren't.
+      if (accounts && !event && path[0] === 'welcome' && !sessionStorage.getItem('tt03-signed-out')) {
+        history.replaceState(history.state, '', '#/overview')
+        path = ['overview']
+      }
       if (path[0] === 'welcome') {
         // Leaving for the welcome page ends a real session too.
         if (accounts && !sessionStorage.getItem('tt03-signed-out')) signOut().catch(() => {})

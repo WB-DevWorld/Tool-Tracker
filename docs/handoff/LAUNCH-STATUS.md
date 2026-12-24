@@ -1,6 +1,6 @@
 # Tool Tracker launch status
 
-**Target:** 26 December 2026 · **Last updated:** 2026-12-24 20:38 UTC
+**Target:** 26 December 2026 · **Last updated:** 2026-12-24 21:18 UTC
 
 > The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). A scheduled check refreshes it once an hour until launch, which is the most often the scheduler allows. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
 
@@ -84,6 +84,8 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 | Time (UTC) | Update |
 | --- | --- |
+| 2026-12-24 21:18 | PR 86 has been live on staging since 21:17: AccessLobby sign-ins renew earlier while someone works, and the welcome address no longer signs a person out. The earlier renewal has not been watched with the real AccessLobby yet. All teams report their staging apps back. Staging has 10.5 GB free after two teams moved backups to the new disk. This update brings PR 86 to `main`. We build nothing more on staging before the launch unless it is a launch fix, so PRs 81 and 87 wait until after it |
+| 2026-12-24 20:53 | PR 88 is merged into `main`: the live site will start again by itself after a crash of Docker. Nothing was deployed. PR 86 goes into `staging` once the teams have confirmed their apps and more than 10 GB is free |
 | 2026-12-24 20:38 | Our staging has run again since 20:05, and almost every other team's too. The CETECH shop's team found that apps set like ours stay stopped after a crash of Docker, so our production files now use a setting that brings them back. The owner added a second disk to the staging server; no team uses it yet. Merges to `staging` stay held, PR 86 included |
 | 2026-12-24 20:04 | **The shared staging server went down at 20:01, and we caused it.** A command of ours that lists past builds, run to check free space, crashed Docker there and stopped nearly every team's apps. Recovery is under way. No sign of data loss so far, but the data isn't checked yet. The production server isn't affected. Our merges to `staging` are held |
 | 2026-12-24 19:06 | The owner chose that people sign in on the live site only through AccessLobby. Order for the install: the site first, then AccessLobby activates our registration, then a sign-in test |
