@@ -1,6 +1,6 @@
 # Tool Tracker launch status
 
-**Target:** 26 December 2026 · **Last updated:** 2026-12-24 13:45 UTC
+**Target:** 26 December 2026 · **Last updated:** 2026-12-24 14:08 UTC
 
 > The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). A scheduled check refreshes it once an hour until launch, which is the most often the scheduler allows. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
 
@@ -42,7 +42,6 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 - Trying the fix for the two sign-up faults (PR 74) on staging: the server runs it since 12:29, and the test waits for the owner's yes on test accounts
 - PR 78 is merged: the new staging address is the default, and staging uses the same 15-minute sign-ins as production. Its build is not checked yet
 - PR 79 is merged: signing in right after signing out everywhere. Not checked on staging yet
-- Bringing `main` up to date with `staging` at `d32d05c`
 
 ## Outstanding
 
@@ -85,6 +84,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 | Time (UTC) | Update |
 | --- | --- |
+| 2026-12-24 14:08 | PR 80 merged at 14:07, so `main` has everything `staging` has (PRs 77 to 79). The checks passed on `staging` too, so its server can pick the changes up |
 | 2026-12-24 13:45 | PR 79 merged to `staging` (d32d05c) after its required checks passed. The staging server was healthy at 13:37 with 15 GB free, 81% full, still on 127f07d |
 | 2026-12-24 13:37 | PR 78 merged to `staging`; PR 79 is open. Matlao finished its production release at 13:23, so two steps remain before our turn on the shared production server. No other team has an open request for us |
 | 2026-12-24 13:09 | The owner signed in to staging with the real AccessLobby at 13:04, saved a tool, reloaded and signed out of all connected apps. One fault found: signing in again right after that was refused once, and a fix is being prepared |
