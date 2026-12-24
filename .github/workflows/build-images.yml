@@ -83,7 +83,7 @@ jobs:
           node deploy/scripts/checkpoint.mjs resume
           node deploy/scripts/checkpoint.mjs stop
       - name: Scan Web image
-        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
         with:
           version: v0.76.2
           image-ref: tooltrack-web:verify
@@ -91,7 +91,7 @@ jobs:
           exit-code: '1'
       - name: Scan tracker image
         if: success() || failure()
-        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
         with:
           version: v0.76.2
           image-ref: tooltrack-tracker:verify
@@ -99,7 +99,7 @@ jobs:
           exit-code: '1'
       - name: Scan API image
         if: success() || failure()
-        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
         with:
           version: v0.76.2
           image-ref: tooltrack-api:verify
