@@ -76,6 +76,31 @@ export async function currentAccount(fetcher?: typeof fetch) {
   return account(await call('get-session', undefined, fetcher))
 }
 
+// AccessLobby ends a sign-in that goes unused for a while, and long work on
+// one page sends nothing to the server. While the person works, this asks the
+// server at most every five minutes, which also renews the sign-in. A page
+// nobody touches asks nothing, so an unattended sign-in still ends.
+const KEEP_EVERY = 5 * 60_000
+const WORKING = ['pointerdown', 'keydown', 'wheel'] as const
+
+export function keepSignedIn(
+  check: () => Promise<unknown>,
+  page: Pick<EventTarget, 'addEventListener' | 'removeEventListener'> = window,
+  now: () => number = Date.now,
+) {
+  let last = now()
+  const used = () => {
+    if (now() - last < KEEP_EVERY) return
+    last = now()
+    // A failure shows when the person saves or reloads.
+    check().catch(() => {})
+  }
+  for (const name of WORKING) page.addEventListener(name, used, { passive: true })
+  return () => {
+    for (const name of WORKING) page.removeEventListener(name, used)
+  }
+}
+
 export async function signIn(email: string, password: string, fetcher?: typeof fetch) {
   const user = account(await call('sign-in/email', { email: email.trim(), password }, fetcher))
   if (!user) throw new AccountError('Something went wrong. Please try again.', 500)

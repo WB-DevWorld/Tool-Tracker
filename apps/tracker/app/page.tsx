@@ -10,6 +10,7 @@ import {
   accountsEnabled,
   arrival,
   currentAccount,
+  keepSignedIn,
   loadFailure,
   refusalMessage,
   signOut,
@@ -189,6 +190,11 @@ export default function Home() {
       channel.current = new BroadcastChannel('tt03-live')
       channel.current.onmessage = () => load()
     }
+    const stopKeeping = accounts
+      ? keepSignedIn(async () => {
+          if (!sessionStorage.getItem('tt03-signed-out')) await currentAccount()
+        })
+      : undefined
     window.addEventListener('hashchange', navigate)
     window.addEventListener('focus', onFocus)
     window.addEventListener('online', network)
@@ -198,6 +204,7 @@ export default function Home() {
         .register('/sw.js')
         .catch(() => notify('Offline setup unavailable. You can still work here.'))
     return () => {
+      stopKeeping?.()
       window.removeEventListener('hashchange', navigate)
       window.removeEventListener('focus', onFocus)
       window.removeEventListener('offline', network)
