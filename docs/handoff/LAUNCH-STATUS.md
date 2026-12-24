@@ -1,6 +1,6 @@
 # Tool Tracker launch status
 
-**Target:** 26 December 2026 · **Last updated:** 2026-12-24 17:37 UTC
+**Target:** 26 December 2026 · **Last updated:** 2026-12-24 17:38 UTC
 
 > The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). A scheduled check refreshes it once an hour until launch, which is the most often the scheduler allows. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
 
@@ -84,6 +84,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 | Time (UTC) | Update |
 | --- | --- |
+| 2026-12-24 17:38 | PR 85 merged at 17:38, so `main` (c096e8c) has everything `staging` has, plus the alarm. Staging runs e91e2c9, healthy, with 9.0 GB free. We asked on #117 whether other work is planned on the production server on 25 or 26 December |
 | 2026-12-24 17:37 | PR 85 brings `main` up to date and adds the phone alarm; its checks are running. AccessLobby confirms that a sign-in without "Keep me signed in" can go 30 minutes without a renewal, and 10 hours in total. Medusa reports that Matlao's opening moved to 28 December. Our own target stays 26 December |
 | 2026-12-24 17:23 | PR 84 is on staging since 17:22, healthy: it keeps a sign-in in use while someone works on a page. The renewal test has not passed yet and needs a new sign-in by the owner; the production install waits for it. Staging has 9.1 GB free, below the 10 GB agreed for a build, so none of ours starts |
 | 2026-12-24 16:37 | PR 83 merged to `staging`: the owner can add the key for Fill from text safely. Its server build follows after CI. AccessLobby's sign-in step for Matlao is finished, so only tonight's hosting maintenance comes before our turn on the shared production server |
