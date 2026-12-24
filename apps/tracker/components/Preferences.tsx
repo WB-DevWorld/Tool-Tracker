@@ -17,6 +17,7 @@ import {
   Mail,
 } from 'lucide-react'
 import { Modal } from './Kit'
+import { SignInSettings } from './SignInSettings'
 import { EmailDefaultsForm } from './ReminderEmails'
 import { enabled } from '../lib/features'
 import { spaces } from '../lib/seed'
@@ -180,6 +181,7 @@ export function Preferences({ workspace, close, notify, person, section = 'Profi
             </div>
           </fieldset>
           <small>System follows the light or dark theme on your device.</small>
+          {!enabled.demo && <SignInSettings notify={notify} />}
           {error && (
             <p className="error" role="alert">
               {error}

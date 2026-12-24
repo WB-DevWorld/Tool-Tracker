@@ -8,6 +8,9 @@ import { PrismaClient } from '../generated/prisma/client.js';
 import { betterAuth } from 'better-auth';
 import { prismaAdapter } from 'better-auth/adapters/prisma';
 
+import { accessLobbyConfig } from './accesslobby.js';
+import { accessLobby } from './accesslobby.plugin.js';
+
 const environmentPaths = [
   resolve(process.cwd(), '../../.env'),
   resolve(process.cwd(), '.env'),
@@ -43,6 +46,14 @@ if (!webOrigin) {
   throw new Error('WEB_ORIGIN is required');
 }
 
+const lobby = accessLobbyConfig(process.env, webOrigin);
+// Our own email and password sign-in stays on until PASSWORD_SIGN_IN is "off".
+const passwords = process.env.PASSWORD_SIGN_IN !== 'off';
+
+if (!passwords && !lobby) {
+  throw new Error('PASSWORD_SIGN_IN can be off only with AccessLobby sign-in');
+}
+
 const adapter = new PrismaPg({
   connectionString: databaseUrl,
   max: 5,
@@ -72,6 +83,16 @@ export const auth = betterAuth({
   },
 
   emailAndPassword: {
-    enabled: true,
+    enabled: passwords,
   },
+
+  plugins: [
+    accessLobby({
+      prisma: authPrisma,
+      secret: authSecret,
+      webOrigin,
+      passwords,
+      config: lobby,
+    }),
+  ],
 });

@@ -2,6 +2,8 @@
 
 Decided 2026-12-21 by the owner: **keep Tool Tracker's own accounts working now, and plan the move to AccessLobby sign-in.** Both paths run side by side until AccessLobby sign-in has passed its checks on staging. Nobody loses access during the move.
 
+**Update, 2026-12-23:** the owner said that Tool Tracker should use AccessLobby. Stages 2 and 3 below are built and off until a client is registered. They have been tested against a stand-in, not against AccessLobby itself. The registration values are at the end of this page.
+
 The technical contract is in [apps/tracker/docs/ecosystem.md](../../apps/tracker/docs/ecosystem.md#accesslobby-sign-in-and-return). This page is the delivery plan.
 
 ## Principles
@@ -23,8 +25,42 @@ The technical contract is in [apps/tracker/docs/ecosystem.md](../../apps/tracker
 | 5. Make it the default | AccessLobby becomes the main sign-in in production. Email and password stays as a fallback for a stated period. | Owner approval after the staging results. |
 | 6. Retire old sign-in | Remove email and password sign-in for linked accounts. | Owner approval. Every active account is linked or has a recovery path. |
 
-## Needs from the owner
+## How it works
 
-- The AccessLobby environment to use for staging and its issuer address.
-- Registration of the Tool Tracker staging client (callback `https://<staging host>/api/auth/accesslobby/callback`, sign-out return to the staging home page).
-- Approval before stages 2, 5 and 6, which change authentication.
+- **Switches.** `ACCESSLOBBY_CLIENT_ID` turns it on. `ACCESSLOBBY_CLIENT_SECRET` is optional. `PASSWORD_SIGN_IN=off` leaves AccessLobby as the only way in; the API refuses to start with that and no client. The issuer, API and website addresses are in each compose file.
+- **Sign-in.** Authorization Code with PKCE, state and nonce, finished on the server. Entry is asked before an account is created. A verified email is required.
+- **Accounts.** An account is bound to the issuer, subject and AccessLobby person ID. A new sign-in whose email already has a Tool Tracker account is refused, with a note to sign in by password and connect in Preferences. Connecting needs the current session and a fresh AccessLobby sign-in.
+- **Session.** At most 12 hours. AccessLobby is asked again when 30 seconds have passed since the last check and the person does something. If it says no, the session ends. If it can't be reached, the session holds for 90 seconds after the last good check, then answers "try again" (503) until AccessLobby is back.
+- **Two kinds of receipt.** AccessLobby's staging offers receipts that last up to 12 hours. The release on its production on 23 December offers only the 15-minute kind, so the API renews those itself with a single-use token, encrypted in the database. A person who is away for longer than AccessLobby's own idle limit signs in again.
+- **Sign-out.** "Sign out" leaves Tool Tracker only. "Sign out of all connected apps" ends the AccessLobby sign-in in that browser too.
+
+Not built: signed back-channel logout (the 30-second check covers it) and AccessLobby organisations in team workspaces (stage 4).
+
+## Registering the app
+
+A signed-in person requests the app on AccessLobby's developer tools page, once per environment. `HOST` is Tool Tracker's address there. It must be on a domain the owner controls: AccessLobby checks a TXT record on that exact host, which an `sslip.io` address can't have.
+
+| Field | Staging | Production |
+| --- | --- | --- |
+| Request page | `https://staging.accesslobby.com/apps` | `https://app.accesslobby.com/apps` |
+| Name | Tool Tracker (staging) | Tool Tracker |
+| Client ID | `tool-tracker-staging` | `tool-tracker` |
+| Callback URL | `https://HOST/api/auth/accesslobby/callback` | the same, with the production host |
+| Sign-out return URL | `https://HOST/` | the same, with the production host |
+| Back-channel logout URL | leave empty | leave empty |
+| Visibility | hidden | the owner's choice; hidden until launch |
+| Who may enter | everyone signed in (`authenticated_open`) | the owner's choice; `authenticated_open` for an open launch |
+
+Then:
+
+1. Publish the TXT record the request shows, at `_accesslobby-verify.HOST`, and choose **Verify DNS record**.
+2. An AccessLobby reviewer records Tool Tracker as first party, and an AccessLobby operator activates it.
+3. Put the client ID in that server's `.env` as `ACCESSLOBBY_CLIENT_ID` and run `docker compose up -d`.
+
+**Check on staging before production:** create an account, sign in again, connect an existing account, try an unverified email, sign out both ways, end the sign-in from AccessLobby and see Tool Tracker sign out, and stay signed in for longer than 15 minutes.
+
+**Undo:** empty `ACCESSLOBBY_CLIENT_ID` and restart the API. AccessLobby sessions end and password sign-in is as before. Accounts created through AccessLobby have no password, so they can't sign in until it is back on. The two new tables can stay.
+
+## Still the owner's choice
+
+- When to turn off email and password sign-in (stages 5 and 6). A new production server has no accounts yet, so it can start with AccessLobby only.

@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { APP_FILTER } from '@nestjs/core';
 
 import { AuthModule } from '@thallesp/nestjs-better-auth';
 
@@ -6,6 +7,7 @@ import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 
 import { auth } from './auth/auth.js';
+import { ApiErrorFilter } from './auth/api-error.filter.js';
 import { SessionController } from './auth/session.controller.js';
 
 import { HealthController } from './health/health.controller.js';
@@ -40,6 +42,6 @@ import { mail } from './mail.js';
     // Compose the public module services here without circular module imports.
     LinksController,
   ],
-  providers: [AppService],
+  providers: [AppService, { provide: APP_FILTER, useClass: ApiErrorFilter }],
 })
 export class AppModule {}

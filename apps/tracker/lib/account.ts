@@ -96,6 +96,65 @@ export async function signOut(fetcher?: typeof fetch) {
   await call('sign-out', {}, fetcher)
 }
 
+// Which ways in this server offers, and how the signed-in person uses them.
+export type SignInOptions = {
+  accessLobby: boolean
+  passwords: boolean
+  web: string | null
+  connected: boolean
+  hasPassword: boolean
+  viaAccessLobby: boolean
+}
+
+export async function signInOptions(fetcher?: typeof fetch) {
+  return (await call('accesslobby/options', undefined, fetcher)) as unknown as SignInOptions
+}
+
+// Pages the browser opens, not requests: AccessLobby shows its own sign-in.
+export const accessLobbyPath = (step?: 'create' | 'again' | 'connect') =>
+  '/api/auth/accesslobby/sign-in' + (step ? '?' + step + '=1' : '')
+
+// Returns the AccessLobby page that finishes signing out.
+export async function signOutEverywhere(fetcher?: typeof fetch) {
+  return (await call('accesslobby/sign-out', {}, fetcher)) as unknown as {
+    url: string | null
+    everywhere: boolean
+  }
+}
+
+export async function disconnectAccessLobby(fetcher?: typeof fetch) {
+  await call('accesslobby/disconnect', {}, fetcher)
+}
+
+const refusals: Record<string, string> = {
+  denied: 'You don’t have access to Tool Tracker yet. Ask the people who run it.',
+  suspended: 'Your AccessLobby account is suspended, so you can’t sign in. Contact AccessLobby.',
+  closed: 'Tool Tracker is not taking new members right now.',
+  unverified: 'Verify your AccessLobby email to continue, then sign in again.',
+  ended: 'Your AccessLobby sign-in ended. Please sign in again.',
+  expired: 'That sign-in took too long or was already used. Please try again.',
+  cancelled: 'Sign-in was not finished. Nothing was changed.',
+  busy: 'Too many attempts. Wait a minute and try again.',
+  unavailable: 'AccessLobby can’t be reached right now. Please try again soon.',
+  'account-exists':
+    'A Tool Tracker account already uses this email. Sign in with your password, then connect AccessLobby in Preferences.',
+  'linked-elsewhere': 'That AccessLobby account is already connected to another Tool Tracker account.',
+}
+
+export const refusalMessage = (kind: string) =>
+  (Object.hasOwn(refusals, kind) && refusals[kind]) ||
+  'Sign-in with AccessLobby is not set up correctly. Please tell the people who run Tool Tracker.'
+
+// How the person came back from AccessLobby, from the address it left.
+export function arrival(search: string): { step: 'sign-in' | 'connect'; result: string } | undefined {
+  const query = new URLSearchParams(search)
+  for (const step of ['sign-in', 'connect'] as const) {
+    const result = query.get(step)
+    if (result) return { step, result }
+  }
+  return undefined
+}
+
 // What the page does when the workspace cannot load: a real-user build
 // that is signed out goes to the welcome page; anything else is shown.
 export function loadFailure(error: unknown, accounts: boolean): 'welcome' | string {
