@@ -47,7 +47,10 @@ export function FillFromText({
     }
   }, [api])
   if (!api || !on) return null
+  // While it reads, the button and the text stay focusable: disabling them
+  // would drop the keyboard out of the dialog.
   async function read() {
+    if (busy) return
     wait(true)
     fail('')
     keep(undefined)
@@ -67,7 +70,7 @@ export function FillFromText({
       </button>
     )
   return (
-    <section className="ft" aria-label="Fill from text" aria-busy={busy}>
+    <section className="ft" aria-label="Fill from text">
       <label className="label">
         Paste a receipt, invoice or email
         <textarea
@@ -76,7 +79,7 @@ export function FillFromText({
           autoFocus
           maxLength={MAX_TEXT}
           value={text}
-          disabled={busy}
+          readOnly={busy}
           aria-describedby={note}
           onChange={(e) => type(e.target.value)}
         />
@@ -88,12 +91,14 @@ export function FillFromText({
       <button
         type="button"
         className="btn"
-        disabled={busy || text.trim().length < MIN_TEXT}
+        disabled={text.trim().length < MIN_TEXT}
+        aria-disabled={busy}
         onClick={() => void read()}
       >
-        <Sparkles size={15} aria-hidden /> {busy ? 'Reading…' : 'Fill in the form'}
+        <Sparkles size={15} aria-hidden /> Fill in the form
       </button>
       <div role="status">
+        {busy && <p>Reading the text. This can take up to half a minute.</p>}
         {result &&
           (result.filled.length ? (
             <>
