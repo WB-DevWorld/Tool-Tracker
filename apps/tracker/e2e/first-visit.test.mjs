@@ -66,6 +66,11 @@ after(async () => {
 
 async function visitor(viewport) {
   const context = await browser.newContext({ viewport })
+  // A distant server: the workspace arrives a moment after the page does.
+  await context.route('**/api/v2/**', async (route) => {
+    await new Promise((done) => setTimeout(done, 300))
+    await route.continue()
+  })
   const page = await context.newPage()
   page.setDefaultTimeout(10_000)
   page.faults = []

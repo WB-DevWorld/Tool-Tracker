@@ -1,6 +1,6 @@
 # Tool Tracker launch status
 
-**Target:** 26 December 2026 · **Last updated:** 2026-12-24 10:11 UTC
+**Target:** 26 December 2026 · **Last updated:** 2026-12-24 10:22 UTC
 
 > The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). A scheduled check refreshes it once an hour until launch, which is the most often the scheduler allows. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
 
@@ -11,7 +11,7 @@
 | Area | State |
 | --- | --- |
 | App features for real accounts | Done, except file attachments |
-| Staging | Built automatically from `staging` after CI passes. Checked on the public site between 05:38 and 05:44 on 24 December: a new version is running, with the collections change (PR 69) in it. Its welcome and sign-up pages pass a browser check at phone and desktop size. Not checked: signed-in pages, server logs and disk space |
+| Staging | Built automatically from `staging` after CI passes. Checked on the public site between 05:38 and 05:44 on 24 December: a new version is running, with the collections change (PR 69) in it. Its welcome and sign-up pages pass a browser check at phone and desktop size. Signed in at 10:18: tools, an expense, a team, an invitation, a collection and its settings all save and are still there after a reload, apart from the two faults under In progress. Not checked: another member adding to a collection or commenting, server logs and disk space |
 | Production | Chosen for launch, not deployed. Waits on an address and backup storage |
 
 ## What this team owns
@@ -37,7 +37,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 ## In progress
 
-- A signed-in browser check of the new version on staging. The owner agreed to test accounts at 10:10 on 24 December, and the check has started
+- Two faults right after sign-up, found on staging: a first save was refused while the workspace was still loading, and someone who joined a team at once was shown their personal workspace. Fixed, and tested in a browser with a slowed connection; the pull request is open
 
 ## Outstanding
 
@@ -80,6 +80,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 | Time (UTC) | Update |
 | --- | --- |
+| 2026-12-24 10:22 | A signed-in check on staging with four labelled test accounts found two faults in the first moments after sign-up. Both are fixed and go to `staging` next |
 | 2026-12-24 10:11 | The owner asked for a living record on GitHub and in the local project folder. The scheduler refused a 15-minute schedule again, so the check stays hourly, and this file is also updated whenever something changes. Read the other teams' status files: none has an open request for Tool Tracker |
 | 2026-12-24 09:37 | Read the other repositories: nothing new affects Tool Tracker. Neither AccessLobby #344 nor CETECH-ERPNext #117 has a new answer |
 | 2026-12-24 06:38 | Staging runs a new version, and its signed-out pages work. Read the other repositories: nothing new affects Tool Tracker, and AccessLobby has not answered #344 yet |
