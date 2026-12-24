@@ -1,6 +1,6 @@
 # Tool Tracker launch status
 
-**Target:** 26 December 2026 · **Last updated:** 2026-12-24 14:37 UTC
+**Target:** 26 December 2026 · **Last updated:** 2026-12-24 15:37 UTC
 
 > The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). A scheduled check refreshes it once an hour until launch, which is the most often the scheduler allows. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
 
@@ -78,12 +78,13 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 - Until it is in place, someone who forgets a password is locked out.
 - No production backup exists until its storage is chosen.
 - The production server is shared with other apps, so free memory must be checked on the day.
-- The shared staging server's disk was 93% full at 12:32 on 24 December. Other teams' clean-up brought it to 18 GB free at 13:06, and by 14:36 it was down to 9.6 GB, as ERPNext measured. All teams now discuss one plan in [AccessLobby #367](https://github.com/WB-DevWorld/AccessLobby/issues/367), and we keep merges to `staging` few. Our own image is smaller since PR 77, and the disk is read every hour.
+- The shared staging server's disk was 93% full at 12:32 on 24 December. Other teams' clean-up brought it to 18 GB free at 13:06, and by 14:36 it was down to 9.6 GB, as ERPNext measured. All teams now discuss one plan in [AccessLobby #367](https://github.com/WB-DevWorld/AccessLobby/issues/367), and merges that build on staging wait, except launch fixes. When the hold ends, builds go one at a time and only with more than 10 GB free. Our own image is smaller since PR 77, and the disk is read every hour.
 
 ## Log
 
 | Time (UTC) | Update |
 | --- | --- |
+| 2026-12-24 15:37 | Read the other teams' pages. The shared staging disk stopped falling at 9.6 GB free since the teams hold their builds, as ERPNext measured at 15:10. Our storage report (PR 81) waits for the same reason. The order on the shared production server hasn't moved |
 | 2026-12-24 14:37 | The staging server runs d32d05c (PRs 77 to 79) since 14:09, healthy, with AccessLobby on. Its free disk space is falling again. Matlao's sign-in check, AccessLobby's sign-in step and the hosting maintenance still come before our turn on the shared production server |
 | 2026-12-24 14:08 | PR 80 merged at 14:07, so `main` has everything `staging` has (PRs 77 to 79). The checks passed on `staging` too, so its server can pick the changes up |
 | 2026-12-24 13:45 | PR 79 merged to `staging` (d32d05c) after its required checks passed. The staging server was healthy at 13:37 with 15 GB free, 81% full, still on 127f07d |
