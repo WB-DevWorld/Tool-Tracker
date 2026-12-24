@@ -97,10 +97,10 @@ services:
     labels:
       traefik.enable: "true"
       traefik.docker.network: dokploy-network
-      traefik.http.routers.ttv03-staging.rule: Host(`${HOST:-tooltrack-staging.49-12-212-170.sslip.io}`)
+      traefik.http.routers.ttv03-staging.rule: Host(`${HOST:-tooltrack-staging.cetechbpa.com}`)
       traefik.http.routers.ttv03-staging.entrypoints: websecure
       traefik.http.routers.ttv03-staging.tls.certresolver: letsencrypt
-      traefik.http.routers.ttv03-staging-http.rule: Host(`${HOST:-tooltrack-staging.49-12-212-170.sslip.io}`)
+      traefik.http.routers.ttv03-staging-http.rule: Host(`${HOST:-tooltrack-staging.cetechbpa.com}`)
       traefik.http.routers.ttv03-staging-http.entrypoints: web
       traefik.http.routers.ttv03-staging-http.middlewares: redirect-to-https@file
       traefik.http.services.ttv03-staging.loadbalancer.server.port: "3000"

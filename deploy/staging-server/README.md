@@ -1,6 +1,6 @@
 # v0.3 staging server
 
-The staging server runs the v0.3 stack (PostgreSQL, migrations, API and tracker) from `/opt/tooltrack-v03-staging`. It's served through the server's Dokploy Traefik at the address in `HOST` in `.env`, or at https://tooltrack-staging.49-12-212-170.sslip.io when `HOST` is not set.
+The staging server runs the v0.3 stack (PostgreSQL, migrations, API and tracker) from `/opt/tooltrack-v03-staging`. It's served through the server's Dokploy Traefik at https://tooltrack-staging.cetechbpa.com. `HOST` in `.env` sets that address, and it is also the default. It moved there on 24 December 2026, because AccessLobby can only register an address whose DNS the owner controls.
 
 ## Continuous deployment
 A systemd timer runs `deploy.sh` every 5 minutes. The script:
@@ -28,7 +28,7 @@ The timer installs `compose.yaml` but never replaces `deploy.sh`. An older `depl
 5. Open the new address and sign in. The old address stops answering, and everyone signs in once more, because sign-in belongs to one address.
 6. Start the timer again: `systemctl start tooltrack-v03-staging-deploy.timer`
 
-To undo, remove `HOST`, put the old `WEB_ORIGIN` back and run `docker compose up -d`.
+To undo, put the old `HOST` and `WEB_ORIGIN` back and run `docker compose up -d`.
 
 ## Install or update the deployer
 ```sh

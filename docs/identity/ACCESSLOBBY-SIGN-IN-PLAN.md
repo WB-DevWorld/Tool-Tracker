@@ -38,12 +38,13 @@ Not built: signed back-channel logout (the 30-second check covers it) and Access
 
 ## Registering the app
 
-A signed-in person requests the app on AccessLobby's developer tools page, once per environment. `HOST` is Tool Tracker's address there. It must be on a domain the owner controls: AccessLobby checks a TXT record on that exact host, which an `sslip.io` address can't have.
+A signed-in person requests the app on AccessLobby's developer tools page, once per environment. `HOST` is Tool Tracker's address there: `tooltrack-staging.cetechbpa.com` on staging and `tooltrack.cetechbpa.com` in production. AccessLobby checks a TXT record on that exact host. The two web addresses can't be changed once the app is active.
 
 | Field | Staging | Production |
 | --- | --- | --- |
 | Request page | `https://staging.accesslobby.com/apps` | `https://app.accesslobby.com/apps` |
 | Name | Tool Tracker (staging) | Tool Tracker |
+| Short description | required, 10 to 280 characters | the same |
 | Client ID | `tool-tracker-staging` | `tool-tracker` |
 | Callback URL | `https://HOST/api/auth/accesslobby/callback` | the same, with the production host |
 | Sign-out return URL | `https://HOST/` | the same, with the production host |
@@ -51,11 +52,11 @@ A signed-in person requests the app on AccessLobby's developer tools page, once 
 | Visibility | hidden | the owner's choice; hidden until launch |
 | Who may enter | everyone signed in (`authenticated_open`) | the owner's choice; `authenticated_open` for an open launch |
 
-For staging, first move the server to its new address: see "Move to another address" in `deploy/staging-server/README.md`. The questions to AccessLobby about timing and early tests are in [AccessLobby issue 344](https://github.com/WB-DevWorld/AccessLobby/issues/344).
+Send the request from an account that is not the reviewer's: AccessLobby refuses a review by the requester. Staging has been at its registered address since 24 December 2026. AccessLobby checked these staging values and answered our questions in [AccessLobby issue 344](https://github.com/WB-DevWorld/AccessLobby/issues/344).
 
 Then:
 
-1. Publish the TXT record the request shows, at `_accesslobby-verify.HOST`, and choose **Verify DNS record**.
+1. Publish the TXT record the request shows, at `_accesslobby-verify.HOST`, and choose **Verify DNS record**. AccessLobby creates the record's value when the request is saved.
 2. An AccessLobby reviewer records Tool Tracker as first party, and an AccessLobby operator activates it.
 3. Put the client ID in that server's `.env` as `ACCESSLOBBY_CLIENT_ID` and run `docker compose up -d`.
 
