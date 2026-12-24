@@ -1,6 +1,6 @@
 # Tool Tracker launch status
 
-**Target:** 26 December 2026 · **Last updated:** 2026-12-24 12:29 UTC
+**Target:** 26 December 2026 · **Last updated:** 2026-12-24 12:38 UTC
 
 > The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). A scheduled check refreshes it once an hour until launch, which is the most often the scheduler allows. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
 
@@ -39,7 +39,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 ## In progress
 
-- Checking the fix for the two sign-up faults (PR 74) on staging, once the server has rebuilt
+- Trying the fix for the two sign-up faults (PR 74) on staging: the server runs it since 12:29, and the test waits for the owner's yes on test accounts
 - A smaller API image, so our builds use less of the shared staging disk
 
 ## Outstanding
@@ -77,12 +77,13 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 - Until it is in place, someone who forgets a password is locked out.
 - No production backup exists until its storage is chosen.
 - The production server is shared with other apps, so free memory must be checked on the day.
-- The shared staging server's disk was 91% full at 12:07 on 24 December, with 7.1 GB free, mostly from several teams' builds. We asked the teams to remove what they no longer need, and are making our own image smaller.
+- The shared staging server's disk was 93% full at 12:32 on 24 December, with 5.2 GB free, mostly from several teams' builds. We asked the teams to remove what they no longer need, and are making our own image smaller.
 
 ## Log
 
 | Time (UTC) | Update |
 | --- | --- |
+| 2026-12-24 12:38 | Staging runs 127f07d since 12:29, healthy, with no errors in its logs. AccessLobby answered on #344: our planned registration values pass its rules, production keeps its release for the launch, and its hosting maintenance is proposed from 18:45 today, not confirmed. Neither web address exists in DNS yet. ERPNext answered on #117 that it builds nothing on the shared staging server |
 | 2026-12-24 12:29 | PR 76 merged at 12:29, so `main` has everything `staging` has (127f07d). Read the staging logs at 12:06: no errors found. Looked at the production server: enough memory and disk for Tool Tracker, nothing installed yet |
 | 2026-12-24 12:00 | PR 74 merged to `staging` at 11:59 after its required checks passed |
 | 2026-12-24 11:37 | ERPNext finished its production update at 10:44 and told us on #117. Matlao's release and AccessLobby's maintenance still come before our install. AccessLobby has not answered #344. The checks on PR 74 are waiting for a runner |
