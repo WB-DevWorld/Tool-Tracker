@@ -52,6 +52,8 @@ export type Flow = {
   startedAt: number;
   // The signed-in session that asked to connect its account.
   connect?: string;
+  // AccessLobby was told to ask for the password again.
+  again?: boolean;
 };
 
 export type Receipt = {
@@ -173,6 +175,7 @@ export class AccessLobby {
       verifier: secret(),
       startedAt: Date.now(),
       connect: options.connect,
+      again: options.again,
     };
     const url = new URL(authorize);
     const query = {

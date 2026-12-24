@@ -499,6 +499,21 @@ describe('AccessLobby sign-in', () => {
     expect((await browser.session()).status).toBe(401);
   });
 
+  it('asks for a new sign-in, once, when AccessLobby offers an ended one', async () => {
+    lobby.entry = { status: 401, error: 'session_ended' };
+    const browser = new Browser(base);
+    const first = await arrive(browser);
+    expect(first.asked.searchParams.get('prompt')).toBeNull();
+    expect(first.landed).toBe(`${base}/api/auth/accesslobby/sign-in?again=1`);
+    // Still ended after that: say so instead of going round again.
+    const second = await arrive(browser, '?again=1');
+    expect(second.asked.searchParams.get('prompt')).toBe('login');
+    expect(second.landed).toBe(`${base}/?sign-in=ended#/welcome`);
+    lobby.entry = { status: 200 };
+    expect((await arrive(browser, '?again=1')).landed).toContain('done');
+    expect((await browser.session()).status).toBe(200);
+  });
+
   it('uses short receipts where long ones are offered, when asked to', async () => {
     const soon = () => Date.now() + 20 * 60_000;
     await arrive(new Browser(base));
