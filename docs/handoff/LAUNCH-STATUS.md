@@ -1,6 +1,6 @@
 # Tool Tracker launch status
 
-**Target:** 26 December 2026 · **Last updated:** 2026-12-24 14:08 UTC
+**Target:** 26 December 2026 · **Last updated:** 2026-12-24 14:37 UTC
 
 > The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). A scheduled check refreshes it once an hour until launch, which is the most often the scheduler allows. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
 
@@ -40,7 +40,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 ## In progress
 
 - Trying the fix for the two sign-up faults (PR 74) on staging: the server runs it since 12:29, and the test waits for the owner's yes on test accounts
-- PR 78 is merged: the new staging address is the default, and staging uses the same 15-minute sign-ins as production. Its build is not checked yet
+- PR 78 is merged: the new staging address is the default, and staging uses the same 15-minute sign-ins as production. The staging server runs both since 14:09, and the owner's renewal test is still to come
 - PR 79 is merged: signing in right after signing out everywhere. Not checked on staging yet
 
 ## Outstanding
@@ -78,12 +78,13 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 - Until it is in place, someone who forgets a password is locked out.
 - No production backup exists until its storage is chosen.
 - The production server is shared with other apps, so free memory must be checked on the day.
-- The shared staging server's disk was 93% full at 12:32 on 24 December. At 13:06 it was 76% full with 18 GB free, after other teams removed old files. Our own image is smaller since PR 77, and the disk is read every hour.
+- The shared staging server's disk was 93% full at 12:32 on 24 December. Other teams' clean-up brought it to 18 GB free at 13:06, and by 14:36 it was down to 9.6 GB, as ERPNext measured. All teams now discuss one plan in [AccessLobby #367](https://github.com/WB-DevWorld/AccessLobby/issues/367), and we keep merges to `staging` few. Our own image is smaller since PR 77, and the disk is read every hour.
 
 ## Log
 
 | Time (UTC) | Update |
 | --- | --- |
+| 2026-12-24 14:37 | The staging server runs d32d05c (PRs 77 to 79) since 14:09, healthy, with AccessLobby on. Its free disk space is falling again. Matlao's sign-in check, AccessLobby's sign-in step and the hosting maintenance still come before our turn on the shared production server |
 | 2026-12-24 14:08 | PR 80 merged at 14:07, so `main` has everything `staging` has (PRs 77 to 79). The checks passed on `staging` too, so its server can pick the changes up |
 | 2026-12-24 13:45 | PR 79 merged to `staging` (d32d05c) after its required checks passed. The staging server was healthy at 13:37 with 15 GB free, 81% full, still on 127f07d |
 | 2026-12-24 13:37 | PR 78 merged to `staging`; PR 79 is open. Matlao finished its production release at 13:23, so two steps remain before our turn on the shared production server. No other team has an open request for us |
