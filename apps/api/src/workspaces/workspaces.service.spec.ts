@@ -52,6 +52,7 @@ describe('WorkspacesService', () => {
     $transaction: vi.fn(),
     workspaceActivity: { create: vi.fn() },
     workspaceFavorite: { findMany: vi.fn(), deleteMany: vi.fn() },
+    workspaceAttachment: { updateMany: vi.fn() },
     workspace: { findUnique: vi.fn(), create: vi.fn() },
     workspaceMember: { findUnique: vi.fn(), findMany: vi.fn() },
     workspaceTool: {
@@ -88,6 +89,15 @@ describe('WorkspacesService', () => {
     });
     prisma.workspaceTool.deleteMany.mockResolvedValue({ count: 1 });
     await service.deleteTool(W, 'u1', T, 2);
+    expect(prisma.workspaceAttachment.updateMany).toHaveBeenCalledWith({
+      where: {
+        workspaceId: W,
+        targetKind: 'TOOL',
+        targetId: T,
+        removedAt: null,
+      },
+      data: { removedAt: expect.any(Date) as Date },
+    });
     expect(prisma.workspaceFavorite.deleteMany).toHaveBeenCalledWith({
       where: { workspaceId: W, targetKind: 'TOOL', targetId: T },
     });

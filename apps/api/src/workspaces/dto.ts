@@ -458,6 +458,21 @@ export class TargetInput {
   id!: string;
 }
 
+// Files of one item.
+export class AttachmentQuery extends TargetInput {}
+
+// A new file for an item, or the receipt for one of its payments.
+export class AttachmentUploadQuery extends TargetInput {
+  @IsOptional()
+  @IsUUID()
+  paymentId?: string;
+
+  @IsString()
+  @MinLength(1)
+  @MaxLength(400)
+  name!: string;
+}
+
 export class RevisionTargetInput extends TargetInput {
   @IsInt()
   @Min(1)

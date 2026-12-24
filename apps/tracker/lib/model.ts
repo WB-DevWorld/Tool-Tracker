@@ -323,7 +323,7 @@ async function read(version?: Version): Promise<Blob> {
   throw new Error('This version is unavailable. Check your connection and try again.')
 }
 
-function deliver(blob: Blob, name: string) {
+export function deliver(blob: Blob, name: string) {
   const anchor = document.createElement('a')
   anchor.download = safeName(name)
   anchor.href = URL.createObjectURL(blob)

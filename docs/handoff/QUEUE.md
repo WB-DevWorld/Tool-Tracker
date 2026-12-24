@@ -13,7 +13,9 @@ Take the first unfinished item after confirming it still applies. One PR at a ti
 - [x] Collections under `/api/v2`, on in real-user builds (2026-12-22): supervisors create them. Who may change them was corrected on 2026-12-24 (next line).
 - [x] `/api/v2` collections follow the owner's 17 December rule (2026-12-24): only the owner edits, deletes or removes items, with separate switches for "others can add" and comments (KI-01).
 - [x] Read-only share links for collections under `/api/v2`, on in real-user builds (2026-12-22).
-- [ ] Attachments and file shares: they can keep file details, but the files themselves wait on the owner's DonLoft setup.
+- [x] Attachments (2026-12-23): files on tools, subscriptions, records and payments, kept in DonLoft. Off until Tool Tracker is registered as a service there (`docs/ATTACHMENTS.md`).
+- [ ] Turn attachments on in staging: register, approve and connect the service, then set its ID and key. **owner**
+- [ ] File shares, file fields in templates, and files in backups.
 - [x] Expense payments on records under `/api/v2`, with the tracker's Expenses view on in real-user builds (2026-12-22). Payment history keeps the subscription ledger's rules; each line moves the record's follow-up.
 - [x] Expense import: CSV rows become ordinary expense records, so it needs no new tables. It is on in real-user builds (2026-12-22).
 - [x] Templates, records and revisions under `/api/v2`, with assignees and handover of open work when a member leaves, is removed or becomes a viewer (2026-12-21).

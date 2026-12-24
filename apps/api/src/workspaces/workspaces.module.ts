@@ -2,6 +2,8 @@ import { Module } from '@nestjs/common';
 
 import { PrismaModule } from '../prisma/index.js';
 
+import { AttachmentsController } from './attachments.controller.js';
+import { AttachmentsService } from './attachments.service.js';
 import {
   CollectionsController,
   SharedCollectionsController,
@@ -45,6 +47,7 @@ import { WorkspacesService } from './workspaces.service.js';
     ReminderDefaultsController,
     ReminderSettingsController,
     DraftsController,
+    AttachmentsController,
   ],
   providers: [
     WorkspacesService,
@@ -58,6 +61,7 @@ import { WorkspacesService } from './workspaces.service.js';
     CollectionsService,
     ReminderEmailsService,
     DraftsService,
+    AttachmentsService,
   ],
   exports: [WorkspacesService],
 })
