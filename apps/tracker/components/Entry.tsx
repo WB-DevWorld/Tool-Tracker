@@ -197,7 +197,7 @@ function SignInChoices({
           <h3>{create ? 'Create your account' : 'Sign in to Tool Tracker'}</h3>
           {refused && (
             <p className="tt-account-error" role="alert">
-              {refusalMessage(refused)}{' '}
+              {refusalMessage(refused, options.passwords)}{' '}
               {refused === 'unverified' && options.web && (
                 <a href={options.web + '/verify-email'}>Verify your email</a>
               )}
@@ -224,6 +224,31 @@ function SignInChoices({
         <AccountForm create={create} done={done} other={other} plain={options.accessLobby} />
       )}
     </>
+  )
+}
+
+// Where a person's account is kept and how to leave a shared device, which
+// depend on the ways in this server offers.
+function AccountPrivacy({ part }: { part: 'account' | 'device' }) {
+  const [options, setOptions] = useState<SignInOptions>()
+  useEffect(() => {
+    signInOptions().then(setOptions, () => {})
+  }, [])
+  if (part === 'account')
+    return (
+      <>
+        {options?.accessLobby && 'AccessLobby keeps your password and gives us your name and email. '}
+        {options?.passwords &&
+          'A Tool Tracker password is stored only in a scrambled form that can’t be read back. '}
+      </>
+    )
+  return options?.accessLobby ? (
+    <>
+      On a shared device, choose Sign out of all connected apps. Sign out alone leaves AccessLobby signed in,
+      so the next person could open your account.{' '}
+    </>
+  ) : (
+    <>Sign out when you share a device. </>
   )
 }
 
@@ -393,7 +418,8 @@ export function Entry({
           {invited && (
             <p className="tt-invited" role="status">
               <Building2 size={20} />
-              You’re invited to join a team. Create an account or sign in to accept.
+              You’re invited to join a team. Create an account or sign in to accept. If that
+              continues in another tab, open your invitation link again there.
             </p>
           )}
           <div className="tt-public-actions">
@@ -611,10 +637,9 @@ export function Entry({
               </div>
               <h3>Where your information is kept</h3>
               <p>
-                Your account and everything you save are kept on Tool Tracker’s server. If you sign in
-                with AccessLobby, it keeps your password and gives us your name and email. A Tool
-                Tracker password is stored only in a scrambled form that can’t be read back. Where you can
-                attach files, they are kept in DonLoft, our file storage service.
+                Your account and everything you save are kept on Tool Tracker’s server.{' '}
+                <AccountPrivacy part="account" />
+                Where you can attach files, they are kept in DonLoft, our file storage service.
               </p>
               <h3>Who can see it</h3>
               <p>
@@ -625,8 +650,9 @@ export function Entry({
               </p>
               <h3>On this device</h3>
               <p>
-                Appearance, saved views and your sign-in stay in this browser. Sign out when you share a
-                device. Backup files you download are not encrypted, so keep them somewhere safe.
+                Appearance, saved views and your sign-in stay in this browser.{' '}
+                <AccountPrivacy part="device" />
+                Backup files you download are not encrypted, so keep them somewhere safe.
               </p>
               <button className="btn wide" onClick={close}>
                 Close privacy information

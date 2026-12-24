@@ -166,7 +166,11 @@ const refusals: Record<string, string> = {
   'linked-elsewhere': 'That AccessLobby account is already connected to another Tool Tracker account.',
 }
 
-export const refusalMessage = (kind: string) =>
+// `passwords`: whether this server also takes a Tool Tracker password.
+export const refusalMessage = (kind: string, passwords = true) =>
+  (kind === 'account-exists' &&
+    !passwords &&
+    'Another Tool Tracker account already uses this email. Please tell the people who run Tool Tracker.') ||
   (Object.hasOwn(refusals, kind) && refusals[kind]) ||
   'Sign-in with AccessLobby is not set up correctly. Please tell the people who run Tool Tracker.'
 

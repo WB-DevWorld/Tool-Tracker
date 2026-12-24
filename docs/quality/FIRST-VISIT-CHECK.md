@@ -34,15 +34,37 @@ A walk through Tool Tracker as someone who has never seen it, from the welcome p
 | Every dialog | Nothing covers the work; the keyboard returns to where it was | Fixed: focus was lost on closing |
 | No connection | A clear state with a way back | Pass: "Tool Tracker is unreachable" and Try again. Nothing can be read offline |
 
+## Repeated with AccessLobby as the only sign-in
+
+The walk was repeated on 24 December on `c237ee7`, with `PASSWORD_SIGN_IN=off` as on the live site, at 390 × 844 and 1366 × 800. A local stand-in played AccessLobby, so this does not test AccessLobby's own pages or service. The other limits above still apply.
+
+| Page | Check | Result |
+| --- | --- | --- |
+| Create account, sign in | One main button; no password field; cancelling returns with a reason | Pass |
+| Refused, unverified or suspended | The reason is given in plain words | Pass |
+| Invitation | It survives the trip to AccessLobby and back in the same tab | Pass |
+| Invitation in another tab | No dead ends | Fixed (EA-023) |
+| Sign out | True words; nobody is left signed in without knowing | Fixed (EA-019) |
+| Sign-in ends while writing | No dead ends | Fixed (EA-020) |
+| AccessLobby out of reach | A clear state with a way back | Fixed (EA-021) |
+| Privacy | True words | Fixed (EA-022) |
+| Collections, adding by others, comments | As owner, staff and viewer | Pass |
+| Tools, subscriptions, payments, records, approvals, import, trash | As supervisor and staff | Pass |
+| Every main page | As viewer: nothing offered that a viewer can't do | Pass |
+
 ## Left as recommendations
 
 1. **Shorten the record and expense form.** Ask for name, amount and dates first, and fold away departments, template editing and schedule details.
 2. **Start a new expense as Complete.** Saved as Draft, it has no reminder and cannot be paid until its status is changed. The detail page explains this, but it is an extra step.
 3. **Hide filters, layouts and Save view while a list is empty,** and put its Add button in the empty space.
 4. **Show Team in the personal menu.** It is found only by opening the workspace switcher.
-5. **Watch one or two first-time people** use the staging site before inviting a wider group.
+5. **After creating a team, point to inviting people.** It opens an empty overview; Invite member is under Team.
+6. **Say why someone is back on the welcome page** when their sign-in ran out while they were away.
+7. **Watch one or two first-time people** use the staging site before inviting a wider group.
 
 ## Keeping it checked
+
+`apps/tracker/e2e/accesslobby.test.mjs` covers sign-up, both ways of signing out and an invitation where AccessLobby is the only sign-in.
 
 `apps/tracker/e2e/first-visit.test.mjs` repeats the main journey in CI: a newcomer on a phone saves a first tool and expense and finds them after a reload; a team is started, a viewer is invited, joins and stays in it. It also checks sideways scrolling, script errors and serious accessibility faults. Both journeys fail on `8286d87`.
 
