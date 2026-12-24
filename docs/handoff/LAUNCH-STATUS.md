@@ -1,17 +1,17 @@
 # Tool Tracker launch status
 
-**Target:** 26 December 2026 · **Last updated:** 2026-12-23 10:54 UTC
+**Target:** 26 December 2026 · **Last updated:** 2026-12-24 04:09 UTC
 
 > The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). A scheduled check refreshes it once an hour until launch, which is the most often the scheduler allows. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
 
 ## Readiness
 
-**Not ready for production yet.** The app works for real accounts and its tests pass. The owner chose on 23 December to launch on the production server. That needs an address and off-server backups first, and forgotten passwords can't be reset yet.
+**Not ready for production yet.** The app works for real accounts and its tests pass. The owner chose on 23 December to launch on the production server. That needs an address and off-server backups first. On the same day the owner decided that Tool Tracker should use AccessLobby for sign-in. That is built but switched off, and has never run against the real AccessLobby.
 
 | Area | State |
 | --- | --- |
 | App features for real accounts | Done, except file attachments |
-| Staging | Built automatically from `staging` after CI passes. Which commit is live has not been confirmed from here since 21 December |
+| Staging | Built automatically from `staging` after CI passes. Checked on the public site at 03:38 on 24 December: it answers and runs a version with PR 65 in it. PRs 69 and 71 are merged since and not yet confirmed there. Server logs and disk space not checked |
 | Production | Chosen for launch, not deployed. Waits on an address and backup storage |
 
 ## What this team owns
@@ -26,46 +26,77 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 - Collections, read-only share links, backup and restore
 - Email reminders (PR 58) and Fill from text (PR 59): built, and off until their keys exist
 - Launch fixes (PR 60, which includes PRs 45 and 46): each visitor gets their own sign-in limit, no demo wording for real accounts, a faster first load, and staging deployment files with the email settings
+- Signed-in people see their own name, not a sample profile (PR 61)
+- A production package, `deploy/production-server` (PR 61): rehearsed on a throwaway machine and not deployed
+- `main` includes everything on `staging` up to 8286d87 (PRs 62, 64 and 67), so production can be installed from it
+- Fixes from a first visit (PR 71), such as a tool that couldn't be saved without a category: merged to `staging`
+- Collections follow the owner's rule (PR 69): only the owner edits or removes, with switches for adding and comments. Merged to `staging`. It adds one table and two settings that start off
+- File attachments through DonLoft (PR 65): merged to `staging` at 02:28 on 24 December, off by default. Tested against stand-ins only, and not part of the 26 December launch
+- Sign-in with AccessLobby beside our own (PR 63): merged to `staging`, off until a client is registered. Tested against a stand-in only
 
 ## In progress
 
-- Real accounts showed a sample name and photo in the profile menu. Fixed and checked in a browser with two accounts; waits for its pull request
-- A production package (`deploy/production-server`), rehearsed on a throwaway machine and not deployed
+- PR 70 (nine dependency updates): the last one merging to `staging`
 
 ## Outstanding
 
-- Reset a forgotten password and confirm an email address. Changes sign-in, so the owner approves it, and it needs email sending
+- Try AccessLobby sign-in on staging with a registered client. Our own password reset is not going ahead, because AccessLobby handles recovery
 - Delete an account and its data from inside the app
-- File attachments
 - A person's keyboard and screen reader check (EA-008)
+- Dependency updates: nine merge together on 24 December on the owner's word. Three wait because their checks fail (TypeScript 7 and Node 26)
 
 ## Blocked, waiting on the owner
 
-- Production address and off-server backup storage
+- Web addresses for staging and production on a domain the owner controls. AccessLobby can only register an app whose address it can verify
+- Off-server backup storage
 - Email sending account (`SMTP_*` and `MAIL_FROM`)
-- AccessLobby client registration for staging
+- Whether people need terms of use and a full privacy notice at sign-up. Today there is only a short privacy and storage note
+- AccessLobby client registration, for staging first and then production
+- Registering Tool Tracker as a service in AccessLobby and connecting it in DonLoft, once our attachments are built
 - AI key and privacy approval for Fill from text
 
 ## Dependencies on other teams
 
 | Team | What we need | What we saw on 23 December | Effect on launch |
 | --- | --- | --- | --- |
-| AccessLobby | A registered Tool Tracker client on staging | Its onboarding guide starts with a signed-in person requesting the app | None. Tool Tracker keeps its own accounts for launch |
-| DonLoft | A way for another app to store and read files for a person | Its API accepts browser sessions only; app identities are listed as not built | Attachments can't launch on 26 December |
-| Commerce repositories | Nothing | No shared code or data | None |
+| AccessLobby | A registered Tool Tracker client on staging, then one on production | Its onboarding guide starts with a signed-in person requesting the app. Its production still runs the 14 December release, and it asks for no staging installs during the teams' joint test on 24 December | **Launch dependency** since the owner's decision on 23 December |
+| DonLoft | A way for another app to store and read files | Built on 23 December, on its `main`: an app signs in through AccessLobby and gets its own storage. It works on staging first and no app has connected yet | Our attachments can now be built, but can't be live in production on 26 December, because DonLoft has no production yet |
+| Commerce repositories | A turn on the shared production server. Their answer on 24 December: wait for their comment that the update is finished, not for a clock time. They ask that nobody deploys there while the ERPNext update, or the planned maintenance of its deployment tool, is running | No shared code or data. At 00:32 on 24 December the ERPNext update was still waiting for the owner | Our production install waits until both are finished |
+
+**Requests we posted on 24 December:** [AccessLobby #344](https://github.com/WB-DevWorld/AccessLobby/issues/344) (our two registrations, and word when the maintenance ends) and [CETECH-ERPNext #117](https://github.com/WB-DevWorld/CETECH-ERPNext/issues/117) (hours to stay off the shared production server).
 
 **What other teams need from us:** nothing found in their repositories.
 
 ## Risks
 
-- Without password reset, someone who forgets a password is locked out.
+- Sign-in with AccessLobby has not met the real service yet. It needs a staging client, tests on staging and a production client before launch.
+- Until it is in place, someone who forgets a password is locked out.
 - No production backup exists until its storage is chosen.
 - The production server is shared with other apps, so free memory must be checked on the day.
+- The shared staging server ran short of disk space on 23 December. More staging builds by any team can fill it again.
 
 ## Log
 
 | Time (UTC) | Update |
 | --- | --- |
+| 2026-12-24 04:09 | PR 71 merged to `staging` at 03:39 and PR 69 at 04:07, each with its required checks passed. The staging server picked up the earlier merges by itself |
+| 2026-12-24 03:38 | PR 68 merged to `staging` at 02:57: the staging address is a setting, unchanged for now. CI passed on `staging` at `ff1230b`. PR 71 waits for its last check. AccessLobby has not answered #344 yet. Nothing in the other repositories affects Tool Tracker |
+| 2026-12-24 02:38 | PR 65 merged to `staging`. A walk through the app as a first-time visitor found faults; the fixes are in PR 71. ERPNext answered: our production install waits until they write that their update is finished. Nothing else in the other repositories affects Tool Tracker |
+| 2026-12-24 02:24 | The owner asked for all pending pull requests to be merged. Staging answers and runs our latest code. Asked AccessLobby and ERPNext for what we need, in their repositories |
+| 2026-12-24 01:37 | All checks passed on `main` at 2ea5f4b. Read the other repositories: nothing new affects Tool Tracker |
+| 2026-12-24 00:48 | PR 66 added the [project knowledge pages](../knowledge/README.md) to `staging`, and PR 67 brought them to `main`. All checks passed on both |
+| 2026-12-24 00:37 | Read the other repositories. The ERPNext production update has not run yet and waits for the owner, so the turn on the shared production server is still open. Nothing else affects Tool Tracker |
+| 2026-12-24 00:13 | PR 64 merged after all its checks passed: `main` now has the AccessLobby sign-in, still off. CI passed on `staging` at 602378c. DonLoft built a way for apps to store files, so our attachments were built too (PR 65, held until after the production install) |
+| 2026-12-23 23:08 | PR 63 merged to `staging` (602378c): sign in with AccessLobby, off until a client is registered. Whether the staging server runs it is not confirmed. The production package reads with the new settings |
+| 2026-12-23 22:37 | AccessLobby sign-in is being built beside the current one. It needs web addresses the owner controls, for staging and production. Other teams ask for no deployments on the shared production server while their update and its maintenance run |
+| 2026-12-23 22:32 | The owner decided that Tool Tracker should use AccessLobby for sign-in. Work on it has started. Our own password reset stopped, unmerged |
+| 2026-12-23 15:37 | DonLoft recorded our need for app access; it waits for the owner's decision on which apps come first. Nothing else in the other repositories affects Tool Tracker |
+| 2026-12-23 14:37 | Read the other repositories. The ERPNext team reports 14 GB free on the shared staging server at 13:55. Nothing else affects Tool Tracker |
+| 2026-12-23 13:37 | The ERPNext team reported the shared staging server short of disk space around midday, and enough free again from 13:08. Our deploy script keeps only our current and previous images. Our last staging build fell near that time, so it needs checking on the site. If that build failed, the server does not try the same commit again |
+| 2026-12-23 12:37 | CI passed on `main` at `1caae6b`. Read the other repositories: nothing new affects Tool Tracker. Added terms and privacy notice as an open question for the owner |
+| 2026-12-23 11:37 | Hourly check. Read the other repositories: new work in the commerce repositories only, nothing that affects Tool Tracker. Checks on `main` are still running |
+| 2026-12-23 11:28 | PR 62 merged after all its checks passed, so `main` is up to date with `staging`. CI also passed on `staging` at `bc942e9` |
+| 2026-12-23 11:10 | PR 61 merged after all its checks passed. Read the other repositories again: DonLoft, Medusa and ERPNext now publish launch statuses, and none needs anything from us |
 | 2026-12-23 10:54 | PR 60 merged after all its checks passed; PRs 45 and 46 closed with it. The owner chose to launch on the production server |
 | 2026-12-23 10:53 | The production package was rehearsed on a throwaway machine. Checked 17 screens at phone width: nothing runs off the page. Found and fixed a sample name and photo shown to signed-in people |
 | 2026-12-23 10:38 | Audit finished. On the code in `staging` (e678c36): 106 API, 175 tracker and 26 end-to-end tests pass. Read 11 other repositories. Found and fixed a sign-in limit that all visitors shared, and demo wording shown to real accounts; both are waiting for CI |

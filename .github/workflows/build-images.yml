@@ -21,8 +21,8 @@ jobs:
       api-image: ${{ steps.publish.outputs.api-image }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
           package-manager-cache: false
@@ -83,7 +83,7 @@ jobs:
           node deploy/scripts/checkpoint.mjs resume
           node deploy/scripts/checkpoint.mjs stop
       - name: Scan Web image
-        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
         with:
           version: v0.76.2
           image-ref: tooltrack-web:verify
@@ -91,7 +91,7 @@ jobs:
           exit-code: '1'
       - name: Scan tracker image
         if: success() || failure()
-        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
         with:
           version: v0.76.2
           image-ref: tooltrack-tracker:verify
@@ -99,14 +99,14 @@ jobs:
           exit-code: '1'
       - name: Scan API image
         if: success() || failure()
-        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
         with:
           version: v0.76.2
           image-ref: tooltrack-api:verify
           severity: HIGH,CRITICAL
           exit-code: '1'
       - if: inputs.publish && github.repository == 'WB-DevWorld/Tool-Tracker' && github.event_name == 'push' && github.ref == 'refs/heads/staging' && vars.WB_PUBLISH_ENABLED == 'true'
-        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -130,7 +130,7 @@ jobs:
           API_IMAGE: ${{ steps.publish.outputs.api-image }}
         run: node deploy/scripts/create-candidate.mjs
       - if: steps.publish.outcome == 'success'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: candidate
           path: candidate.json
