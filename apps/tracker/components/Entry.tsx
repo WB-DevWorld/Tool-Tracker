@@ -613,7 +613,8 @@ export function Entry({
               <p>
                 Your account and everything you save are kept on Tool Tracker’s server. If you sign in
                 with AccessLobby, it keeps your password and gives us your name and email. A Tool
-                Tracker password is stored only in a scrambled form that can’t be read back.
+                Tracker password is stored only in a scrambled form that can’t be read back. Where you can
+                attach files, they are kept in DonLoft, our file storage service.
               </p>
               <h3>Who can see it</h3>
               <p>

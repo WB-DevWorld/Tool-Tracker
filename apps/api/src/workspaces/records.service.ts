@@ -9,7 +9,12 @@ import {
   WorkspaceRole,
 } from '../generated/prisma/client.js';
 
-import { kindFromDb, kindToDb, recordActivity } from './activity.js';
+import {
+  dropAttachments,
+  kindFromDb,
+  kindToDb,
+  recordActivity,
+} from './activity.js';
 import {
   billOf,
   checkExpenseEdit,
@@ -685,6 +690,7 @@ export class RecordsService {
           targetId: recordId,
         },
       });
+      await dropAttachments(tx, workspaceId, TargetKind.RECORD, recordId);
       await recordActivity(tx, workspaceId, userId, 'record.deleted', {
         kind: 'record',
         id: recordId,
