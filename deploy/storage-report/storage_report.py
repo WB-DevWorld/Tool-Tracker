@@ -27,6 +27,7 @@ LEVELS = [(95, "critical"), (90, "urgent"), (80, "act"), (70, "watch"), (0, "ok"
 PROJECT_KEYS = {"images", "compose", "keep", "locks", "references"}
 POLICY_KEYS = {"environment", "min_age_hours", "cache_limit_gb", "projects"}
 COMPOSE_LABEL = "com.docker.compose.project"
+KEEP_LABEL = "cetech.storage.keep"  # agreed between the teams that share the servers
 
 
 class ReportError(Exception):
@@ -229,6 +230,18 @@ def repository(reference):
     return head if colon and "/" not in tail else name
 
 
+def copy_of(digests):
+    """What the image's names say about a copy elsewhere. Only its registry can prove one.
+
+    Some versions of Docker give a digest to an image that never left the server.
+    """
+    hosts = {name.split("/")[0] for name in digests if re.match(r"[^/]*[.:][^/]*/|localhost/", name)}
+    if not hosts:
+        return "none known"
+    away = sorted(host for host in hosts if not re.match(r"(localhost|127\.|\[::1\])", host))
+    return f"claimed by {', '.join(away)}, not checked" if away else "a registry on this server"
+
+
 def owner_of(image, policy):
     """The one project that owns an image, or None with the reason."""
     names = {repository(ref) for ref in image["refs"]}
@@ -263,6 +276,7 @@ def is_named(image, values):
 def decide(images, policy, moments, unused_since, now):
     """One decision with a reason for every image. Any doubt protects it."""
     used = {row["image"] for moment in moments for row in moment["containers"]}
+    running = {row["image"] for moment in moments for row in moment["containers"] if row["state"] == "running"}
     services = set().union(*(moment["services"] for moment in moments))
     building = any(moment["building"] for moment in moments)
     newest = {}
@@ -274,10 +288,15 @@ def decide(images, policy, moments, unused_since, now):
     kept = set()
     for (owner, _), group in newest.items():
         # By arrival on this server: a version can be pulled or rebuilt long
-        # after its creation date. Versions that tie with the last one stay too.
-        arrived = sorted((max(image["created"], image["tagged"]) for image in group), reverse=True)
-        oldest = arrived[:policy["projects"][owner]["keep"]][-1]
-        kept |= {image["id"] for image in group if max(image["created"], image["tagged"]) >= oldest}
+        # after its creation date. Counting starts at the version that runs, so
+        # newer ones that failed or wait never take the place of the way back.
+        arrival = {image["id"]: max(image["created"], image["tagged"]) for image in group}
+        live = [arrival[image["id"]] for image in group if image["id"] in running]
+        order = sorted(arrival.values(), reverse=True)
+        start = order.index(max(live)) if live else 0
+        oldest = order[start:start + policy["projects"][owner]["keep"]][-1]
+        # Versions that tie with the last one stay too.
+        kept |= {id_ for id_, time_ in arrival.items() if time_ >= oldest}
     for image in images:
         owner = image["owner"]
         image["unused_since"] = unused_since.get(image["id"], now)
@@ -287,6 +306,8 @@ def decide(images, policy, moments, unused_since, now):
             decision, reason, image["unused_since"] = "protected", "a container uses it", None
         elif is_named(image, services):
             decision, reason = "protected", "a service runs it or would go back to it"
+        elif image["keep"]:
+            decision, reason = "protected", "its label says to keep it"
         elif not owner:
             decision, reason = "protected", image["doubt"]
         elif any(is_named(image, moment["named"][owner]) for moment in moments):
@@ -294,7 +315,7 @@ def decide(images, policy, moments, unused_since, now):
         elif hold or building:
             decision, reason = "protected", hold or "a build is running"
         elif image["id"] in kept:
-            decision, reason = "protected", f"one of the newest {policy['projects'][owner]['keep']} versions"
+            decision, reason = "protected", f"one of the {policy['projects'][owner]['keep']} versions to go back to, or newer"
         elif not image["created"]:
             decision, reason = "protected", "its age is unknown"
         elif fresh < policy["min_age_hours"] * 3600:
@@ -314,8 +335,8 @@ def read_images(usage):
     for row in inspect_many("image", ids, IMAGE):
         labels = row["labels"] or {}
         images.append({"id": row["id"], "refs": (row["tags"] or []) + (row["digests"] or []),
-                       "project": labels.get(COMPOSE_LABEL), "created": seconds(row["created"]),
-                       "tagged": seconds(row["tagged"]), "bytes": row["bytes"], "own_bytes": unique.get(row["id"], 0)})
+                       "project": labels.get(COMPOSE_LABEL), "keep": labels.get(KEEP_LABEL, "false") != "false", "created": seconds(row["created"]),
+                       "tagged": seconds(row["tagged"]), "copy": copy_of(row["digests"] or []), "bytes": row["bytes"], "own_bytes": unique.get(row["id"], 0)})
     return images
 
 
@@ -400,7 +421,7 @@ def save(report, state):
         os.fsync(file.fileno())
     os.replace(latest + ".next", latest)
     line = {key: value for key, value in report.items() if key not in ("images", "volumes", "containers")}
-    line["proposed"] = [{"id": row["id"], "refs": row["refs"], "owner": row["owner"], "reason": row["reason"]}
+    line["proposed"] = [{"id": row["id"], "refs": row["refs"], "owner": row["owner"], "copy": row["copy"], "reason": row["reason"]}
                         for row in report["images"] if row["decision"] in ("candidate", "needs approval")]
     with open(os.path.join(state, "history.jsonl"), "a", encoding="utf-8") as file:
         file.write(json.dumps(line) + "\n")

@@ -10,10 +10,12 @@ Every image gets one decision and a reason. The first rule that applies wins, an
 
 | Decision | When |
 | --- | --- |
-| Protected | A container uses it, running or stopped; a Docker service runs it or would go back to it; no owner, or more than one; a deployment file names it; its project's lock is held; a build is running; it is one of the newest versions; its age is unknown |
+| Protected | A container uses it, running or stopped; a Docker service runs it or would go back to it; no owner, or more than one; a deployment file names it; its project's lock is held; a build is running; its label `cetech.storage.keep` says so; it is one of the versions to go back to, counted for each image name from the one that runs, or newer than that; its age is unknown |
 | Waiting | New, or unused for less than `min_age_hours` |
 | Needs approval | It could go, but this is production |
 | Candidate | It could go: unused, old enough, one known owner, newer versions kept |
+
+Each image also shows whether a copy elsewhere is claimed. A digest alone proves none: some versions of Docker give one to images that never left the server.
 
 Volumes are always protected, attached or not. The build cache and the container logs are measured, never proposed.
 
@@ -42,7 +44,7 @@ Access to Docker is as powerful as root, so only the server's administrator may 
 | `cache_limit_gb` | Optional. Shows how far the build cache is over it |
 | `projects.<name>.images` | Image names it owns. `*` may not come first |
 | `projects.<name>.compose` | Its Compose project names |
-| `projects.<name>.keep` | Newest versions to keep for each image: 2 or more, 3 if left out |
+| `projects.<name>.keep` | Versions to keep for each image name, the running one included: 2 or more, 3 if left out. Newer ones that failed or wait stay as well |
 | `projects.<name>.locks` | Its deployment and backup lock files. A missing file protects the project, unless written as `{"path": "…", "may_be_absent": true}` |
 | `projects.<name>.references` | Files that name a version in use, and the keys to read |
 
@@ -57,7 +59,7 @@ systemctl daemon-reload && systemctl start storage-report.service && journalctl 
 systemctl enable --now storage-report.timer
 ```
 
-It runs at 05:20 and 23:20 UTC at the lowest priority. To undo: `systemctl disable --now storage-report.timer`, then remove those files and `/var/lib/storage-report`.
+It runs at 23:40 and 00:20 UTC, before and after a nightly clean-up at 23:50, at the lowest priority. To undo: `systemctl disable --now storage-report.timer`, then remove those files and `/var/lib/storage-report`.
 
 ## Reading it
 

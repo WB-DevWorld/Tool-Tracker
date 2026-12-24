@@ -99,7 +99,6 @@ if switch "$tag" "$next_compose" && healthy; then
     docker images "tooltrack-v03-$kind" --format '{{.Tag}}' |
       grep -v -e "^$tag\$" -e "^$previous\$" | xargs -r -I{} docker image rm "tooltrack-v03-$kind:{}" >/dev/null 2>&1 || true
   done
-  docker builder prune -f --filter until=72h >/dev/null 2>&1 || true
 else
   log "health check failed for $tag; rolling back to $previous"
   echo "$head" >"$STACK/.failed"

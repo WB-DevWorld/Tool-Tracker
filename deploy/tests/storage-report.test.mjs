@@ -102,6 +102,38 @@ test('the newest versions are the last to arrive, to the fraction of a second, a
   assert.deepEqual(run([{ ...at(1, '1'), tagged: '2026-01-02T00:00:00Z' }, at(2, '2'), at(3, '3')]), ['shop2']);
 });
 
+// A case from the Matlao team: ours counted the newest versions by date alone.
+test('failed newer releases never push out the versions to go back to', () => {
+  const images = ['shop', 'other'].flatMap(name => [1, 2, 3, 4, 5, 6].map(n => image(`sha256:${name}${n}`, `${name}:v${n}`, 1000 - n * 100)));
+  // Release 4 runs, 5 and 6 failed: 4, 3 and 2 stay for both images, and only 1 may go.
+  const { decisions } = report({ images, containers: [container('a', 'sha256:shop4'), container('b', 'sha256:other4')] }, { references: [] });
+  assert.deepEqual(proposed(decisions), ['other1', 'shop1']);
+  // A stopped container of a failed release is not the release that runs.
+  const failed = report({ containers: [container('a', 'sha256:shop4'), container('b', 'sha256:shop6', { state: 'exited' })] }, { references: [] });
+  assert.deepEqual(proposed(failed.decisions), ['shop1']);
+});
+
+test('a digest is not taken for a copy elsewhere', () => {
+  const digest = name => ({ digests: [`${name}@sha256:abc`] });
+  const { decisions } = report({ containers: [], images: [image('sha256:local', 'shop:v1', 900, digest('shop')),
+    image('sha256:own', 'localhost:5000/shop:v1', 900, digest('localhost:5000/shop')),
+    image('sha256:far', 'ghcr.io/team/shop:v1', 900, digest('ghcr.io/team/shop'))] });
+  assert.equal(decisions.local.copy, 'none known');
+  assert.equal(decisions.own.copy, 'a registry on this server');
+  assert.equal(decisions.far.copy, 'claimed by ghcr.io, not checked');
+});
+
+test('our own deployment never clears the build cache that every team shares', () => {
+  assert.doesNotMatch(readFileSync(new URL('../staging-server/deploy.sh', import.meta.url), 'utf8'), /prune/);
+});
+
+test('the label that teams agreed on keeps an image, and is never needed to keep one', () => {
+  const images = [6, 5, 4, 3, 2, 1].map(n => image(`sha256:shop${n}`, `shop:v${n}`, 1000 - n * 100, { labels: n === 1 ? { 'cetech.storage.keep': '' } : null }));
+  const { decisions } = report({ images });
+  assert.equal(decisions.shop1.reason, 'its label says to keep it');
+  assert.deepEqual(proposed(decisions), ['shop2', 'shop3']);
+});
+
 test('1. running applications remain unaffected: used images are protected and only read-only commands run', () => {
   const { decisions, calls } = report({ containers: [container('web', 'sha256:shop6'), container('old', 'sha256:shop1'),
     container('stopped', 'sha256:shop2', { state: 'exited' })] });
@@ -286,7 +318,7 @@ sys.exit(storage_report.main())`, folder, '--policy', policy, '--state', join(he
     const data = () => docker('exec', name, 'sha256sum', '/data/file');
     try {
       for (const version of [1, 2, 3, 4, 5]) assert.equal(build(version).status, 0);
-      docker('run', '-d', '--name', name, '-v', `${name}:/data`, `${name}:v1`, 'sh', '-c', 'echo precious > /data/file; exec sleep 600');
+      docker('run', '-d', '--name', name, '-v', `${name}:/data`, `${name}:v4`, 'sh', '-c', 'echo precious > /data/file; exec sleep 600');
       docker('volume', 'create', `${name}-unattached`);
       while (!docker('exec', name, 'ls', '/data')) { /* the file is being written */ }
       const before = [state(), data()];
@@ -294,13 +326,14 @@ sys.exit(storage_report.main())`, folder, '--policy', policy, '--state', join(he
       assert.ok(mine().every(row => row.decision !== 'candidate'));
       run(60);
       const candidates = mine().filter(row => row.decision === 'candidate');
-      assert.deepEqual(candidates.flatMap(row => row.refs.filter(ref => ref.includes(':v'))).sort(), [`${name}:v2`, `${name}:v3`]);
+      assert.deepEqual(candidates.flatMap(row => row.refs.filter(ref => ref.includes(':v'))).sort(), [`${name}:v1`, `${name}:v2`]);
       assert.deepEqual([state(), data()], before);
       // What a later cleaner would do: one image at a time, and never by force.
       for (const row of candidates) docker('image', 'rm', row.refs.find(ref => ref.includes(':v')));
       assert.deepEqual([state(), data()], before);
       assert.ok(docker('volume', 'ls', '-q').includes(`${name}-unattached`));
-      docker('run', '--rm', `${name}:v4`, 'true');
+      // The way back still starts.
+      docker('run', '--rm', `${name}:v3`, 'true');
       const again = build(6);
       assert.equal(again.status, 0);
       assert.match(again.stderr, /CACHED/);
