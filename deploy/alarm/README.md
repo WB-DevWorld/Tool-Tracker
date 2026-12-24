@@ -23,7 +23,7 @@ For planned work on the live server, stop the timer first and start it again aft
 
 ## A failed backup
 
-Put `watch.sh` and the same `watch.env` on the live server too, without the timer. Then add this to the end of the backup's line in cron: `|| /opt/tooltrack-watch/watch.sh --say "Backup failed" "See backup.log"`
+Put `watch.sh` and the same `watch.env` on the live server too, without the timer. The nightly backup (`deploy/production-server/backup.cron`) then sends a message when it fails.
 
 ## What it doesn't do
 
