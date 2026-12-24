@@ -1,5 +1,7 @@
 # CI/CD architecture
 
+> HISTORICAL for the current product. This is the first app's release path. The tracker is delivered as described in [operations](operations/OPERATIONS.md).
+
 See [current WB activation gates](handoff/README.md) before using this guide. Treat server settings as requirements to verify.
 
 The NestJS modular monolith owns authentication, sessions and authorization. Next.js serves pages and proxies `/api/auth/*` and `/api/v1/*` on the public origin. PostgreSQL remains private. The root lockfile and pinned pnpm govern installation; the legacy nested web lockfile contains pre-existing developer changes and is preserved for reconciliation.

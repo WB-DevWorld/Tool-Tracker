@@ -1,6 +1,6 @@
 # Known issues and technical debt
 
-Checked against the `staging` branch at `602378c` on 2026-12-23. Experience problems have `EA-` numbers in the [experience audit](../quality/EXPERIENCE-AUDIT.md) and launch blockers are in [launch status](../handoff/LAUNCH-STATUS.md); neither is repeated here. Numbers are never reused. When one is fixed, change its status and link the pull request.
+First checked at `602378c` on 2026-12-23, last reviewed at `7c3330a` on 2026-12-24. Experience problems have `EA-` numbers in the [experience audit](../quality/EXPERIENCE-AUDIT.md) and launch blockers are in [launch status](../handoff/LAUNCH-STATUS.md); neither is repeated here. Numbers are never reused. When one is fixed, change its status and link the pull request.
 
 This is a public page. Security gaps are described by effect only; give details to the owner privately.
 
@@ -31,9 +31,9 @@ This is a public page. Security gaps are described by effect only; give details 
 | --- | --- | --- |
 | KI-07 | Separation between workspaces rests on application code only | Open |
 | KI-08 | Billing, expense and visibility rules exist in both the tracker and the API with nothing comparing them | Open |
-| KI-09 | No automated browser journey in CI, and `axe-core` is installed but unused | Open |
+| KI-09 | One automated browser journey only, the first visit with accessibility checks. Payments, approvals and repeating rows are not walked on screen in CI | Partly fixed on 24 December by [PR 71](https://github.com/WB-DevWorld/Tool-Tracker/pull/71) |
 | KI-10 | The "Quality gate" workflow runs on every pull request but is not one of the checks the branch rules require, so a failed gate does not stop a merge | Open. Changing branch rules is the owner's decision |
-| KI-11 | No automatic check stops private details entering this public repository, beyond secret scanning | Open |
+| KI-11 | Only part of what is private can be recognised automatically. The document check finds keys, tokens, email addresses, server addresses and personal folder paths in documents, not names, business figures or descriptions of security gaps, and it does not read pull request text | Partly fixed on 24 December by [`docs-check.mjs`](../../deploy/scripts/docs-check.mjs) |
 
 ## Delivery
 
@@ -42,8 +42,10 @@ This is a public page. Security gaps are described by effect only; give details 
 | KI-12 | The staging deployer does not retry a commit that failed once ([`deploy.sh`](../../deploy/staging-server/deploy.sh)) | After a temporary fault, staging stays on the old version until a new commit | Open |
 | KI-13 | Auto-merge does not update a branch that falls behind | Green pull requests can wait for ever | Open |
 | KI-14 | A document change runs the full 16-minute CI | Slow queues | Open |
-| KI-15 | Merged branches are not deleted; about 90 remain | Hard to see what is active | Open |
-| KI-16 | 12 dependency updates wait. TypeScript 7 and Node 26 fail CI | Urgent updates are harder to notice | Open |
+| KI-15 | Merged branches are not deleted; 85 remained on 24 December | Hard to see what is active | Open |
+| KI-16 | Three dependency updates wait: TypeScript 7 ([PR 6](https://github.com/WB-DevWorld/Tool-Tracker/pull/6)) and Node 26 ([39](https://github.com/WB-DevWorld/Tool-Tracker/pull/39), [40](https://github.com/WB-DevWorld/Tool-Tracker/pull/40)) fail CI | Major updates pile up | Open. Nine others merged on 24 December |
+| KI-25 | The API's health check answers without testing the database | A broken database connection can look healthy | Open |
+| KI-26 | Logs stay on each server. Nothing collects them, watches uptime or raises an alarm, and the `requestId` in an error is not logged | People may notice a fault before we do | Open |
 
 ## Old parts still carried
 
@@ -59,4 +61,12 @@ This is a public page. Security gaps are described by effect only; give details 
 | No. | Issue | Status |
 | --- | --- | --- |
 | KI-21 | README and implementation status still described the old app and an insecure collection rule fixed on 17 December | Fixed with the first version of these pages |
-| KI-22 | The changelog has nothing after v0.1.4 | Open |
+| KI-22 | The changelog had nothing after v0.1.4 | Fixed on 24 December |
+| KI-23 | [`openapi.json`](../../apps/tracker/docs/openapi.json) is a draft that no longer matches: 23 working operations are missing and 11 were never built. [API](../architecture/API.md) lists the real routes and is checked by CI | Open. Generate the contract from the code, or remove the draft |
+| KI-24 | The public repository has no licence, so nobody may legally reuse the code | Open. Owner's decision |
+
+## People's data
+
+| No. | Issue | Status |
+| --- | --- | --- |
+| KI-27 | A person cannot delete their account in the app. Workspaces, assignments and history they leave behind need a rule first | Open. The rule is the owner's decision |
