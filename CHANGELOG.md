@@ -2,6 +2,34 @@
 
 ## [Unreleased]
 
+Everything since v0.1.4, on `staging` and not yet released under a version number. Details and ways back are in [implementation status](docs/handoff/IMPLEMENTATION_STATUS.md); the story is in [project history](docs/knowledge/PROJECT_HISTORY.md).
+
+### Added
+
+- The tracker (`apps/tracker`) as the product frontend, with real accounts.
+- Personal and team workspaces with roles, branches, invitations and handover of open work.
+- Tools, subscriptions, part payments, waivers, reversals and renewals.
+- Templates, records with earlier versions, approvals, expenses and expense import.
+- Calendar, reminders in the app, insights, favourites, Trash, backup and restore.
+- Collections with separate switches for adding and comments, and read-only links.
+- A production kit, not yet used.
+- One knowledge base for the project, with an automatic check.
+
+### Built and switched off
+
+- Reminder emails, Fill from text (AI), AccessLobby sign-in, and file attachments through DonLoft.
+
+### Changed
+
+- Staging deploys itself after each merge that passes CI, and returns to the previous version when unhealthy.
+- Every pull request answers ten quality questions.
+
+### Fixed
+
+- Only its owner can edit, delete or remove items from a collection.
+- Failed sign-ins by one visitor no longer block everyone.
+- Findings EA-009 to EA-018 of the [first-visit check](docs/quality/FIRST-VISIT-CHECK.md).
+
 ## [0.1.4]
 
 - Allow a one-release, explicitly approved no-backup upgrade of an existing production environment only for v0.1.4; require exact risk acknowledgement and prior successful deployment, preserve release/source protections, and record the absence of verified backup evidence.

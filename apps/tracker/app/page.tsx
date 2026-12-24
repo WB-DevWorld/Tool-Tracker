@@ -258,6 +258,10 @@ export default function Home() {
     if (accounts) {
       notify('Signed in')
       arriving.current = true
+      // Show the loading screen until this account's workspace is here. The
+      // page behind the welcome screen is an empty placeholder: nothing can be
+      // saved to it, and a team joined from it could be missed.
+      setData(undefined)
       reload.current()
     }
     if (joining) location.hash = '/team'
