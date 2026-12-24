@@ -22,7 +22,8 @@ Removed files go to DonLoft's Trash, which deletes them for good after 30 days. 
 
 - 10 MB a file, 20 files an item, 250 MB a workspace. DonLoft gives the whole app 2 GB on staging.
 - The staging and production proxies may stop an upload that takes over a minute.
-- Files are always sent as downloads and never open as a page of this site. They are not scanned for viruses.
+- Files are always sent as downloads and never open as a page of this site.
+- Tool Tracker does not scan files for viruses. DonLoft does where [its scanner](https://github.com/WB-DevWorld/DonLoft/blob/main/docs/33-file-safety.md) is switched on: a new file can't be opened until it passes, usually within seconds, and a blocked one never can. With or without the scanner, DonLoft refuses programs under another name and archives that open into far too much. The page says which of these happened.
 - Workspace backups and collection share links don't include files.
 
 ## Set it up on staging

@@ -474,12 +474,23 @@ export class AttachmentsService
   private explain(error: unknown) {
     if (error instanceof DonLoftError && error.code === 'quota_exceeded')
       return new Problem(409, 'STORAGE_FULL', 'File storage is full.');
+    const safety =
+      error instanceof DonLoftError ? safetyProblems[error.code] : undefined;
+    if (safety) return new Problem(409, ...safety);
     this.logger.error(`File storage failed: ${reason(error)}`);
     return error instanceof DonLoftError && [401, 403].includes(error.status)
       ? new Problem(503, 'ATTACHMENTS_SETUP', 'File storage needs attention.')
       : new Problem(503, 'ATTACHMENTS_BUSY', 'File storage is not answering.');
   }
 }
+
+// DonLoft's file safety checks: what each answer means for the person.
+const safetyProblems: Record<string, [code: string, message: string]> = {
+  being_checked: ['FILE_CHECKING', 'This file is being checked for viruses.'],
+  file_blocked: ['FILE_BLOCKED', 'This file did not pass the virus check.'],
+  disguised_program: ['FILE_REFUSED', 'This file is not safe to keep.'],
+  archive_bomb: ['FILE_REFUSED', 'This file is not safe to keep.'],
+};
 
 // Names are unique in DonLoft's folder, so each starts with its own id.
 const storedName = (row: Row) => `${row.id}-${row.name}`;
