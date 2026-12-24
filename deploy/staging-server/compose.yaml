@@ -56,6 +56,9 @@ services:
       ACCESSLOBBY_ISSUER: https://stagingiam.accesslobby.com/realms/accesslobby-first-party
       ACCESSLOBBY_API: https://stagingapi.accesslobby.com
       ACCESSLOBBY_WEB: https://staging.accesslobby.com
+      # AccessLobby's production offers only 15-minute receipts, so staging uses
+      # the same kind. Set to "off" to use the 12-hour ones staging also offers.
+      ACCESSLOBBY_SHORT_RECEIPTS: ${ACCESSLOBBY_SHORT_RECEIPTS:-on}
       # "off" leaves AccessLobby as the only way in.
       PASSWORD_SIGN_IN: ${PASSWORD_SIGN_IN:-}
       # Optional: file attachments stay off until the app's ID and key are set.
