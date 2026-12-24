@@ -6,7 +6,7 @@ What we suggest next, in order of value. These are proposals. Work enters the pl
 
 | No. | Do | Because | Effort | Who decides |
 | --- | --- | --- | --- | --- |
-| R-01 | After the launch, bring `/api/v2` collections back to the owner's rule of 17 December: only the owner removes items, with separate switches for "others can add" and comments. Name the tests after the rules | [KI-01](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md) | Small | Settled by the 17 December rule |
+| R-01 | Done on 24 December: bring `/api/v2` collections back to the owner's rule of 17 December: only the owner removes items, with separate switches for "others can add" and comments. Name the tests after the rules | [KI-01](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md) | Small | Settled by the 17 December rule |
 | R-02 | Try email, then AccessLobby, against the real services on staging before switching them on in production | [KI-02](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md), [L-020](LESSONS_LEARNED.md#l-020-a-stand-in-proves-your-code-not-the-connection) | Small once accounts exist | **owner** provides accounts |
 | R-03 | Walk the live staging site by hand as a stranger, a new account and a second team member, on a phone and a computer | [L-021](LESSONS_LEARNED.md#l-021-walk-through-as-every-kind-of-person) | An hour or two | Team |
 

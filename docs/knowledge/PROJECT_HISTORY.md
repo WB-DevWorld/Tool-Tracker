@@ -106,7 +106,7 @@ Between the start of the owner-directed work on 17 December and 23 December, 45 
 
 - **Approach that worked:** read what the screen saves, add exactly that to the server, connect the screen, then walk the journey in a browser against the real API and a real database.
 - **Difficulty:** the staging site cannot be opened from the workspace that wrote the code, so the walk-throughs ran on a local copy.
-- **Left open:** the owner's collection rules from section 4 were not fully carried into the new collections ([KI-01](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md)).
+- **Left open:** the owner's collection rules from section 4 were not fully carried into the new collections until 24 December ([KI-01](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md)).
 
 ## 10. An optional AI feature (23 December)
 

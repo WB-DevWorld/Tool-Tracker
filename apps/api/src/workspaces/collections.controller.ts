@@ -20,7 +20,12 @@ import type { UserSession } from '@thallesp/nestjs-better-auth';
 import { CollectionsService } from './collections.service.js';
 import { AllowAnonymous } from '@thallesp/nestjs-better-auth';
 
-import { CollectionInput, CollectionItemInput, ShareInput } from './dto.js';
+import {
+  CollectionCommentInput,
+  CollectionInput,
+  CollectionItemInput,
+  ShareInput,
+} from './dto.js';
 import { body, etag, idempotencyKey, revision, uuid } from './pipes.js';
 import { ProblemFilter } from './problem.js';
 
@@ -143,6 +148,54 @@ export class CollectionsController {
       session.user.id,
       collectionId,
       input,
+    );
+  }
+
+  @Get(':collectionId/comments')
+  @Header('Cache-Control', 'private, no-store')
+  comments(
+    @Session() session: UserSession,
+    @Param('workspaceId', uuid) workspaceId: string,
+    @Param('collectionId', uuid) collectionId: string,
+  ) {
+    return this.collections.comments(
+      workspaceId,
+      session.user.id,
+      collectionId,
+    );
+  }
+
+  @Post(':collectionId/comments')
+  @HttpCode(201)
+  @Header('Cache-Control', 'private, no-store')
+  addComment(
+    @Session() session: UserSession,
+    @Param('workspaceId', uuid) workspaceId: string,
+    @Param('collectionId', uuid) collectionId: string,
+    @Body(body) input: CollectionCommentInput,
+  ) {
+    return this.collections.addComment(
+      workspaceId,
+      session.user.id,
+      session.user.name,
+      collectionId,
+      input,
+    );
+  }
+
+  @Delete(':collectionId/comments/:commentId')
+  @HttpCode(204)
+  async removeComment(
+    @Session() session: UserSession,
+    @Param('workspaceId', uuid) workspaceId: string,
+    @Param('collectionId', uuid) collectionId: string,
+    @Param('commentId', uuid) commentId: string,
+  ) {
+    await this.collections.removeComment(
+      workspaceId,
+      session.user.id,
+      collectionId,
+      commentId,
     );
   }
 }

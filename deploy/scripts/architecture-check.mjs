@@ -34,6 +34,7 @@ const ownership = {
   WorkspaceRecordPayment: 'workspaces',
   WorkspaceCollection: 'workspaces',
   WorkspaceCollectionItem: 'workspaces',
+  WorkspaceCollectionComment: 'workspaces',
   ReminderEmailDefaults: 'workspaces',
   ReminderEmailSetting: 'workspaces',
   ReminderEmailDelivery: 'workspaces',

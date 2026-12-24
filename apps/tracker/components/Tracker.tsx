@@ -76,7 +76,7 @@ import SharePanel from './SharePanel'
 import './tracker.css'
 import { Team, Explore, type TeamServer } from './Team'
 import { type Account, accountMember, signInOptions, signOutEverywhere } from '../lib/account'
-import { roleOf, identity, canEdit, reviewState } from '../lib/team'
+import { roleOf, identity, canAddTo, canEdit, ownsCollection, reviewState } from '../lib/team'
 import { isolate, mergeScope, scoped, pinEvidence, planProtected } from '../lib/workspace'
 import { chargeLabel } from '../lib/finance'
 import { Calendar } from './Calendar'
@@ -436,6 +436,7 @@ export default function Tracker({
   }
   function startCollection(c?: Collection) {
     if (!manager) return notify('Only supervisors can manage collections.')
+    if (c && !ownsCollection(local, c)) return notify('Only the collection’s owner can change it.')
     setName(c?.name || '')
     paint(c?.color || palette[0])
     modal('collection', c?.id)
@@ -878,8 +879,14 @@ export default function Tracker({
       keys.some((k) => local.entries.some((x) => x.id === k && planProtected(x)))
     )
       return notify('Entries with payment history are kept in the archive.')
-    setTarget(local.collections[0]?.id || '')
+    setTarget(addable(keys)[0]?.id || '')
     modal(status, keys[0], { ids: keys })
+  }
+  // Collections these entries can go in: the person's own, or for tools, ones
+  // whose owner lets others add.
+  function addable(keys: string[]) {
+    const kinds = local.entries.filter((x) => keys.includes(x.id)).map((x) => x.kind)
+    return local.collections.filter((g) => canAddTo(local, g, kinds))
   }
   async function apply() {
     const keys = dlg?.ids || [dlg!.key!],
@@ -1096,7 +1103,7 @@ export default function Tracker({
               </p>
             </div>
             <div className="actions">
-              {manager && collection && !isSearch && (
+              {collection && ownsCollection(local, collection) && !isSearch && (
                 <Icon label="Manage collection" onClick={() => startCollection(collection)}>
                   <Settings />
                 </Icon>
@@ -1481,7 +1488,7 @@ export default function Tracker({
                     >
                       Clear filters and search
                     </button>
-                  ) : collection ? (
+                  ) : collection && ownsCollection(local, collection) ? (
                     <button className="btn" onClick={() => startCollection(collection)}>
                       Choose items
                     </button>
@@ -1617,7 +1624,7 @@ export default function Tracker({
           {...{ workspace, files, save, close }}
           entry={opened}
           catalog={local}
-          collection={manager ? collection?.id : undefined}
+          collection={collection && ownsCollection(local, collection) ? collection.id : undefined}
           linkTool={rows.find((x) => x.id === dlg.from && x.kind === 'tool') as Tool | undefined}
         />
       )}
@@ -1921,7 +1928,7 @@ export default function Tracker({
               <>
                 <strong>{(dlg.ids?.length || 0) > 1 ? dlg.ids!.length + ' items' : opened?.name}</strong>
                 {dlg.kind === 'Collect' ? (
-                  local.collections.length ? (
+                  addable(dlg.ids ?? []).length ? (
                     <>
                       <p>Add the selection to this collection. Other memberships are preserved.</p>
                       <select
@@ -1930,7 +1937,7 @@ export default function Tracker({
                         value={target}
                         onChange={(e) => setTarget(e.target.value)}
                       >
-                        {local.collections.map((c) => (
+                        {addable(dlg.ids ?? []).map((c) => (
                           <option key={c.id} value={c.id}>
                             {c.name}
                           </option>
