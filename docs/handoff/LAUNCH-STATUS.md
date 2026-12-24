@@ -1,6 +1,6 @@
 # Tool Tracker launch status
 
-**Target:** 26 December 2026 · **Last updated:** 2026-12-24 19:37 UTC
+**Target:** 26 December 2026 · **Last updated:** 2026-12-24 20:04 UTC
 
 > The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). A scheduled check refreshes it once an hour until launch, which is the most often the scheduler allows. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
 
@@ -84,6 +84,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 | Time (UTC) | Update |
 | --- | --- |
+| 2026-12-24 20:04 | **The shared staging server went down at 20:01, and we caused it.** A command of ours that lists past builds, run to check free space, crashed Docker there and stopped nearly every team's apps. Recovery is under way. No sign of data loss so far, but the data isn't checked yet. The production server isn't affected. Our merges to `staging` are held |
 | 2026-12-24 19:06 | The owner chose that people sign in on the live site only through AccessLobby. Order for the install: the site first, then AccessLobby activates our registration, then a sign-in test |
 | 2026-12-24 18:51 | AccessLobby finished the hosting maintenance at 18:49, so it is our turn on the shared production server. The install waits for backup storage. PR 87 (clearer words for attachments, which are off) is open and waits for disk space on staging |
 | 2026-12-24 18:40 | The renewal test passed on staging with the real AccessLobby: signed in at 18:12, renewed at 18:39, the same session. Before the production install we still need the maintenance to finish and backup storage. AccessLobby sign-in there also needs its own registration |
