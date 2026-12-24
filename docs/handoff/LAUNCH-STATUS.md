@@ -1,18 +1,18 @@
 # Tool Tracker launch status
 
-**Target:** 26 December 2026 · **Last updated:** 2026-12-24 12:38 UTC
+**Target:** 26 December 2026 · **Last updated:** 2026-12-24 12:46 UTC
 
 > The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). A scheduled check refreshes it once an hour until launch, which is the most often the scheduler allows. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
 
 ## Readiness
 
-**Not ready for production yet.** The app works for real accounts and its tests pass. The owner chose on 23 December to launch on the production server. That needs an address and off-server backups first. On the same day the owner decided that Tool Tracker should use AccessLobby for sign-in. That is built but switched off, and has never run against the real AccessLobby.
+**Not ready for production yet.** The app works for real accounts and its tests pass. The owner chose on 23 December to launch on the production server. Its address, `tooltrack.cetechbpa.com`, exists since 24 December. Off-server backups are still needed first. On the same day the owner decided that Tool Tracker should use AccessLobby for sign-in. That is built but switched off, and has never run against the real AccessLobby.
 
 | Area | State |
 | --- | --- |
 | App features for real accounts | Done, except file attachments |
 | Staging | Built automatically from `staging` after CI passes. Checked on the public site between 05:38 and 05:44 on 24 December: a new version is running, with the collections change (PR 69) in it. Its welcome and sign-up pages pass a browser check at phone and desktop size. Signed in at 10:18: tools, an expense, a team, an invitation, a collection and its settings all save and are still there after a reload, apart from the two faults under In progress. Not checked: another member adding to a collection or commenting, server logs and disk space |
-| Production | Chosen for launch, not deployed. Waits on an address and backup storage |
+| Production | Chosen for launch, not deployed. The address is ready. Waits on backup storage, and on two other teams' turns on the shared server |
 
 ## What this team owns
 
@@ -51,7 +51,6 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 ## Blocked, waiting on the owner
 
-- Web addresses for staging and production on a domain the owner controls. AccessLobby can only register an app whose address it can verify
 - Off-server backup storage
 - Email sending account (`SMTP_*` and `MAIL_FROM`)
 - Whether people need terms of use and a full privacy notice at sign-up. Today there is only a short privacy and storage note
@@ -83,6 +82,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 | Time (UTC) | Update |
 | --- | --- |
+| 2026-12-24 12:46 | Both web addresses exist in DNS. Staging moved to https://tooltrack-staging.cetechbpa.com at 12:43 and answers there, on 127f07d. The old staging address has stopped |
 | 2026-12-24 12:38 | Staging runs 127f07d since 12:29, healthy, with no errors in its logs. AccessLobby answered on #344: our planned registration values pass its rules, production keeps its release for the launch, and its hosting maintenance is proposed from 18:45 today, not confirmed. Neither web address exists in DNS yet. ERPNext answered on #117 that it builds nothing on the shared staging server |
 | 2026-12-24 12:29 | PR 76 merged at 12:29, so `main` has everything `staging` has (127f07d). Read the staging logs at 12:06: no errors found. Looked at the production server: enough memory and disk for Tool Tracker, nothing installed yet |
 | 2026-12-24 12:00 | PR 74 merged to `staging` at 11:59 after its required checks passed |
