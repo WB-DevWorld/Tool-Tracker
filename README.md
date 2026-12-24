@@ -50,7 +50,8 @@ node --test deploy/tests/*.test.mjs          # delivery and documentation checks
 | A new developer | [Development guide](docs/engineering/DEVELOPMENT.md), then [contributing](CONTRIBUTING.md) |
 | An AI agent | [Working agreement](AGENTS.md), then the [agent guide](docs/knowledge/AI_AGENT_GUIDE.md) |
 | Running a server | [Operations](docs/operations/OPERATIONS.md) |
-| From another team | [Lessons learned](docs/knowledge/LESSONS_LEARNED.md) |
+| From another team | [Knowledge for other teams](docs/knowledge/TEAM_KNOWLEDGE_TRANSFER.md) |
+| New to the product | [Overview](docs/project/OVERVIEW.md) and [glossary](docs/project/GLOSSARY.md) |
 | Reporting a weakness | [Security](SECURITY.md). Never in a public issue |
 
 `main` is the stable branch. Work goes to `staging` by pull request, and staging deploys itself once CI passes ([operations](docs/operations/OPERATIONS.md#from-change-to-staging)).

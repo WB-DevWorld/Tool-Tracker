@@ -9,6 +9,8 @@ First written 2026-12-23, covering 12 November to 23 December 2026. New findings
 | You want to | Read |
 | --- | --- |
 | Work on this repository as an AI agent or new developer | [AI agent guide](AI_AGENT_GUIDE.md) |
+| Reuse something in your own project | [Knowledge for other teams](TEAM_KNOWLEDGE_TRANSFER.md) |
+| Know where the ideas came from | [Design background](DESIGN_BACKGROUND.md) |
 | Avoid our mistakes in your own project | [Lessons learned](LESSONS_LEARNED.md) |
 | Plan a similar project | [What we would do differently](WHAT_WE_WOULD_DO_DIFFERENTLY.md) |
 | Know what was built, in order, and why | [Project history](PROJECT_HISTORY.md) |
@@ -66,4 +68,4 @@ This repository is public. Leave out server addresses, credentials, personal nam
 | Date (UTC) | Covers | What was added |
 | --- | --- | --- |
 | 2026-12-23 | 12 November to 23 December 2026, PRs 1 to 65 (65 only as opened) | First version |
-| 2026-12-24 | The repository at `7c3330a`, all branches, and the owner's local project folder | Knowledge index, upkeep rules, architecture, database, API, integrations, development, testing, operations, security, standards and risks; L-027, L-079; KI-23 to KI-27; R-16 to R-19 |
+| 2026-12-24 | The repository at `7c3330a`, all branches, and the owner's local project folder | Knowledge index, upkeep rules, architecture, database, API, integrations, development, testing, operations, security, standards and risks; L-027, L-079; KI-23 to KI-27; R-16 to R-19. Then overview, roadmap, glossary, design background, knowledge for other teams, and the ten main lessons in seven parts |

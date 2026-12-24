@@ -16,12 +16,14 @@ This is a living index. The rules that keep it true are in [documentation mainte
 | Fix a broken server | [Operations](docs/operations/OPERATIONS.md#when-something-is-wrong) |
 | Restore data | [Backup and restore](docs/BACKUP-RESTORE.md) |
 | Report a weakness | [Security](SECURITY.md) |
-| Learn from this project for my own | [Lessons learned](docs/knowledge/LESSONS_LEARNED.md), [what we would do differently](docs/knowledge/WHAT_WE_WOULD_DO_DIFFERENTLY.md) |
+| Learn from this project for my own | [Knowledge for other teams](docs/knowledge/TEAM_KNOWLEDGE_TRANSFER.md), [Lessons learned](docs/knowledge/LESSONS_LEARNED.md), [what we would do differently](docs/knowledge/WHAT_WE_WOULD_DO_DIFFERENTLY.md) |
 
 ## The product
 
 | Page | Holds |
 | --- | --- |
+| [Overview](docs/project/OVERVIEW.md) | Vision, objectives, who it is for, scope |
+| [Glossary](docs/project/GLOSSARY.md) | What our words and number series mean |
 | [Implementation status](docs/handoff/IMPLEMENTATION_STATUS.md) | What each feature does today and how to undo it |
 | [Product study](apps/tracker/docs/product.md) | HISTORICAL. Users, needs and requirements before the server existed |
 | [Tracker research](apps/tracker/docs/tracker-research.md), [file research](apps/tracker/docs/drive-research.md) | HISTORICAL. Comparable products |
@@ -67,6 +69,7 @@ This is a living index. The rules that keep it true are in [documentation mainte
 | Page | Holds |
 | --- | --- |
 | [Launch status](docs/handoff/LAUNCH-STATUS.md) | Today's state. The only place for it |
+| [Roadmap](docs/project/ROADMAP.md) | Stages and what each waits for |
 | [Queue](docs/handoff/QUEUE.md) | What to do next |
 | [Recommendations](docs/knowledge/RECOMMENDATIONS.md) | What we suggest and who decides (`R-`) |
 | [Known issues and technical debt](docs/knowledge/KNOWN_ISSUES_AND_TECHNICAL_DEBT.md) | What is wrong or weak (`KI-`) |
@@ -87,7 +90,9 @@ This is a living index. The rules that keep it true are in [documentation mainte
 | Page | Holds |
 | --- | --- |
 | [Knowledge base](docs/knowledge/README.md) | How it was made, what was reviewed, update log |
-| [Lessons learned](docs/knowledge/LESSONS_LEARNED.md) | What happened, and what to do instead (`L-`) |
+| [Lessons learned](docs/knowledge/LESSONS_LEARNED.md) | What happened, and what to do instead (`L-`). The ten most important in full |
+| [Knowledge for other teams](docs/knowledge/TEAM_KNOWLEDGE_TRANSFER.md) | What to copy, avoid and prepare. Universal or only ours |
+| [Design background](docs/knowledge/DESIGN_BACKGROUND.md) | HISTORICAL. Where the main ideas came from |
 | [Project history](docs/knowledge/PROJECT_HISTORY.md) | What was built, in order, and why |
 | [Retrospective](docs/knowledge/PROJECT_RETROSPECTIVE.md) | How well each area went |
 | [What we would do differently](docs/knowledge/WHAT_WE_WOULD_DO_DIFFERENTLY.md) | Starting again tomorrow |
@@ -108,6 +113,7 @@ For someone looking for a page by its common name. One fact has one home, so sev
 
 | Looking for | It is in |
 | --- | --- |
+| PROJECT_OVERVIEW, VISION_AND_OBJECTIVES, SCOPE | [Overview](docs/project/OVERVIEW.md) |
 | STATUS | [Launch status](docs/handoff/LAUNCH-STATUS.md), [implementation status](docs/handoff/IMPLEMENTATION_STATUS.md) |
 | HISTORY | [Project history](docs/knowledge/PROJECT_HISTORY.md) |
 | SYSTEM_DESIGN, DATA_FLOWS, TECH_STACK | [Architecture](docs/architecture/ARCHITECTURE.md) |
@@ -121,4 +127,6 @@ For someone looking for a page by its common name. One fact has one home, so sev
 | BACKLOG | [Queue](docs/handoff/QUEUE.md) |
 | KNOWN_ISSUES, TECHNICAL_DEBT | [Known issues and technical debt](docs/knowledge/KNOWN_ISSUES_AND_TECHNICAL_DEBT.md) |
 | FUTURE_RECOMMENDATIONS | [Recommendations](docs/knowledge/RECOMMENDATIONS.md) |
+| BEST_PRACTICES, REUSABLE_PATTERNS | [Knowledge for other teams](docs/knowledge/TEAM_KNOWLEDGE_TRANSFER.md) |
+| REFERENCES | Each page links its own sources. Standards are named in the [assessment](docs/standards/STANDARDS_ASSESSMENT.md) |
 | RELEASE_NOTES | [Changelog](CHANGELOG.md). Nothing has been released to users under a version since v0.1.4 |
