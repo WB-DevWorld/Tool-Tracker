@@ -1,6 +1,6 @@
 # Tool Tracker launch status
 
-**Target:** 26 December 2026 · **Last updated:** 2026-12-24 02:38 UTC
+**Target:** 26 December 2026 · **Last updated:** 2026-12-24 03:38 UTC
 
 > The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). A scheduled check refreshes it once an hour until launch, which is the most often the scheduler allows. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
 
@@ -34,7 +34,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 ## In progress
 
-- Merging to `staging` one at a time, because each pull request must be up to date with it: PR 71 (fixes from a first visit, such as a tool that couldn't be saved without a category), PR 68 (the staging address as a setting), PR 69 (only a collection's owner removes from it) and PR 70 (nine dependency updates)
+- Merging to `staging` one at a time, because each pull request must be up to date with it: PR 71 (fixes from a first visit, such as a tool that couldn't be saved without a category), PR 69 (only a collection's owner removes from it) and PR 70 (nine dependency updates)
 
 ## Outstanding
 
@@ -77,6 +77,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 | Time (UTC) | Update |
 | --- | --- |
+| 2026-12-24 03:38 | PR 68 merged to `staging` at 02:57: the staging address is a setting, unchanged for now. CI passed on `staging` at `ff1230b`. PR 71 waits for its last check. AccessLobby has not answered #344 yet. Nothing in the other repositories affects Tool Tracker |
 | 2026-12-24 02:38 | PR 65 merged to `staging`. A walk through the app as a first-time visitor found faults; the fixes are in PR 71. ERPNext answered: our production install waits until they write that their update is finished. Nothing else in the other repositories affects Tool Tracker |
 | 2026-12-24 02:24 | The owner asked for all pending pull requests to be merged. Staging answers and runs our latest code. Asked AccessLobby and ERPNext for what we need, in their repositories |
 | 2026-12-24 01:37 | All checks passed on `main` at 2ea5f4b. Read the other repositories: nothing new affects Tool Tracker |
