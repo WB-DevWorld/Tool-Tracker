@@ -101,6 +101,7 @@ All settings come from the environment. Locally the API reads `.env` at the root
 | `ANTHROPIC_API_KEY` | No | Turns Fill from text on. Costs money |
 | `ACCESSLOBBY_CLIENT_ID` | No | Turns AccessLobby sign-in on |
 | `ACCESSLOBBY_CLIENT_SECRET` | No | Only if AccessLobby asks for one |
+| `ACCESSLOBBY_SHORT_RECEIPTS` | No | `on` uses 15-minute receipts even where 12-hour ones are offered. On for staging, to behave like production |
 | `ACCESSLOBBY_ISSUER`, `ACCESSLOBBY_API`, `ACCESSLOBBY_WEB` | With the client ID | Its addresses. Set in the compose files |
 | `PASSWORD_SIGN_IN` | No | `off` leaves AccessLobby as the only way in |
 | `DONLOFT_URL`, `DONLOFT_ISSUER`, `DONLOFT_APP_ID`, `DONLOFT_PRIVATE_KEY` | No | All four turn attachments on |

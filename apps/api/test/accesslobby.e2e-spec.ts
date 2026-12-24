@@ -262,6 +262,7 @@ describe('AccessLobby sign-in', () => {
   const people: Person[] = [];
   let base: string;
   let only: string;
+  let short: string;
 
   beforeAll(async () => {
     await lobby.start();
@@ -271,13 +272,14 @@ describe('AccessLobby sign-in', () => {
       ACCESSLOBBY_API: lobby.origin,
       ACCESSLOBBY_WEB: lobby.origin,
     };
-    [base, only] = await Promise.all([
+    [base, only, short] = await Promise.all([
       startApi(env),
       startApi({
         ...env,
         PASSWORD_SIGN_IN: 'off',
         ACCESSLOBBY_CLIENT_SECRET: 'client secret',
       }),
+      startApi({ ...env, ACCESSLOBBY_SHORT_RECEIPTS: 'on' }),
     ]);
   }, 40_000);
 
@@ -495,6 +497,20 @@ describe('AccessLobby sign-in', () => {
     });
     lobby.refresh.clear();
     expect((await browser.session()).status).toBe(401);
+  });
+
+  it('uses short receipts where long ones are offered, when asked to', async () => {
+    const soon = () => Date.now() + 20 * 60_000;
+    await arrive(new Browser(base));
+    const long = await row();
+    expect(long.receiptExpiresAt.getTime()).toBeGreaterThan(soon());
+    expect(long.refreshToken).toBeNull();
+    lobby.who = person('esi');
+    people.push(lobby.who);
+    await arrive(new Browser(short));
+    const brief = await row();
+    expect(brief.receiptExpiresAt.getTime()).toBeLessThan(soon());
+    expect(brief.refreshToken).not.toBeNull();
   });
 
   it('never outlives twelve hours', async () => {
