@@ -137,6 +137,13 @@ describe('compiled API against disposable PostgreSQL', () => {
     expect(await (await fetch(`${base}/api/v1/health`)).json()).toMatchObject({
       status: 'ok',
     });
+    const ready = await fetch(`${base}/api/v2/health`);
+    expect(ready.status).toBe(200);
+    expect(ready.headers.get('cache-control')).toBe('no-store');
+    expect(await ready.json()).toEqual({
+      status: 'ready',
+      service: 'tooltrack-api',
+    });
     expect((await fetch(`${base}/api/v1/session`)).status).toBe(401);
   });
 

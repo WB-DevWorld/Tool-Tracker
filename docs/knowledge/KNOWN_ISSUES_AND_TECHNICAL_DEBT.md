@@ -44,7 +44,7 @@ This is a public page. Security gaps are described by effect only; give details 
 | KI-14 | A document change runs the full 16-minute CI | Slow queues | Open |
 | KI-15 | Merged branches are not deleted; 85 remained on 24 December | Hard to see what is active | Open |
 | KI-16 | Three dependency updates wait: TypeScript 7 ([PR 6](https://github.com/WB-DevWorld/Tool-Tracker/pull/6)) and Node 26 ([39](https://github.com/WB-DevWorld/Tool-Tracker/pull/39), [40](https://github.com/WB-DevWorld/Tool-Tracker/pull/40)) fail CI | Major updates pile up | Open. Nine others merged on 24 December |
-| KI-25 | The API's health check answers without testing the database | A broken database connection can look healthy | Open |
+| KI-25 | The API's health check answers without testing the database | A broken database connection can look healthy | Fixed on 25 December: `/api/v2/health` asks the database and answers 503 when it can't. The containers keep the plain check |
 | KI-26 | Logs stay on each server. Nothing collects them, and the `requestId` in an error is not logged. A phone alarm for the live site is ready in `deploy/alarm` and starts with the first production install | A fault that isn't an outage may be noticed by people before us | Open |
 
 ## Old parts still carried

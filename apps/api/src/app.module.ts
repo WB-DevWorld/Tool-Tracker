@@ -11,6 +11,7 @@ import { ApiErrorFilter } from './auth/api-error.filter.js';
 import { SessionController } from './auth/session.controller.js';
 
 import { HealthController } from './health/health.controller.js';
+import { ReadyController } from './health/ready.controller.js';
 
 import { ToolsModule } from './tools/index.js';
 
@@ -38,6 +39,7 @@ import { mail } from './mail.js';
   controllers: [
     AppController,
     HealthController,
+    ReadyController,
     SessionController,
     // Compose the public module services here without circular module imports.
     LinksController,

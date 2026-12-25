@@ -15,6 +15,7 @@ Everything since v0.1.4, on `staging` and not yet released under a version numbe
 - A production kit, not yet used.
 - One knowledge base for the project, with an automatic check.
 - A daily storage report for shared servers that removes nothing. Not installed yet.
+- A health address that also asks the database, for monitoring from outside.
 
 ### Built and switched off
 
