@@ -45,3 +45,10 @@ test('empty and oversized files are refused before sending', () => {
   assert.equal(fileProblem({ name: 'a.txt', size: 10485760 }, 10485760), '')
   assert.match(fileError(new ApiError('x', 404)), /no longer available/)
 })
+
+test('each virus check answer has its own words', () => {
+  const says = (code) => fileError(new ApiError('x', 409, code))
+  assert.match(says('FILE_CHECKING'), /still being checked/)
+  assert.match(says('FILE_BLOCKED'), /did not pass/)
+  assert.match(says('FILE_REFUSED'), /unsafe/)
+})

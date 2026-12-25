@@ -14,6 +14,7 @@ Everything since v0.1.4, on `staging` and not yet released under a version numbe
 - Collections with separate switches for adding and comments, and read-only links.
 - A production kit, not yet used.
 - One knowledge base for the project, with an automatic check.
+- A daily storage report for shared servers that removes nothing. Not installed yet.
 
 ### Built and switched off
 
@@ -28,6 +29,7 @@ Everything since v0.1.4, on `staging` and not yet released under a version numbe
 
 - Only its owner can edit, delete or remove items from a collection.
 - Failed sign-ins by one visitor no longer block everyone.
+- Fill from text keeps the keyboard in the form while it reads, and says that it is reading.
 - Findings EA-009 to EA-018 of the [first-visit check](docs/quality/FIRST-VISIT-CHECK.md).
 
 ## [0.1.4]

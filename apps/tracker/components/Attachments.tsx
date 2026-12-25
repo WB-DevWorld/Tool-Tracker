@@ -52,7 +52,9 @@ export function useAttachments(target: FileTarget, version: number, api = attach
   return api && { api, target, list, error, reload }
 }
 
-function FileRow({ file, shelf }: { file: Attachment; shelf: Shelf }) {
+function FileRow({ file, shelf, removed }: { file: Attachment; shelf: Shelf; removed: () => void }) {
+  // Where the keyboard goes back to when the question closes.
+  const opener = useRef<HTMLButtonElement>(null)
   const [asking, ask] = useState(false)
   const [busy, wait] = useState('')
   const [error, fail] = useState('')
@@ -82,14 +84,21 @@ function FileRow({ file, shelf }: { file: Attachment; shelf: Shelf }) {
           <Icon
             label={'Download ' + file.name}
             onClick={() => {
-              if (!busy) void run('Downloading…', async () => deliver(await api.read(target, file.id), file.name))
+              if (!busy)
+                void run('Downloading…', async () => deliver(await api.read(target, file.id), file.name))
             }}
           >
             <Download />
           </Icon>
         )}
         {file.canRemove && (
-          <Icon label={'Remove ' + file.name} onClick={() => ask(true)}>
+          <Icon
+            label={'Remove ' + file.name}
+            onClick={(e) => {
+              opener.current = e.currentTarget
+              ask(true)
+            }}
+          >
             <Trash2 />
           </Icon>
         )}
@@ -97,7 +106,16 @@ function FileRow({ file, shelf }: { file: Attachment; shelf: Shelf }) {
       {asking && (
         <div className="at-ask" role="group" aria-label={'Remove ' + file.name + '?'}>
           <span>Remove this file for everyone?</span>
-          <button type="button" className="btn" autoFocus disabled={!!busy} onClick={() => ask(false)}>
+          <button
+            type="button"
+            className="btn"
+            autoFocus
+            disabled={!!busy}
+            onClick={() => {
+              ask(false)
+              opener.current?.focus()
+            }}
+          >
             Keep
           </button>
           <button
@@ -108,6 +126,7 @@ function FileRow({ file, shelf }: { file: Attachment; shelf: Shelf }) {
               void run('Removing…', async () => {
                 await api.remove(target, file.id)
                 await shelf.reload()
+                removed()
               })
             }
           >
@@ -132,6 +151,7 @@ export function FileSection({ shelf, payment }: { shelf?: Shelf; payment?: strin
   const [error, fail] = useState('')
   // A file whose upload failed, with its key: trying again never stores it twice.
   const [failed, keep] = useState<{ file: File; key: string }>()
+  const section = useRef<HTMLElement>(null)
   if (!shelf) return null
   const { api, target, list } = shelf
   if (!list)
@@ -169,12 +189,17 @@ export function FileSection({ shelf, payment }: { shelf?: Shelf; payment?: strin
     }
   }
   return (
-    <section className={payment ? 'at at-receipt' : 'at'} aria-label={payment ? 'Receipts' : undefined}>
+    <section
+      ref={section}
+      tabIndex={-1}
+      className={payment ? 'at at-receipt' : 'at'}
+      aria-label={payment ? 'Receipts' : 'Files'}
+    >
       {!payment && <h3>Files{rows.length ? ' · ' + rows.length : ''}</h3>}
       {rows.length > 0 && (
         <ul>
           {rows.map((file) => (
-            <FileRow key={file.id} file={file} shelf={shelf} />
+            <FileRow key={file.id} file={file} shelf={shelf} removed={() => section.current?.focus()} />
           ))}
         </ul>
       )}

@@ -1,0 +1,19 @@
+[Unit]
+Description=Report what uses this server's disk (removes nothing)
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /opt/storage-report/storage_report.py
+StateDirectory=storage-report
+StateDirectoryMode=0700
+TimeoutStartSec=30min
+Nice=19
+IOSchedulingClass=idle
+CPUQuota=50%
+MemoryMax=256M
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+RestrictAddressFamilies=AF_UNIX

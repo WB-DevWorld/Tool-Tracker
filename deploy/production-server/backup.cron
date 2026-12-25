@@ -1,0 +1,6 @@
+# Copy to /etc/cron.d/tooltrack-v03-backup on the production server.
+# Daily at 02:17 server time. A failed backup sends a message to the phone when
+# deploy/alarm is set up beside it (see its README).
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+17 2 * * * root /opt/tooltrack-v03-production/backup.sh >>/opt/tooltrack-v03-production/backup.log 2>&1 || /opt/tooltrack-watch/watch.sh --say "Tool Tracker backup failed" "See backup.log on the live server"

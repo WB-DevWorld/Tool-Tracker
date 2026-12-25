@@ -13,6 +13,9 @@ if [ "${1:-}" != --local-only ] && { [ -z "$remote" ] || [ ! -s "$passphrase" ];
   exit 1
 fi
 
+# Written by connect-storage.sh; without it, rclone's own settings are used.
+[ ! -f rclone.conf ] || export RCLONE_CONFIG="$STACK/rclone.conf"
+
 umask 077
 mkdir -p backups
 name="tooltrack-$(date -u +%Y%m%dT%H%M%SZ).dump"
@@ -37,6 +40,10 @@ openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -pass "file:$passphrase" \
   -in "backups/$name" -out "backups/$name.enc"
 sha256sum "backups/$name.enc" | sed 's# backups/# #' >"backups/$name.enc.sha256"
 rclone copy backups "$remote" --include "$name.enc*"
-rclone check backups "$remote" --one-way --include "$name.enc*"
+# Read it back and compare: not every storage can report a checksum.
+rclone check backups "$remote" --one-way --download --include "$name.enc*"
+# Keep a week here and 35 days there. Reached only after a good new copy, so
+# failing backups never remove the last ones.
 find backups -name 'tooltrack-*.enc*' -mtime +7 -delete
+rclone delete "$remote" --min-age 35d --include 'tooltrack-*.dump.enc*'
 echo "$(date -u +%FT%TZ) $name.enc copied to $remote"

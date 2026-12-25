@@ -404,6 +404,11 @@ export default function Tracker({
         () => {},
       )
   }, [])
+  function leave() {
+    go('welcome')
+    // Otherwise the next person at this device could walk straight back in.
+    if (everywhere) notify('Signed out of Tool Tracker. This browser is still signed in to AccessLobby.')
+  }
   async function leaveEverywhere() {
     try {
       const { url } = await signOutEverywhere()
@@ -1582,7 +1587,7 @@ export default function Tracker({
               {menuButton('Settings', <Settings />, () => modal('Settings'))}
               {manager && menuButton('Activity', <Activity />, () => modal('Activity'))}
               {menuButton('Help', <CircleHelp />, () => modal('Help'))}
-              {menuButton('Sign out', <LogOut />, () => go('welcome'))}
+              {menuButton('Sign out', <LogOut />, leave)}
               {everywhere && menuButton('Sign out of all connected apps', <LogOut />, leaveEverywhere)}
             </>
           )}
@@ -2071,11 +2076,17 @@ export default function Tracker({
                     : (offline ? 'Offline shell is ready.' : 'Offline shell is not confirmed yet.') +
                       ' Use Install app or Add to Home Screen if available.'}
                 </small>
-                <footer>
-                  <button className="btn" onClick={() => go('welcome')}>
+                <footer style={{ flexWrap: 'wrap' }}>
+                  <button className="btn" onClick={leave}>
                     <LogOut />
                     Sign out
                   </button>
+                  {everywhere && (
+                    <button className="btn" onClick={leaveEverywhere}>
+                      <LogOut />
+                      Sign out of all connected apps
+                    </button>
+                  )}
                 </footer>
               </>
             )}

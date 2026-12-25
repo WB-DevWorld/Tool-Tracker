@@ -26,6 +26,9 @@ jobs:
       - run: pnpm prisma:generate && pnpm prisma:validate
       - run: pnpm lint && pnpm typecheck && pnpm test
       - run: node --test deploy/tests/*.test.mjs
+        env:
+          # The runner is thrown away, so this may create and remove images on it.
+          STORAGE_DOCKER_TESTS: '1'
       - run: node deploy/scripts/architecture-check.mjs
       - run: node deploy/scripts/package-checkpoint.mjs && cd tmp/checkpoint && sha256sum --check SHA256SUMS
   database:
