@@ -23,7 +23,7 @@
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.127",
-    "@better-auth/prisma-adapter": "^1.7.22",
+    "@better-auth/prisma-adapter": "^1.7.31",
     "@nestjs/ai": "~1.0.0",
     "@nestjs/common": "^12.0.1",
     "@nestjs/core": "^12.0.1",
