@@ -1,6 +1,6 @@
 # Tool Tracker launch status
 
-**Target:** 26 December 2026 · **Last updated:** 2026-12-25 01:40 UTC
+**Target:** 26 December 2026 · **Last updated:** 2026-12-25 02:38 UTC
 
 > The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). A scheduled check refreshes it once an hour until launch, which is the most often the scheduler allows. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
 
@@ -84,6 +84,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 | Time (UTC) | Update |
 | --- | --- |
+| 2026-12-25 02:38 | The last fixes for teams (PR 94) are live on staging, checked from outside: page, API and database answer. They are on `main` too (`8011e39`, PR 95), which is the version for the live install. Staging's free space and container list were not checked: the server can't be reached from the owner's computer at the moment. Another team read about 19 GB free at 01:40, before this build. No new requests from other teams |
 | 2026-12-25 01:40 | A last audit found small faults in teamwork, now fixed with tests: work could move to another member with the same name, a former member could still own a record restored from Trash, and confirming a renewal now follows the same rules as other changes. They need one more staging build and then go to `main`, before the install |
 | 2026-12-25 00:52 | Staging has served the new version (PR 91) since about 00:50: page, API and database answer from outside. PR 93 is merged, so `main` holds everything for the live install. Not checked: free space and logs on the server, because the computer we reach it from is offline, and signing out with the real AccessLobby. Open pull requests: only 6, 39 and 40, major upgrades whose checks fail; they wait until after the launch. The install waits for the backup storage |
 | 2026-12-25 00:11 | PR 91 is merged into `staging`, and with it 81, 87, 90 and 92. The staging server builds it once GitHub's checks on `staging` pass. The nightly clean-up freed about 19 GB there: 29 GB is free. It also removed every image that no app was using, so going back to an older release on staging now means building it again |
