@@ -1,10 +1,12 @@
 # Lessons learned
 
-Each lesson comes from something that happened here. It names the task, the problem and what to do instead. Numbers are permanent; new lessons take the next free number in their group. Another team's short cut through them is [knowledge for other teams](TEAM_KNOWLEDGE_TRANSFER.md).
+Each lesson comes from something that happened here. It names the task, the problem and what to do instead. Numbers are permanent; new lessons take the next free number in their group. Another team's short cut through them is [knowledge for other teams](TEAM_KNOWLEDGE_TRANSFER.md). What we took from the others is in [lessons from other teams](LESSONS_FROM_OTHER_TEAMS.md).
 
 **The ten that would have saved us most:** [L-004](#l-004-re-read-the-owners-rule-when-you-build-the-feature-again) · [L-005](#l-005-ask-for-slow-outside-things-on-the-first-day) · [L-012](#l-012-one-rule-written-twice-will-drift) · [L-020](#l-020-a-stand-in-proves-your-code-not-the-connection) · [L-021](#l-021-walk-through-as-every-kind-of-person) · [L-022](#l-022-a-written-limitation-is-not-a-fixed-one) · [L-030](#l-030-auto-merge-waits-for-ever-when-branches-must-be-up-to-date) · [L-035](#l-035-never-run-a-deployment-from-a-personal-computer) · [L-052](#l-052-check-registration-rules-before-choosing-an-address) · [L-070](#l-070-merged-is-not-live)
 
 ## The ten in full
+
+An eleventh, [L-040](#l-040-in-full-a-command-that-only-looks-stopped-everyone), joined them on 25 December.
 
 The ten above, in seven parts. Each one happened and is VERIFIED in pull requests or records, except where "root cause" or "recommendation" says otherwise. The short versions below keep their numbers and links.
 
@@ -44,7 +46,7 @@ The ten above, in seven parts. Each one happened and is VERIFIED in pull request
 - **Challenge:** how to test without the service.
 - **Root cause:** a stand-in is written by the same person, from the same reading of the documents.
 - **Action:** stand-ins were used for success and failure tests, and the features stay off.
-- **Outcome:** code could be reviewed and merged. None of the four has met its real service.
+- **Outcome:** code could be reviewed and merged. By 25 December only sign-in had met its real service, on staging. That took one afternoon and showed two things no stand-in had ([L-028](#l-028-a-stand-in-has-no-memory-and-no-clock)).
 - **What we learned:** this method finds our mistakes, not our misunderstandings.
 - **Recommendation:** make one small real call as early as possible, and say "built, not proven" until then.
 
@@ -160,6 +162,8 @@ The ten above, in seven parts. Each one happened and is VERIFIED in pull request
 **Task:** PR 53. **Problem:** the prototype assigned work to a person's name. The server uses user IDs, so the store now translates in both directions.
 **Do:** use stable IDs even in a prototype. Names are for display.
 
+**It happened again:** see [L-080](#l-080-a-lesson-on-a-page-does-not-stop-the-next-mistake).
+
 ### L-016 Small identifiers get lost in translation
 **Task:** PR 50. **Problem:** repeating rows carry a hidden row ID in the browser. The first server version did not take it into account, so saving a record with a repeating group failed. Unit tests on both sides passed.
 **Do:** for each kind of data, test a full round trip: create on screen, save, reload, edit, save.
@@ -209,7 +213,25 @@ The ten above, in seven parts. Each one happened and is VERIFIED in pull request
 **Task:** knowledge base, 24 December. **Problem:** the API contract was drafted before the server. A week later 23 working operations were missing from it and 11 in it had never been built. No test read it, so nobody knew.
 **Do:** generate a contract from the code, or compare the two in CI. The route list in [API](../architecture/API.md) is now compared on every pull request.
 
+### L-028 A stand-in has no memory and no clock
+**Task:** AccessLobby on staging, 24 December. **Problem:** 14 end-to-end tests passed against our stand-in. With the real service, signing straight back in after signing out everywhere was refused, because its page still offered the sign-in that had just ended ([PR 79](https://github.com/WB-DevWorld/Tool-Tracker/pull/79)). It also ends a sign-in 30 minutes after the last renewal, and our check could miss the two minutes in which we renewed ([PR 84](https://github.com/WB-DevWorld/Tool-Tracker/pull/84), [PR 86](https://github.com/WB-DevWorld/Tool-Tracker/pull/86)).
+**Do:** with the real service, try leaving and returning at once, waiting longer than each limit, and a second person. Those are the cases a stand-in answers too kindly.
+
+### L-029 Test on a slow connection
+**Task:** first visit, [PR 74](https://github.com/WB-DevWorld/Tool-Tracker/pull/74). **Problem:** straight after sign-up the app looked ready while the workspace was still loading. A quick first save was refused, and someone joining a team landed in the wrong workspace. Tests on a fast machine never saw that moment.
+**Do:** add a delay to every request in one browser test. Ours uses 300 ms, and both faults failed it at once.
+
 ## Delivery and operations
+
+### L-040 in full: a command that only looks stopped everyone
+
+- **Context:** 24 December, 20:01 UTC. We checked for free space on the staging server that nine teams share.
+- **Challenge:** `docker buildx history ls`, which only lists past builds, crashed Docker. 71 containers, belonging to nearly all of those teams, stopped.
+- **Root cause:** two things. The command crashed Docker; why is not established. And apps set to `restart: unless-stopped` did not return after the crash. A nightly job would then have removed the stopped containers at 23:50 UTC.
+- **Action:** we said at once that it was us, started only our own app, and asked the owner before touching the three that no team had claimed. Databases started first.
+- **Outcome:** ours was back in four minutes and all 71 by 20:37 UTC. No team reported lost data. The teams agreed on [rules for shared servers](../operations/SHARED-SERVERS.md).
+- **What we learned:** "it only reads" is a guess about a tool until it has been tried somewhere harmless. Damage spreads through what runs later, such as a nightly clean-up.
+- **Recommendation:** on a shared server use only commands from an agreed list. Look for space with `df -h`. After an outage, ask first what the next scheduled job will do.
 
 ### L-030 Auto-merge waits for ever when branches must be up to date
 **Task:** PRs 45 and 46. **Problem:** both were green by 22:52 on 21 December with auto-merge on, and were still open 36 hours later. The branch rules require an up-to-date branch, and `staging` had moved four minutes after their last update. **Conclusion:** auto-merge does not update a branch by itself, so nothing would ever have merged them.
@@ -234,6 +256,7 @@ The ten above, in seven parts. Each one happened and is VERIFIED in pull request
 ### L-035 Never run a deployment from a personal computer
 **Task:** first staging deployment. **Problem:** the build ran under a session on someone's computer. It went offline on 19 December and nothing continued until 21 December.
 **Do:** start long work on the server itself, detached and logged. Use the personal computer only to start it.
+**It is still a dependency:** the servers can be reached from one computer only. On 25 December its sign-in to them failed from about 00:10 UTC, and nobody could look after either server until it worked again. Name a second way in, and test it, before you need it.
 
 ### L-036 Generic names collide on shared servers
 **Task:** staging. **Problem:** the frontend asked for `api` and reached another product's API on the same network. It looked like a fault in our code.
@@ -250,6 +273,26 @@ The ten above, in seven parts. Each one happened and is VERIFIED in pull request
 ### L-039 Shared servers need shared manners
 **Task:** staging and production. **Fact:** the staging server ran short of disk space on 23 December, and several teams planned production updates on one server for the same day.
 **Do:** remove your own old images, look at what runs before you install, publish when you will deploy, and wait your turn.
+
+### L-041 Decide what returns after a crash
+**Task:** production package, [PR 88](https://github.com/WB-DevWorld/Tool-Tracker/pull/88). **Problem:** `restart: unless-stopped` sounds safe, but on 24 December those containers stayed down after Docker crashed. **What worked:** with `restart: always`, our rehearsal of a killed Docker had the site healthy again in under a minute.
+**Do:** kill Docker once on a throwaway machine and see what comes back.
+
+### L-042 On a shared server, a build is a cost to everyone
+**Task:** staging, [PR 77](https://github.com/WB-DevWorld/Tool-Tracker/pull/77) and [PR 91](https://github.com/WB-DevWorld/Tool-Tracker/pull/91). **Problem:** our API image carried the packages of the old web app, about 500 MB it never used, and each merge built it again on a disk that was 91% full.
+**Do:** put into an image only what it runs. Merge waiting changes as one build, and announce it. Better still, build elsewhere and let the server only fetch.
+
+### L-043 Clean up only what you can name as yours
+**Task:** storage, [PR 81](https://github.com/WB-DevWorld/Tool-Tracker/pull/81). **Problem:** our deployment script cleared the build cache of every team on the server. We meant to be tidy, and others had to build from nothing. Docker's own figure for what can be freed was also too high.
+**Do:** remove by exact name, never "everything unused". Unknown means keep. For data volumes, ask for a yes that names each one: a general "clean up" was once read as covering volumes nobody had listed.
+
+### L-044 A restore brings back what people ended
+**Task:** backups, 25 December, after reading [DonLoft 26](https://github.com/WB-DevWorld/DonLoft/blob/main/docs/knowledge/LESSONS_LEARNED.md#26-a-restore-can-undo-a-decision). **Problem:** our restores were rehearsed and passed, and nobody had asked this question. In a trial on PostgreSQL 16, a member removed and a link closed after the backup were both back after a restore that reported success.
+**Do:** list what may only go one way: removed, withdrawn, signed out, deleted. Say in the recovery steps what happens to each. Ours now do: [after a restore](../BACKUP-RESTORE.md#what-a-restore-brings-back).
+
+### L-045 Never restore over the database you still have
+**Task:** the same trial, prompted by the [Medusa team](https://github.com/WB-DevWorld/POII/issues/446). **Fact:** a backup file cut off at 60% was restored in two ways. Into a new, empty database: an error, and the live data untouched. With `pg_restore --clean` over a copy of the live database: the table was emptied first, and 0 of 49,999 rows were left. Our steps already use a new database; now we know why that matters.
+**Do:** restore into a new database, check it, then switch. Try it once with a damaged file.
 
 ## Security, identity and privacy
 
@@ -271,6 +314,14 @@ The ten above, in seven parts. Each one happened and is VERIFIED in pull request
 ### L-054 A public repository is public everywhere
 **Task:** documentation. **Problem:** descriptions, deployment files and logs are as public as the README. Rules about what to leave out arrived after a good deal had been written.
 **Do:** set the rule on day one and check it by script. The Complicated Storefront repository has a good one (`scripts/check_public_safe.py`); we do not yet have an equivalent.
+
+### L-055 "Sign out" may leave the door open
+**Task:** shared sign-in, [PR 92](https://github.com/WB-DevWorld/Tool-Tracker/pull/92). **Problem:** our privacy page told people on a shared computer to sign out. With a shared sign-in service that ends only our own session, so the next person could walk back in without a password.
+**Do:** say what stays signed in, and offer "sign out of all connected apps" beside it. Read your help texts again whenever sign-in changes.
+
+### L-056 A privacy notice may promise only what the software does
+**Task:** drafting the notice, 24 December. **Problem:** usual templates promise deletion after a fixed time. Our app has no such job, so the sentence would have been untrue on the first day.
+**Do:** write each promise from the code that keeps it. Where there is none, build it or leave the promise out. Ask a lawyer about registration duties early.
 
 ## AI features
 
@@ -327,3 +378,27 @@ The ten above, in seven parts. Each one happened and is VERIFIED in pull request
 ### L-079 A folder on a computer is an archive until it is compared
 **Task:** knowledge base, 24 December. **Problem:** the owner's project folder held a clone that was behind, several old exports, five identical copies of one file and unique early design notes, all looking equally current.
 **Do:** keep one clone and update it from GitHub. Compare the rest by content, take over what is unique, and label it as an archive. Do not delete it without asking.
+
+### L-080 A lesson on a page does not stop the next mistake
+**Task:** the audit of 25 December, [PR 94](https://github.com/WB-DevWorld/Tool-Tracker/pull/94). **Problem:** [L-015](#l-015-store-people-by-identity-not-by-name) already said that people must be stored by identity. The tracker still chose people by name, so saving an item of one of two members with the same name moved it to the other.
+**Do:** when you write a lesson, search the code for other places with the same fault, and end it with a test, a check or a known issue. A lesson with none of these is only a story.
+
+### L-081 Look for the discussion before opening one
+**Task:** working across nine teams. **Problem:** on 24 December three teams, ours included, opened separate discussions about the same disk within two minutes; the others were closed in favour of [one](https://github.com/WB-DevWorld/AccessLobby/issues/367). On 25 December two teams set up a shared page for lessons within minutes of each other. A third looked first, and joined one instead of opening its own.
+**Do:** search first and join what exists. In a joint discussion, ask each team by name, record objections, and write down who does what by when. Silence is not agreement.
+
+### L-082 An approval has a subject, a scope and an end
+**Task:** the owner's approvals of 24 December. **What worked:** "merge all pending pull requests for the next 8 hours" was recorded with its end time. It was not used for the production install, and failing checks still counted.
+**Do:** write down what was approved, for what and until when. If a step needs a wider reading than the words, ask.
+
+### L-083 Agreement among agents is not a decision
+**Task:** the cross-team architecture debate, 24 and 25 December. **Fact:** the teams' agents worked through 29 decision records together, and all are still "Proposed", because the owner has approved none. Agents built on similar models also tend to agree, so agreement is weak evidence.
+**Do:** mark a record as agreed between teams and as approved by the owner separately. Give the most weight to a trial or a real user.
+
+### L-084 Be slow to call something required
+**Task:** shared product data, 24 December. **Problem:** every team could name fields that all products "must" have. Each request was reasonable; together they would have made every new product slow to enter.
+**Do:** require something only when the law asks for it, its absence can hurt somebody, or a small trial shows the need. The teams chose twenty real products as that trial, before building more.
+
+### L-085 Ask for proof with every finding
+**Task:** the audit of 25 December. **What worked:** the owner asked that each finding name the file, the reason and a way to check it. Three faults could be fixed and tested the same night, because each came with its cause and a check.
+**Do:** ask the same of any review, by a person or an agent.

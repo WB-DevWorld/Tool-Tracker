@@ -2,18 +2,18 @@
 
 Every outside service, what it is used for, and its true state. "Built, off" means the code is merged and tested against a stand-in we wrote, and has never spoken to the real service ([L-020](../knowledge/LESSONS_LEARNED.md#l-020-a-stand-in-proves-your-code-not-the-connection)).
 
-State on 2026-12-24:
+State on 2026-12-25:
 
 | Service | Used for | State | Turned on by | Code |
 | --- | --- | --- | --- | --- |
 | Better Auth (library) | Accounts, passwords, sessions | In use | Always | [`auth.ts`](../../apps/api/src/auth/auth.ts) |
-| AccessLobby | Shared sign-in | Built, off | `ACCESSLOBBY_CLIENT_ID` | [`accesslobby.ts`](../../apps/api/src/auth/accesslobby.ts) |
+| AccessLobby | Shared sign-in | On staging since 24 December. The live site is not installed | `ACCESSLOBBY_CLIENT_ID` | [`accesslobby.ts`](../../apps/api/src/auth/accesslobby.ts) |
 | DonLoft | Storing attached files | Built, off | Four `DONLOFT_*` settings | [`donloft.ts`](../../apps/api/src/donloft.ts) |
 | SMTP email | Reminder emails | Built, off | `SMTP_HOST` and `MAIL_FROM` | [`mail.ts`](../../apps/api/src/mail.ts) |
 | Claude API | Fill from text | Built, off | `ANTHROPIC_API_KEY` | [`ai.ts`](../../apps/api/src/ai.ts), [`drafts.service.ts`](../../apps/api/src/workspaces/drafts.service.ts) |
 | GitHub | Code, CI, checks read by the staging deployer | In use | Always | [Operations](../operations/OPERATIONS.md) |
 
-Tool Tracker works fully without the four that are off. The screens hide what is off.
+Tool Tracker works fully without the ones that are off. The screens hide what is off.
 
 ## What each one receives
 
