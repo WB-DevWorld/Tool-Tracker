@@ -1,0 +1,9 @@
+[Unit]
+Description=Check that the live Tool Tracker answers, and send an alarm if not
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/tooltrack-watch/watch.sh
+TimeoutStartSec=100s

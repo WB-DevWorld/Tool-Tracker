@@ -504,7 +504,6 @@ function Presets({
           confirm('')
           show(true)
         }}
-        aria-label="Save or open a view"
         title="Save or open a view"
       >
         {views.length ? <Bookmark size={17} /> : <BookmarkPlus size={17} />}

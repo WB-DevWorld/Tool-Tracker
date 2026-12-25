@@ -12,26 +12,37 @@ The stack is the staging one (`deploy/staging-server`) with its own names, memor
 | 2 | An address, with DNS pointing at the server | Owner |
 | 3 | Storage off the server for backups | Owner |
 | 4 | The same commit checked on staging: sign up, add a tool, record a payment, invite a team member, reload | Tool Tracker |
-| 5 | `rclone` installed on the server and connected to that storage | Tool Tracker, once the storage exists |
+| 5 | That storage connected with `connect-storage.sh`, which also installs `rclone` | Tool Tracker, once the storage exists; the owner types its password or keys |
 | 6 | At least 3 GB of memory and 10 GB of disk free | Tool Tracker |
 
 ## First deploy
 
 ```sh
 mkdir -p /opt/tooltrack-v03-production && cd /opt/tooltrack-v03-production
-# copy deploy.sh, backup.sh and .env.example here from the approved commit
-install -m 600 .env.example .env    # then fill it in on the server
+# copy the .sh files, backup.cron and .env.example here from the approved commit
+./prepare.sh tooltrack.cetechbpa.com   # .env with new secrets; prints none
+./connect-storage.sh box               # or s3; asks for the access details
 ./deploy.sh <commit> --yes-production
-./backup.sh                         # must end with "copied to"
+./backup.sh                            # must end with "copied to"
+./check-offsite.sh                     # fetches that backup and restores it
+install -m 644 backup.cron /etc/cron.d/tooltrack-v03-backup
 ```
 
-Then, in a browser: sign up, add a tool and a subscription, record a payment, reload, sign out and sign in again.
+**Keep a copy of `backup-passphrase` away from this server,** in a password manager. Without it no backup can be opened.
 
-Schedule the backup daily, away from the other jobs on the server, for example in `/etc/cron.d/tooltrack-v03-backup`:
+### Which storage
 
-```
-17 2 * * * root /opt/tooltrack-v03-production/backup.sh >>/opt/tooltrack-v03-production/backup.log 2>&1
-```
+| | Hetzner Storage Box (`box`) | A bucket that speaks S3 (`s3`) |
+| --- | --- | --- |
+| Have ready | Server name, username, password | Endpoint, region, bucket name, access key, secret key |
+| Better | A sub-account that sees only its own folder | A key that can read, write, list and delete in that one bucket only |
+| Settings there | None for SFTP. "External Reachability" only if the server is outside Hetzner's network | The bucket stays private |
+
+It must not be on the production or staging server. Backups are encrypted before they leave. The server keeps 7 days of them and the storage 35 days; old ones are removed only after a new one has arrived and been read back.
+
+Then, in a browser: sign in with AccessLobby once it is active for this address, add a tool and a subscription, record a payment, reload, sign out and sign in again.
+
+`backup.cron` makes a backup every night at 02:17 server time, away from the other jobs there. Set up [the alarm](../alarm/README.md) beside it, so that a failed backup sends a message. Run `check-offsite.sh` once a month.
 
 ## Going back
 
@@ -41,6 +52,20 @@ Schedule the backup daily, away from the other jobs on the server, for example i
 
 Open an encrypted backup with `openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass file:<passphrase file> -in <file>.enc -out <file>`, then follow [backup and restore](../../docs/BACKUP-RESTORE.md).
 
+## After Docker restarts or crashes
+
+The containers use `restart: always`, so they come back by themselves, even after a crash of Docker. `unless-stopped` did not do that on the shared staging server on 24 December. It also means that a container stopped by hand with `docker stop` starts again when Docker does. To keep the app down, use `docker compose down`; the database volume stays.
+
+Never run `docker buildx history` on a shared server. It crashed Docker on staging that day. Look at space with `df -h /`.
+
 ## What has been rehearsed
 
-On 23 December 2026, on a throwaway machine behind Traefik with a test certificate: a first deploy, sign-up, an encrypted backup restored, copied and opened again, a refused commit whose CI had failed, a deploy refused because its backup couldn't run, and a deliberately broken release that went back to the previous one with the account intact. The images were built without the Alpine package upgrades, which CI covers. Not rehearsed: the real server, its DNS and certificate, and real backup storage.
+On 23 December 2026, on a throwaway machine behind Traefik with a test certificate: a first deploy, sign-up, an encrypted backup restored, copied and opened again, a refused commit whose CI had failed, a deploy refused because its backup couldn't run, and a deliberately broken release that went back to the previous one with the account intact. The images were built without the Alpine package upgrades, which CI covers.
+
+On 24 December 2026, the whole first install again from `prepare.sh` on, with the images of `main`:
+
+- **Both kinds of storage:** an SFTP-only server and a separate S3 server, each with a wrong password first. Nothing is saved then.
+- **Backups:** copied, read back, fetched and restored. A damaged copy was noticed. With the storage gone, the backup failed and a new deploy was refused. Copies older than 35 days were removed, and only ours.
+- **A crash of Docker:** Docker was killed, and the site was healthy again by itself in under a minute.
+
+Not rehearsed: the real server, its DNS and certificate, the real storage, and signing in with AccessLobby there.

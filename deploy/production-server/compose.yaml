@@ -8,7 +8,8 @@ x-logs: &logs
 services:
   postgres:
     image: postgres:17-alpine
-    restart: unless-stopped
+    # After Docker itself crashes, "unless-stopped" can leave this stopped.
+    restart: always
     mem_limit: 512m
     logging: *logs
     environment:
@@ -41,7 +42,7 @@ services:
     networks: [database]
   api:
     image: tooltrack-v03-api:${IMAGE_TAG:?required}
-    restart: unless-stopped
+    restart: always
     mem_limit: 768m
     logging: *logs
     environment:
@@ -89,7 +90,7 @@ services:
       start_period: 20s
   tracker:
     image: tooltrack-v03-tracker:${IMAGE_TAG:?required}
-    restart: unless-stopped
+    restart: always
     mem_limit: 256m
     logging: *logs
     environment:

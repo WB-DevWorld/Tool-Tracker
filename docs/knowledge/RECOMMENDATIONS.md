@@ -22,7 +22,7 @@ What we suggest next, in order of value. These are proposals. Work enters the pl
 | R-09 | Make the quality gate a required check, and ask for a second reader on access, money and stored-data changes | [KI-10](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md) | Small | **owner** |
 | R-10 | Let the staging deployer retry a failed commit a limited number of times | [KI-12](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md) | Small | Team |
 | R-11 | Done in part on 24 December: a public-safety check for documents. Extend it to pull request text | [KI-11](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md) | Small | Team |
-| R-16 | Watch production from outside, and send an alarm when it is down or a backup is late | [KI-25 and KI-26](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md) | Small | **owner** says who is told |
+| R-16 | Prepared on 24 December: [an alarm](../../deploy/alarm/README.md) that watches production from another server. Start it with the first install | [KI-25 and KI-26](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md) | Small | Team |
 | R-17 | Generate the API contract from the code and compare it in CI | [KI-23](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md) | Medium | Team |
 | R-18 | Choose a licence or make the repository private | [KI-24](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md) | Small | **owner** |
 | R-19 | Agree a retention period, a privacy notice and what deleting an account does | [KI-27](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md), [assessment](../standards/STANDARDS_ASSESSMENT.md#data-protection) | Small to decide, medium to build | **owner** |

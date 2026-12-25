@@ -12,10 +12,10 @@ What is tested, how to run it, and what no test covers.
 | Tracker build | `pnpm --dir apps/tracker verify` | Nothing | Types, tests, static build, offline files |
 | First visit | `pnpm --dir apps/tracker test:e2e` | Real-user build, built API, PostgreSQL, Chrome | A newcomer's journey in a browser on phone and desktop sizes, with axe accessibility checks ([details](../quality/FIRST-VISIT-CHECK.md)) |
 | First app | `pnpm --dir apps/web test` | Nothing | Its proxy |
-| Delivery | `node --test deploy/tests/*.test.mjs` | Nothing | Deploy scripts, release rules, architecture check, quality gate, documentation check |
+| Delivery | `node --test deploy/tests/*.test.mjs` | Nothing | Deploy scripts, release rules, architecture check, quality gate, documentation check, [storage report](../../deploy/storage-report/README.md#tests) |
 | Containers | `node deploy/scripts/verify-containers.mjs` and the other `verify-*` scripts | Docker | Images, migrations, restart, backup and restore of the first app's stack |
 
-`pnpm lint && pnpm typecheck && pnpm test` runs what needs no database. **Never point a test at staging or production:** the end-to-end tests create accounts.
+`pnpm lint && pnpm typecheck && pnpm test` runs what needs no database. **Never point a test at staging or production:** the end-to-end tests create accounts, and `STORAGE_DOCKER_TESTS=1` creates and removes images.
 
 ## Last complete run
 

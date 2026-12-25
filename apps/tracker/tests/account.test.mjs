@@ -93,6 +93,7 @@ test('reads how someone came back from AccessLobby and explains refusals', async
   assert.deepEqual(arrival('?connect=expired'), { step: 'connect', result: 'expired' })
   assert.equal(arrival('?other=1'), undefined)
   assert.match(refusalMessage('account-exists'), /connect AccessLobby/)
+  assert.doesNotMatch(refusalMessage('account-exists', false), /password/)
   // Never a permission decision for a reason this build doesn't know.
   for (const kind of ['new-reason', 'constructor']) assert.match(refusalMessage(kind), /not set up/)
   assert.equal(accessLobbyPath('create'), '/api/auth/accesslobby/sign-in?create=1')

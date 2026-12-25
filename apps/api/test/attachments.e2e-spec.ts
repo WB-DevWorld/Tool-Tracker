@@ -671,6 +671,34 @@ describe('Attachments kept in DonLoft', () => {
     expect((await ama(path, { file })).status).toBe(201);
   });
 
+  it('says when a file is being checked for viruses, blocked or refused', async () => {
+    const ama = await person('Ama');
+    const { at, id } = await personal(ama);
+    const path = upload(at, 'tool', id);
+    const file = Buffer.from('hello');
+    const { body } = await ama(path, { file });
+    const content = `${at}/attachments/${String(body.id)}/content`;
+    try {
+      for (const [status, code, answer] of [
+        [409, 'being_checked', 'FILE_CHECKING'],
+        [409, 'file_blocked', 'FILE_BLOCKED'],
+      ] as const) {
+        donloft.refuse = { status, code };
+        const opened = await ama(content);
+        expect([opened.status, opened.body.code]).toEqual([409, answer]);
+      }
+      for (const code of ['disguised_program', 'archive_bomb']) {
+        donloft.refuse = { status: 422, code };
+        const added = await ama(path, { file });
+        expect([added.status, added.body.code]).toEqual([409, 'FILE_REFUSED']);
+      }
+    } finally {
+      donloft.refuse = undefined;
+    }
+    // Once the check has passed, the same file opens.
+    expect((await ama(content)).status).toBe(200);
+  });
+
   it('clears up files of deleted items and uploads that never finished', async () => {
     const ama = await person('Ama');
     const { at, id } = await personal(ama);

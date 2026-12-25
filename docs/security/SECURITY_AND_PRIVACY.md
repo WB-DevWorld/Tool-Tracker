@@ -16,7 +16,7 @@ This is a public page. Open gaps are described only by effect; the owner has the
 | Input | Every body and query validated, unknown fields refused, size limited | [`pipes.ts`](../../apps/api/src/workspaces/pipes.ts) |
 | Database | Reached only on a private network. Queries go through Prisma | Compose files |
 | Invitation links | One use; only a hash is stored | `members.service.ts` |
-| Files | Always sent as downloads, never opened as a page. Not scanned for viruses | [Attachments](../ATTACHMENTS.md) |
+| Files | Always sent as downloads, never opened as a page. Scanned for viruses only where DonLoft's scanner is on | [Attachments](../ATTACHMENTS.md) |
 | Pages | Cannot be framed; no content-type guessing; camera, microphone and location refused | [`serve.mjs`](../../apps/tracker/scripts/serve.mjs) |
 | AI | Off. Sends only pasted text, stores and logs none of it, a person confirms | [`drafts.ts`](../../apps/api/src/workspaces/drafts.ts) |
 | Secrets | In `.env` on the server, mode 600. Scanned for on every pull request | [Operations](../operations/OPERATIONS.md) |
