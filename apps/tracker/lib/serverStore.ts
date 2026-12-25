@@ -389,6 +389,19 @@ export function memberEntry(m: ServerMember): Member {
     state: 'Active',
   }
 }
+// The tracker assigns work by name, so two members may not share one: members
+// with the same name get their email address behind it, or a number where the
+// address isn't shown.
+export function distinctNames(members: ServerMember[]): ServerMember[] {
+  const used = new Set<string>()
+  return members.map((m, i) => {
+    const alike = members.filter((x) => x.name === m.name)
+    let name = alike.length > 1 ? m.name + ' (' + (m.email ?? alike.indexOf(m) + 1) + ')' : m.name
+    if (used.has(name)) name += ' #' + (i + 1)
+    used.add(name)
+    return { ...m, name }
+  })
+}
 // A pending invitation, listed with the members it will join.
 export function invitedEntry(i: ServerInvitation): Member {
   return {
@@ -696,15 +709,16 @@ export function serverStore(call: Call = client()) {
         ? call<Page<ServerActivity>>(at('activity?limit=50', 'team')).then((r) => r.body.entries)
         : [],
     ])
-    for (const m of listed.entries) {
+    const members = distinctNames(listed.entries)
+    for (const m of members) {
       names.set(m.userId, m.name)
-      if (!people.has(m.name)) people.set(m.name, m.userId)
+      people.set(m.name, m.userId)
     }
-    const you = listed.entries.find((m) => m.isYou)
+    const you = members.find((m) => m.isYou)
     return {
       name: team.name,
       current: you?.userId ?? '',
-      members: [...listed.entries.map(memberEntry), ...invitations.map(invitedEntry)],
+      members: [...members.map(memberEntry), ...invitations.map(invitedEntry)],
       branches: team.branches ?? [],
       activity: teamActivity(activity, names),
     }

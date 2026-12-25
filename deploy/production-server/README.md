@@ -47,7 +47,7 @@ Then, in a browser: sign in with AccessLobby once it is active for this address,
 ## Going back
 
 - **Before people use it:** `docker compose down` in the folder. The database volume stays.
-- **A bad release:** `deploy.sh` goes back to the previous images by itself when the new ones are not healthy. By hand: set `IMAGE_TAG` in `.env` to the previous tag and run `docker compose up -d`.
+- **A bad release:** `deploy.sh` goes back to the previous images by itself when the new ones are not healthy. That works only during the deploy: every night at 23:50 UTC the server removes images that no container uses, so the earlier version is gone the next day. Then run `deploy.sh` with the earlier commit, which builds it again.
 - **A release whose migration can't be used by the older version:** stop the stack and restore the backup taken just before it, into a new database, with the owner's agreement. Anything saved since that backup is lost, so prefer fixing forward.
 
 Open an encrypted backup with `openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass file:<passphrase file> -in <file>.enc -out <file>`, then follow [backup and restore](../../docs/BACKUP-RESTORE.md).

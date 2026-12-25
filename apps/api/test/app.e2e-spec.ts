@@ -4451,6 +4451,62 @@ describe('compiled API against disposable PostgreSQL', () => {
       ).body.code,
     ).toBe('ASSIGNED_ELSEWHERE');
 
+    // So does confirming a renewal.
+    const plan = async (extra: object) => {
+      const made = await call(`${at}/subscriptions`, lead, {
+        method: 'POST',
+        body: {
+          name: 'Phone line',
+          category: 'Ops',
+          status: 'Active',
+          cost: { amount: '20.00', currency: 'GHS' },
+          cycle: 'Monthly',
+          renewal: '2027-01-15',
+          plan: 'Basic',
+          seats: 1,
+          ...extra,
+        },
+      });
+      expect(made.status).toBe(201);
+      return `${at}/subscriptions/${String(made.body.id)}`;
+    };
+    const confirm = (path: string, actor: string, revision = 1) =>
+      call(`${path}/renewals`, actor, {
+        method: 'POST',
+        body: { expectedDue: '2027-01-15' },
+        ifMatch: `"${revision}"`,
+      });
+    const elsewhere = await plan({ branch: 'Kumasi' });
+    const theirs = await plan({ branch: 'Osu', assigneeId: leadId });
+    expect((await confirm(elsewhere, staff)).status).toBe(404);
+    expect((await confirm(theirs, staff)).body.code).toBe('ASSIGNED_ELSEWHERE');
+    for (const path of [elsewhere, theirs])
+      expect((await call(path, lead)).body).toMatchObject({
+        renewal: '2027-01-15',
+        revision: 1,
+      });
+    expect((await confirm(await plan({ branch: 'Osu' }), staff)).status).toBe(
+      201,
+    );
+    expect(
+      (
+        await call(`${at}/archive`, lead, {
+          method: 'POST',
+          body: {
+            action: 'archive',
+            targets: [
+              {
+                kind: 'subscription',
+                id: theirs.split('/').at(-1),
+                revision: 1,
+              },
+            ],
+          },
+        })
+      ).status,
+    ).toBe(204);
+    expect((await confirm(theirs, lead, 2)).body.code).toBe('NOT_ACTIVE');
+
     // Records follow the same rule.
     const template = await call(`${at}/templates`, lead, {
       method: 'POST',
@@ -4498,7 +4554,21 @@ describe('compiled API against disposable PostgreSQL', () => {
       ).status,
     ).toBe(403);
 
-    // A leaver's tools go to the member who takes over.
+    // A leaver's tools go to the member who takes over, and so do their
+    // records in Trash.
+    const trashed = await call(`${at}/records`, lead, {
+      method: 'POST',
+      body: { ...note('Osu'), name: 'In Trash', assigneeId: staffId },
+    });
+    const move = (action: string, revision: unknown) =>
+      call(`${at}/archive`, lead, {
+        method: 'POST',
+        body: {
+          action,
+          targets: [{ kind: 'record', id: trashed.body.id, revision }],
+        },
+      });
+    expect((await move('archive', trashed.body.revision)).status).toBe(204);
     expect(
       (
         await call(`${at}/members/${staffId}?handTo=${leadId}`, lead, {
@@ -4509,6 +4579,10 @@ describe('compiled API against disposable PostgreSQL', () => {
     expect(
       (await call(`${at}/tools/${String(own.body.id)}`, lead)).body,
     ).toMatchObject({ assigneeId: leadId, branch: 'Osu' });
+    const found = async () =>
+      (await call(`${at}/records/${String(trashed.body.id)}`, lead)).body;
+    expect((await move('restore', (await found()).revision)).status).toBe(204);
+    expect(await found()).toMatchObject({ assigneeId: leadId });
   });
 
   it('seeds all CETECH departments and default categories idempotently', async () => {
