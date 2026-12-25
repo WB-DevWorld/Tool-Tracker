@@ -305,8 +305,9 @@ export async function releaseAssignments(
     where: held,
     data: { assigneeId: null, ...bump },
   });
+  // Records in Trash too: a restored one must not come back to a former member.
   const open = await tx.workspaceRecord.findMany({
-    where: { workspaceId, assigneeId: memberId, archivedAt: null },
+    where: held,
   });
   if (!open.length) return 0;
   const ids = open.map(({ id }) => id);

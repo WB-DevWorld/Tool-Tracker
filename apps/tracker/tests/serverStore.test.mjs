@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   NotYetAvailable,
+  distinctNames,
   fieldInput,
   serverStore,
   subscriptionInput,
@@ -923,6 +924,42 @@ test('loads the team workspace with its members, and saves team items by branch 
   const printer = fresh.catalog.entries.find((e) => e.name === 'Printer')
   assert.deepEqual([printer.workspace, printer.branch, printer.assignee], ['team', 'Osu', 'Ama Mensah'])
   assert.equal(fresh.catalog.entries.find((e) => e.name === 'Notes').workspace, 'personal')
+})
+
+test('keeps work with the right person when two members share a name', async () => {
+  const api = fakeApi({ team: true })
+  const kofi = { name: 'Kofi Mensah', role: 'Staff', branch: 'Osu', isYou: false }
+  api.members.push(
+    { ...kofi, userId: 'user-kofi-1', email: 'kofi@example.com' },
+    { ...kofi, userId: 'user-kofi-2', email: 'mensah@example.com' },
+  )
+  const store = serverStore(api.call)
+  let state = await store.load(seed)
+  const second = 'Kofi Mensah (mensah@example.com)'
+  assert.deepEqual(
+    state.catalog.team.members.map((m) => m.name),
+    ['Jo Lead', 'Ama Mensah', 'Kofi Mensah (kofi@example.com)', second],
+  )
+  await store.save(withEntries(state, [tool({ workspace: 'team', name: 'Drill', branch: 'Osu', assignee: second })]))
+  const [row] = api.tools.values()
+  assert.equal(row.assigneeId, 'user-kofi-2')
+
+  // Changing only the notes, after a fresh load, leaves it with them.
+  const later = serverStore(api.call)
+  state = await later.load(seed)
+  const drill = state.catalog.entries.find((e) => e.name === 'Drill')
+  assert.equal(drill.assignee, second)
+  await later.save(withEntries(state, [{ ...drill, description: 'New battery' }]))
+  assert.equal([...api.tools.values()][0].description, 'New battery')
+  assert.equal([...api.tools.values()][0].assigneeId, 'user-kofi-2')
+})
+
+test('tells members with the same name apart without their email address', () => {
+  const member = (userId, name) => ({ userId, name, role: 'Staff', isYou: false })
+  assert.deepEqual(
+    distinctNames([member('a', 'Kofi'), member('b', 'Kofi'), member('c', 'Ama'), member('d', 'Kofi (2)')]).map((m) => m.name),
+    ['Kofi (1)', 'Kofi (2)', 'Ama', 'Kofi (2) #4'],
+  )
 })
 
 test('sends each approval step for a team record and loads the history with names', async () => {

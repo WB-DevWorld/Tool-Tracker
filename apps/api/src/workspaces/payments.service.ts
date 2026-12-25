@@ -24,7 +24,7 @@ import {
   encodeCursor,
   unavailable,
 } from './paging.js';
-import { canSee } from './access.js';
+import { canSee, checkChange } from './access.js';
 import { recordActivity } from './activity.js';
 import { Problem, type ProblemField } from './problem.js';
 import { nextDue } from './schedule.js';
@@ -468,7 +468,10 @@ export class PaymentsService {
       throw invalid([{ pointer: '/existingPaymentId', code: 'exclusive' }]);
     if (input.payment) await this.treasurer(workspaceId, userId);
     else await this.workspaces.editor(workspaceId, userId);
+    const member = await this.workspaces.member(workspaceId, userId);
     const subscription = await this.subscription(workspaceId, subscriptionId);
+    if (!canSee(member, subscription)) throw unavailable();
+    checkChange(member, subscription);
     const expectedDue = calendarDate(input.expectedDue);
     if (!expectedDue)
       throw invalid([{ pointer: '/expectedDue', code: 'invalidDate' }]);
@@ -494,7 +497,10 @@ export class PaymentsService {
       if (earlier.requestHash !== requestHash) throw reused();
       return earlier;
     }
-    if (subscription.status !== SubscriptionStatus.ACTIVE)
+    if (
+      subscription.status !== SubscriptionStatus.ACTIVE ||
+      subscription.archivedAt
+    )
       throw new Problem(
         409,
         'NOT_ACTIVE',
