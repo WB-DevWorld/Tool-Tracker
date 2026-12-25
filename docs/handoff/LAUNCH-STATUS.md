@@ -1,6 +1,6 @@
 # Tool Tracker launch status
 
-**Target:** 26 December 2026 · **Last updated:** 2026-12-24 22:34 UTC
+**Target:** 26 December 2026 · **Last updated:** 2026-12-25 00:11 UTC
 
 > The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). A scheduled check refreshes it once an hour until launch, which is the most often the scheduler allows. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
 
@@ -84,6 +84,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 | Time (UTC) | Update |
 | --- | --- |
+| 2026-12-25 00:11 | PR 91 is merged into `staging`, and with it 81, 87, 90 and 92. The staging server builds it once GitHub's checks on `staging` pass. The nightly clean-up freed about 19 GB there: 29 GB is free. It also removed every image that no app was using, so going back to an older release on staging now means building it again |
 | 2026-12-24 22:34 | A last walk through the app as a new visitor found one fault to fix before the install: with AccessLobby as the only sign-in, signing out on a shared device left AccessLobby signed in without saying so. PR 92 fixes the message. PR 91 now carries 81, 87, 90, 92 and the finished install kit as one staging build; all 6 browser tests pass on the result. It is first in line after 00:07 on 25 December, if more than 10 GB stays free. GitHub's machines are shared by all teams tonight, so checks take long |
 | 2026-12-24 21:47 | Staging runs `cbf6e2e` and is healthy, with 9.6 GB free at 21:45. PRs 81, 87 and 90 fit together without conflicts, and our tracker and delivery tests pass on the result. GitHub's checks are waiting for free machines, for other teams' work too. Our build on staging comes after DonLoft, AccessLobby, the CETECH shop, Matlao and Medusa, and only with enough space |
 | 2026-12-24 21:44 | PR 89 is in `main`. The live install is rehearsed from start to finish on a throwaway machine, with backups to both a Storage Box type server and an S3 bucket, so it can start as soon as the owner chooses the storage. The owner asked for all pending pull requests to be merged tonight: 81, 87 and 90 go into staging as one build when our turn comes. 6, 39 and 40 stay open because their checks fail |
