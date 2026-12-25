@@ -27,6 +27,8 @@ Everything since v0.1.4, on `staging` and not yet released under a version numbe
 
 ### Fixed
 
+- Members who share a name keep their own work, and a former member's records in Trash are handed over too.
+- Confirming a renewal follows the same rules as other changes to a subscription.
 - Only its owner can edit, delete or remove items from a collection.
 - Failed sign-ins by one visitor no longer block everyone.
 - Fill from text keeps the keyboard in the form while it reads, and says that it is reading.
