@@ -1,15 +1,15 @@
-import { execFile, spawn, type ChildProcess } from 'node:child_process';
+import { execFile, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import {
   createServer as createHttpServer,
   type IncomingHttpHeaders,
 } from 'node:http';
-import { createServer } from 'node:net';
 import { promisify } from 'node:util';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { SMTPServer } from 'smtp-server';
 import { PrismaClient } from '../src/generated/prisma/client.js';
+import { startApi } from './start-api.js';
 
 const run = promisify(execFile);
 const seedDatabase = () =>
@@ -59,13 +59,6 @@ describe('compiled API against disposable PostgreSQL', () => {
       throw new Error(
         'TEST_DATABASE_URL must identify a disposable migrated database',
       );
-    const socket = createServer().listen(0, '127.0.0.1');
-    await once(socket, 'listening');
-    const address = socket.address();
-    if (!address || typeof address === 'string') throw new Error('No port');
-    const port = address.port;
-    await new Promise<void>((resolve) => socket.close(() => resolve()));
-    base = `http://127.0.0.1:${port}`;
     await new Promise<void>((resolve) => smtp.listen(0, '127.0.0.1', resolve));
     claude.listen(0, '127.0.0.1');
     await once(claude, 'listening');
@@ -76,35 +69,15 @@ describe('compiled API against disposable PostgreSQL', () => {
     const smtpAddress = smtp.server.address();
     if (!smtpAddress || typeof smtpAddress === 'string')
       throw new Error('No mail port');
-    child = spawn(process.execPath, ['dist/main.js'], {
-      env: {
-        ...process.env,
-        NODE_ENV: 'production',
-        DATABASE_URL: process.env.TEST_DATABASE_URL,
-        PORT: String(port),
-        BETTER_AUTH_URL: base,
-        WEB_ORIGIN: base,
-        BETTER_AUTH_SECRET:
-          'disposable-ci-auth-secret-with-at-least-32-characters',
-        SMTP_HOST: '127.0.0.1',
-        SMTP_PORT: String(smtpAddress.port),
-        MAIL_FROM: 'Tool Tracker <reminders@example.com>',
-        REMINDER_EMAIL_EVERY_MS: '1000',
-        ANTHROPIC_API_KEY: 'test-key',
-        ANTHROPIC_BASE_URL: `http://127.0.0.1:${claudePort}/v1`,
-      },
-      stdio: 'pipe',
-    });
-    for (let attempt = 0; attempt < 100; attempt++) {
-      if (child.exitCode !== null) throw new Error('API exited during startup');
-      try {
-        if ((await fetch(`${base}/api/v1/health`)).ok) return;
-      } catch {
-        /* wait for the process to bind */
-      }
-      await new Promise((resolve) => setTimeout(resolve, 200));
-    }
-    throw new Error('API readiness timed out');
+    ({ base, child } = await startApi({
+      NODE_ENV: 'production',
+      SMTP_HOST: '127.0.0.1',
+      SMTP_PORT: String(smtpAddress.port),
+      MAIL_FROM: 'Tool Tracker <reminders@example.com>',
+      REMINDER_EMAIL_EVERY_MS: '1000',
+      ANTHROPIC_API_KEY: 'test-key',
+      ANTHROPIC_BASE_URL: `http://127.0.0.1:${claudePort}/v1`,
+    }));
   }, 30_000);
 
   afterAll(async () => {
