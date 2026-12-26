@@ -1,6 +1,6 @@
 # Tool Tracker launch status
 
-**Target:** 26 December 2026 · **Last updated:** 2026-12-26 13:37 UTC
+**Target:** 26 December 2026 · **Last updated:** 2026-12-26 13:38 UTC
 
 > The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). A scheduled check refreshes it once an hour until launch, which is the most often the scheduler allows. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
 
@@ -84,6 +84,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 | Time (UTC) | Update |
 | --- | --- |
+| 2026-12-26 13:38 | Signing in to the staging server works again. Checked there at 13:38: it runs `5da8ea1`, our containers are healthy, the logs hold no errors, and 23 GB is free (70% used). One expected warning: email isn't set up yet, so no emails go out until the owner's mail account exists. The owner now has a second production server and is asked which one Tool Tracker should use. The install waits for that answer and the backup storage |
 | 2026-12-26 01:37 | AccessLobby asked whether we use the username it is about to change. We don't, by our code, and answered so on its issue 344. Two finished pull requests wait for one staging build after the live install: 105 (documents) and 106 (a health address that also asks the database). Medusa read 30.4 GB free on staging at 01:14. The live install still waits for the backup storage |
 | 2026-12-25 21:37 | Dependabot opened seven weekly updates (PRs 97 to 103, three of them major versions). None repairs a weakness that reaches the live app, by a dependency audit and the release notes, so they wait until after the launch: each merge to `staging` is a build on the shared server. Medusa read 19.1 GB free there at 21:07. The live install still waits for the backup storage |
 | 2026-12-25 15:37 | Hourly checks from 08:37 to now: staging answers, `main` is ready to install, no new requests from other teams. The live install still waits for the owner's choice of backup storage. Our turn on the production server ends on the morning of 27 December, so the choice is needed by the evening of 26 December to keep the date |
