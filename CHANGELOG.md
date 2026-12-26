@@ -17,6 +17,7 @@ Everything since v0.1.4, on `staging` and not yet released under a version numbe
 - A daily storage report for shared servers that removes nothing. Not installed yet.
 - A health address that also asks the database, for monitoring from outside.
 - A notice for the person whose work a supervisor returned or approved.
+- A limit on requests for each visitor, and a processor cap for each container in the production kit.
 
 ### Built and switched off
 
