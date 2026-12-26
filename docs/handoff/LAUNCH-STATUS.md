@@ -1,6 +1,6 @@
 # Tool Tracker launch status
 
-**Target:** 26 December 2026 · **Last updated:** 2026-12-26 17:37 UTC
+**Target:** 26 December 2026 · **Last updated:** 2026-12-26 18:37 UTC
 
 > The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). A scheduled check refreshes it once an hour until launch, which is the most often the scheduler allows. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
 
@@ -84,6 +84,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 | Time (UTC) | Update |
 | --- | --- |
+| 2026-12-26 18:37 | PRs 105 and 106 are live on staging since 18:30 through PR 107 (`744a2b3`): a health address that asks the database, notices for returned and approved records, lists that keep their place, and lessons. Checked from outside: the page and `/api/v2/health` answer 200. On the server: containers healthy, no errors since the start, 14 GB free (81% used). They go to `main` next. Not checked: the new notices and lists on staging with a real account |
 | 2026-12-26 17:37 | The ERPNext team reports that the shops' opening moved from 28 December and has no new date. Its update of the shared production server moved with it, so our turn there stays open. Our own install still waits for two answers from the owner: which production server, and which backup storage. Without both this evening, Tool Tracker doesn't go live today |
 | 2026-12-26 13:38 | Signing in to the staging server works again. Checked there at 13:38: it runs `5da8ea1`, our containers are healthy, the logs hold no errors, and 23 GB is free (70% used). One expected warning: email isn't set up yet, so no emails go out until the owner's mail account exists. The owner now has a second production server and is asked which one Tool Tracker should use. The install waits for that answer and the backup storage |
 | 2026-12-26 01:37 | AccessLobby asked whether we use the username it is about to change. We don't, by our code, and answered so on its issue 344. Two finished pull requests wait for one staging build after the live install: 105 (documents) and 106 (a health address that also asks the database). Medusa read 30.4 GB free on staging at 01:14. The live install still waits for the backup storage |
