@@ -3,8 +3,9 @@
 #
 # Runs on the staging server from a systemd timer. It deploys the head of
 # the public staging branch once GitHub's "CI required" check has passed
-# for that exact commit, then health-checks the new version and rolls back
-# to the previous images if it fails. It needs no GitHub token or deploy
+# for that exact commit. It runs the new version's migrations while the old
+# one still serves, then health-checks the new version and rolls back to the
+# previous images if it fails. It needs no GitHub token or deploy
 # key: the repository and its check results are public.
 #
 # Production is never touched by this script.
@@ -64,12 +65,26 @@ fi
 
 previous=$(sed -n 's/^IMAGE_TAG=//p' .env)
 cp compose.yaml compose.previous.yaml
-# $1: image tag, $2: compose file to run with it.
+# Older commits have no compose file of their own: keep the current one.
+next_compose="$STACK/src-next/deploy/staging-server/compose.yaml"
+[ -f "$next_compose" ] || next_compose=compose.previous.yaml
+# "up" replaces the containers before it runs the migrations, so a failing
+# migration would leave nothing running. Run them on their own first.
+if [ -n "$(docker compose ps -q postgres)" ] && ! IMAGE_TAG=$tag docker compose --project-directory "$STACK" \
+  -f "$next_compose" run --rm --no-deps -T migrate </dev/null >>"$STACK/deploy.log" 2>&1; then
+  log "the migrations of $tag failed; nothing was replaced, still on $previous"
+  echo "$head" >"$STACK/.failed"
+  exit 1
+fi
+# $1: image tag, $2: compose file to run with it, then what to pass to "up".
 switch() {
   install -m 600 "$2" compose.yaml.next && mv compose.yaml.next compose.yaml &&
     sed -i "s/^IMAGE_TAG=.*/IMAGE_TAG=$1/" .env &&
-    docker compose up -d --remove-orphans >>"$STACK/deploy.log" 2>&1
+    docker compose up -d --remove-orphans "${@:3}" >>"$STACK/deploy.log" 2>&1
 }
+# Without the older version's migrate step, which has nothing to add and
+# refuses to run while a failed migration is on record.
+go_back() { switch "$previous" compose.previous.yaml --no-deps postgres api tracker; }
 
 healthy() {
   for _ in $(seq 1 36); do
@@ -89,9 +104,6 @@ healthy() {
 # reads it to know which versions can be gone back to.
 record() { echo "$(date -u +%FT%TZ) $1" >>"$STACK/.healthy"; }
 
-# Older commits have no compose file of their own: keep the current one.
-next_compose="$STACK/src-next/deploy/staging-server/compose.yaml"
-[ -f "$next_compose" ] || next_compose=compose.previous.yaml
 if switch "$tag" "$next_compose" && healthy; then
   echo "$head" >"$STACK/.deployed"
   rm -f "$STACK/.failed"
@@ -111,6 +123,6 @@ if switch "$tag" "$next_compose" && healthy; then
 else
   log "health check failed for $tag; rolling back to $previous"
   echo "$head" >"$STACK/.failed"
-  switch "$previous" compose.previous.yaml && healthy && record "$previous" && log "rolled back to $previous" || log "ROLLBACK FAILED: check the stack"
+  go_back && healthy && record "$previous" && log "rolled back to $previous" || log "ROLLBACK FAILED: check the stack"
   exit 1
 fi
