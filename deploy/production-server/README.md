@@ -44,6 +44,10 @@ Then, in a browser: sign in with AccessLobby once it is active for this address,
 
 `backup.cron` makes a backup every night at 02:17 server time, away from the other jobs there. Set up [the alarm](../alarm/README.md) beside it, so that a failed backup sends a message. Run `check-offsite.sh` once a month.
 
+## Processor and memory caps
+
+Each container has a memory limit and a processor cap (`cpus`) in `compose.yaml`: one core for the database, one for the API and half for the tracker. So a rush here leaves room for the server's other apps. Docker refuses to start a container whose cap is above the server's cores, so keep each at 1 or lower unless you know the server.
+
 ## Going back
 
 - **Before people use it:** `docker compose down` in the folder. The database volume stays.
