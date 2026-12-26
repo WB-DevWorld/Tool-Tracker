@@ -8,7 +8,7 @@ The living record of Tool Tracker experience problems. Add new findings at the e
 
 Findings EA-001 to EA-008 come from the v0.3 review build (`c33a853`, browser-local mode, 17 December 2026). Several describe the prototype, not the server-backed build, and need a retest once the related feature is on the server.
 
-Findings EA-009 to EA-018 come from the [first-visit walk-through](FIRST-VISIT-CHECK.md) of the real-user build (`8286d87`, 24 December 2026). EA-019 to EA-023 come from its repeat on `c237ee7` with AccessLobby as the only sign-in.
+Findings EA-009 to EA-018 come from the [first-visit walk-through](FIRST-VISIT-CHECK.md) of the real-user build (`8286d87`, 24 December 2026). EA-019 to EA-023 come from its repeat on `c237ee7` with AccessLobby as the only sign-in. EA-024 to EA-026 come from a check on 26 December of whether each screen shows where a person is, what comes next and how to go back.
 
 | ID | Sev | Area | Finding | Expected behaviour | Status |
 | --- | --- | --- | --- | --- | --- |
@@ -35,3 +35,6 @@ Findings EA-009 to EA-018 come from the [first-visit walk-through](FIRST-VISIT-C
 | EA-021 | S3 | Sign-in | While AccessLobby could not be reached, the app said only "Something went wrong". | It says AccessLobby can't be reached and that saved work is safe. | Fixed, awaiting recheck on staging |
 | EA-022 | S3 | Wording | Where AccessLobby is the only way in, the privacy page and one refusal still spoke of a Tool Tracker password. | Password text shows only where passwords work. | Fixed, awaiting recheck on staging |
 | EA-023 | S3 | Team, invitations | An invitation is remembered in one browser tab. Someone whose AccessLobby sign-up continues in another tab lands in an empty personal workspace. | The invitation note says to open the link again there. | Fixed, awaiting recheck on staging |
+| EA-024 | S2 | Approvals | When a supervisor returned or approved a record, the person who sent it saw nothing on the overview or in notifications. They had to look in Records or Team. | The overview and notifications show "Returned to you" with the reason until it is sent in again, and "Approved" until it is opened or a week has passed. | Fixed, awaiting recheck on staging |
+| EA-025 | S2 | Lists | Saving an edit cleared the list's filter, search and order, and so did leaving the page and pressing Back. | A list is as the person left it after saving, Back, Forward and a refresh. Choosing the section in the menu starts it fresh. | Fixed, awaiting recheck on staging |
+| EA-026 | S3 | Items | An open item closed on refresh, and Back left the list instead of closing the item. | Back closes the item and stays on the list. A refresh opens it again. An open form asks before it drops what was typed. | Fixed, awaiting recheck on staging |

@@ -166,6 +166,8 @@ test('a newcomer signs up through AccessLobby, saves a tool and can leave a shar
   await dialog(page).getByRole('button', { name: 'Add tool' }).click()
   await page.getByRole('heading', { name: 'Tool details' }).waitFor()
   await page.reload()
+  // The tool that was open is open again.
+  await button(page, 'Close').click()
   await main(page).getByRole('button', { name: /^Canva/ }).first().waitFor()
 
   // Signing out here alone leaves AccessLobby signed in, and says so.

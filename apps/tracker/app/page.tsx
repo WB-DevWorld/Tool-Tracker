@@ -22,6 +22,7 @@ import { useAppearance } from '../components/Preferences'
 import { roleOf } from '../lib/team'
 import { starterTemplates } from '../components/RecordFields'
 import { JOIN_KEY } from '../components/Team'
+import { forgetPlaces, resumePlace } from '../lib/place'
 import type { Catalog } from '../lib/tracker'
 import WorkspaceApp from '../components/WorkspaceApp'
 import { X, WifiOff, RefreshCw } from 'lucide-react'
@@ -93,6 +94,7 @@ export default function Home() {
   }
   useEffect(() => {
     settle()
+    resumePlace()
     function navigate(event?: HashChangeEvent) {
       if (event && !window.dispatchEvent(new Event('tracker-before-route', { cancelable: true }))) {
         history.replaceState(history.state, '', event.oldURL)
@@ -119,6 +121,7 @@ export default function Home() {
         // Leaving for the welcome page ends a real session too.
         if (accounts && !sessionStorage.getItem('tt03-signed-out')) signOut().catch(() => {})
         sessionStorage.setItem('tt03-signed-out', 'yes')
+        forgetPlaces()
       }
       go(
         sessionStorage.getItem('tt03-signed-out') && !PUBLIC.includes(path[0])

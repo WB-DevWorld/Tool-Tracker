@@ -1,4 +1,6 @@
 import { useState, useEffect, useRef, type KeyboardEvent } from 'react'
+import { useKept } from '../lib/place'
+import type { Workspace } from '../lib/types'
 import {
   ChevronLeft,
   ChevronRight,
@@ -381,6 +383,7 @@ export function ScheduleDetail({
 }
 
 type Props = {
+  workspace: Workspace
   rows: Entry[]
   open: (e: Entry) => void
   pay: (s: Subscription) => void
@@ -402,15 +405,15 @@ function Monday(date: string) {
 }
 const modes = ['Month', 'Week', 'Agenda', 'History'] as const
 
-export function Calendar({ rows, open, pay, save, readOnly, canAct }: Props) {
+export function Calendar({ workspace, rows, open, pay, save, readOnly, canAct }: Props) {
   const today = day()
-  const [focus, move] = useState(today)
-  const [selected, select] = useState('')
-  const [mode, view] = useState<(typeof modes)[number]>('Month')
-  const [forecast, project] = useState(true)
-  const [type, restrict] = useState('All items')
-  const [late, overdue] = useState(false)
-  const [person, assign] = useState('')
+  const [focus, move] = useKept(workspace, 'focus', today)
+  const [selected, select] = useKept(workspace, 'selected', '')
+  const [mode, view] = useKept<(typeof modes)[number]>(workspace, 'mode', 'Month')
+  const [forecast, project] = useKept(workspace, 'forecast', true)
+  const [type, restrict] = useKept(workspace, 'type', 'All items')
+  const [late, overdue] = useKept(workspace, 'late', false)
+  const [person, assign] = useKept(workspace, 'person', '')
   const owners = Array.from(new Set(rows.flatMap((x) => (x.assignee ? [x.assignee] : [])))).sort()
   const owner = owners.includes(person) ? person : ''
   const gridNode = useRef<HTMLDivElement>(null)
