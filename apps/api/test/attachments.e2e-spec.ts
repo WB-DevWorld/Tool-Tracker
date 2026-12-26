@@ -1,4 +1,4 @@
-import { type ChildProcess, spawn } from 'node:child_process';
+import type { ChildProcess } from 'node:child_process';
 import {
   createHash,
   generateKeyPairSync,
@@ -18,6 +18,7 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { calculateJwkThumbprint, jwtVerify } from 'jose';
 
 import { PrismaClient } from '../src/generated/prisma/client.js';
+import { startApi as start } from './start-api.js';
 
 const sha = (data: Buffer) => createHash('sha256').update(data).digest('hex');
 const APP = randomUUID();
@@ -194,37 +195,10 @@ class FakeDonLoft {
 
 const servers: ChildProcess[] = [];
 async function startApi(env: Record<string, string>) {
-  const socket = createServer().listen(0, '127.0.0.1');
-  await once(socket, 'listening');
-  const { port } = socket.address() as AddressInfo;
-  await new Promise((resolve) => socket.close(resolve));
-  const base = `http://127.0.0.1:${port}`;
-  const child = spawn(process.execPath, ['dist/main.js'], {
-    env: {
-      ...process.env,
-      // Not production: there Better Auth limits requests per visitor.
-      NODE_ENV: 'test',
-      DATABASE_URL: process.env.TEST_DATABASE_URL,
-      PORT: String(port),
-      BETTER_AUTH_URL: base,
-      WEB_ORIGIN: base,
-      BETTER_AUTH_SECRET:
-        'disposable-ci-auth-secret-with-at-least-32-characters',
-      ...env,
-    },
-    stdio: 'ignore',
-  });
+  // Not production: there Better Auth limits requests per visitor.
+  const { base, child } = await start({ NODE_ENV: 'test', ...env });
   servers.push(child);
-  for (let attempt = 0; attempt < 100; attempt++) {
-    if (child.exitCode !== null) throw new Error('API exited during startup');
-    const ok = await fetch(`${base}/api/v1/health`).then(
-      (response) => response.ok,
-      () => false,
-    );
-    if (ok) return base;
-    await new Promise((resolve) => setTimeout(resolve, 200));
-  }
-  throw new Error('API readiness timed out');
+  return base;
 }
 
 type Reply = {

@@ -1,6 +1,7 @@
 'use client'
 
-import { useState, useMemo } from 'react'
+import { useMemo } from 'react'
+import { useKept } from '../lib/place.ts'
 import {
   CalendarDays,
   CheckCheck,
@@ -57,7 +58,7 @@ function download(lines: ExpenseLine[], currency: Money, name: string) {
 export function Expenses({ catalog, workspace, space, open, create, importCSV, readOnly }: Props) {
   const today = day(),
     thisMonth = today.slice(0, 7)
-  const [currency, pick] = useState<Money>(() => {
+  const [currency, pick] = useKept<Money>(workspace, 'currency', () => {
     const available = catalog.entries.flatMap((r) =>
       r.workspace === workspace &&
       r.kind === 'record' &&
@@ -69,10 +70,10 @@ export function Expenses({ catalog, workspace, space, open, create, importCSV, r
     )
     return currencies.find((c) => available.includes(c)) ?? 'GHS'
   })
-  const [month, setMonth] = useState(thisMonth)
-  const [tab, select] = useState<Tab>('register')
-  const [query, setQuery] = useState('')
-  const [page, goPage] = useState(0)
+  const [month, setMonth] = useKept(workspace, 'month', thisMonth)
+  const [tab, select] = useKept<Tab>(workspace, 'tab', 'register')
+  const [query, setQuery] = useKept(workspace, 'query', '')
+  const [page, goPage] = useKept(workspace, 'page', 0)
   const report = useMemo(
     () => expenseReport(catalog, workspace, month, currency, today),
     [catalog, workspace, month, currency, today],

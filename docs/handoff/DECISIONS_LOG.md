@@ -1,5 +1,9 @@
 # Decision log
 
+## 2026-12-25
+
+- **Learning together.** The owner asked every team to record what it learns continuously, technical or not, and not only at milestones; to invite the other teams, read their lessons and use them; and to tell them about important new ones instead of only filing them. This replaces the three-day rhythm of 23 December with a daily review. It is documentation work, so `PAUSED` does not stop it. Nothing of it is merged before the launch without the launch work's agreement.
+
 ## 2026-12-24
 
 - **Fill from text.** The owner agreed to an Anthropic key with a spending limit for it, and to pasted text being kept by Anthropic for up to 30 days. It goes on staging first. This is not an approval for production.

@@ -94,6 +94,7 @@ This is a living index. The rules that keep it true are in [documentation mainte
 | [Knowledge base](docs/knowledge/README.md) | How it was made, what was reviewed, update log |
 | [Lessons learned](docs/knowledge/LESSONS_LEARNED.md) | What happened, and what to do instead (`L-`). The ten most important in full |
 | [Knowledge for other teams](docs/knowledge/TEAM_KNOWLEDGE_TRANSFER.md) | What to copy, avoid and prepare. Universal or only ours |
+| [Lessons from other teams](docs/knowledge/LESSONS_FROM_OTHER_TEAMS.md) | What we took over, already had or still have to do, and where all teams share |
 | [Design background](docs/knowledge/DESIGN_BACKGROUND.md) | HISTORICAL. Where the main ideas came from |
 | [Project history](docs/knowledge/PROJECT_HISTORY.md) | What was built, in order, and why |
 | [Retrospective](docs/knowledge/PROJECT_RETROSPECTIVE.md) | How well each area went |

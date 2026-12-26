@@ -14,6 +14,21 @@ Document backup ID, database/environment, timestamp, migration state, source rel
 
 ## Real recovery
 
-Obtain explicit authorization for a new isolated recovery database/server and the intended cutover. Keep the existing database intact. Restore using `pg_restore --exit-on-error --no-owner` into a new empty database. Check schema, migration history, constraints, representative row counts and application auth using an isolated configuration. Compare archive checksum and data freshness to recovery objectives. Reconcile writes made since the backup using a reviewed synchronization/cutover plan; do not copy staging data into production. Stop writes only under the approved maintenance plan, switch the API's DATABASE_URL through the protected environment, and validate health/auth before reopening traffic. Retain the old database until the recovery is accepted and retention policy permits disposal.
+Obtain explicit authorization for a new isolated recovery database/server and the intended cutover. Keep the existing database intact. Restore using `pg_restore --exit-on-error --no-owner` into a new empty database, **never with `--clean` over an existing one**: with a damaged file that empties the tables first and then fails ([tried on 25 December 2026](knowledge/LESSONS_LEARNED.md#l-045-never-restore-over-the-database-you-still-have)). Check schema, migration history, constraints, representative row counts and application auth using an isolated configuration. Compare archive checksum and data freshness to recovery objectives. Reconcile writes made since the backup using a reviewed synchronization/cutover plan; do not copy staging data into production. Stop writes only under the approved maintenance plan, switch the API's DATABASE_URL through the protected environment, and validate health/auth before reopening traffic. Retain the old database until the recovery is accepted and retention policy permits disposal.
+
+### What a restore brings back
+
+A backup is true for its own moment. Everything people ended after it is open again, and the restore still reports success. Before reopening:
+
+| Comes back | Do |
+| --- | --- |
+| Sessions that were signed out | Empty the `session` and AccessLobby session tables, so that everyone signs in again |
+| Members who had been removed, and earlier roles | Compare `workspace_members` with the old database |
+| Withdrawn invitations and closed collection links | Compare `workspace_invitations` and `shareToken` in `workspace_collections`; close them again |
+| Deleted items, comments and personal data | Compare, and delete again |
+| Reminder emails already sent | Keep email off until `reminder_email_deliveries` has been compared, or people get them twice |
+| Files removed in DonLoft since | Their rows return without a file; expect "not found" |
+
+If the old database can still be read, compare with it. **If it is lost, nothing outside it records these endings today** ([KI-28](knowledge/KNOWN_ISSUES_AND_TECHNICAL_DEBT.md)): ask each team's supervisors to check members, invitations and links before their team is let back in. These steps come from reading the tables and a small trial. They have not been rehearsed with the whole app.
 
 Use expand-and-contract migrations: add compatible fields/tables, deploy compatible readers/writers, backfill with monitored idempotent jobs, verify, then remove old schema in a later reviewed release. Never run migrate reset or migrate dev in staging/production. Never reverse database migrations as an automatic rollback.

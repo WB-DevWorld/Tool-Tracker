@@ -117,6 +117,12 @@ export function RecordDetail({
           </Icon>
         )}
       </div>
+      {row.kind === 'record' && reviewState(row) === 'Returned' && (
+        <p className="review-note">
+          Returned by {row.reviews?.at(-1)?.by}: {row.reviews?.at(-1)?.note}
+          {!readOnly && ' Edit it, then resubmit it under Review.'}
+        </p>
+      )}
       <div className="entry-stamp">
         <span>Added {when(row.created ?? row.modified)}</span>
         <span>Updated {when(row.modified)}</span>

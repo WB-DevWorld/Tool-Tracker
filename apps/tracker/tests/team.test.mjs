@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {
   addBranch,
   changeAccess,
+  answeredReviews,
   assignees,
   branches,
   canEdit,
@@ -333,4 +334,32 @@ test('EA-001: revoking a member hands their open work to an eligible successor a
   // A supervisor successor (all branches) takes everything.
   let d = memberAction(sample(), 'ama', 'Revoke', 'alex')
   assert.equal(d.entries.find((e) => e.id === 'r').assignee, 'Alex Morgan')
+})
+
+test('a supervisor’s answer reaches only the person whose work it is', () => {
+  const now = Date.UTC(2026, 11, 26)
+  const step = (state, by, at = now) => ({ state, by, at, note: state === 'Returned' ? 'Add a date' : '' })
+  const people = ['Efua', 'Kofi', 'Ama'].map((name) => ({
+    id: name,
+    name,
+    role: name === 'Kofi' ? 'Supervisor' : 'Staff',
+    branch: '',
+    state: 'Active',
+  }))
+  const row = (id, reviews, more = {}) => ({ id, kind: 'record', workspace: 'team', reviews, ...more })
+  const entries = [
+    row('returned', [step('Submitted', 'Efua'), step('Returned', 'Kofi')]),
+    row('handed on', [step('Submitted', 'Efua'), step('Returned', 'Kofi')], { assignee: 'Ama' }),
+    row('approved', [step('Submitted', 'Efua'), step('Approved', 'Kofi', now - 1)]),
+    row('old', [step('Submitted', 'Efua'), step('Approved', 'Kofi', now - 8 * 86_400_000)]),
+    row('waiting', [step('Submitted', 'Efua'), step('Returned', 'Kofi'), step('Submitted', 'Efua')]),
+    row('own answer', [step('Submitted', 'Kofi'), step('Approved', 'Kofi')]),
+    row('in trash', [step('Submitted', 'Efua'), step('Returned', 'Kofi')], { deleted: now }),
+  ]
+  const told = (current, seen) =>
+    answeredReviews({ entries, team: { current, members: people } }, seen, now).map((x) => x.row.id)
+  assert.deepEqual(told('Efua'), ['returned', 'approved'])
+  assert.deepEqual(told('Efua', [now - 1]), ['returned'])
+  assert.deepEqual(told('Ama'), ['handed on'])
+  assert.deepEqual(told('Kofi'), [])
 })

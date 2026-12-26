@@ -1126,3 +1126,6 @@
     white-space: normal;
   }
 }
+.metric.wide > span {
+  text-align: start;
+}

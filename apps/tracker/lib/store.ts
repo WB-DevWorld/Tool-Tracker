@@ -26,6 +26,9 @@ export type Store = {
   comments?: CollectionComments
   // Files on items, which the server keeps in DonLoft.
   attachments?: Attachments
+  // The id an item has after the next page load. One made here keeps its first
+  // id until then.
+  lastingId?: (id: string) => string
 }
 
 export const browserStore: Store = { mode: 'browser', load: loadState, save: saveState }
@@ -48,6 +51,10 @@ export function selectStore(name?: string): Store {
 // in demo builds (where nothing is emailed).
 export function reminderEmails(name = process.env.NEXT_PUBLIC_TRACKER_STORE): ReminderEmails {
   return selectStore(name).reminders ?? browserReminderEmails(globalThis.localStorage)
+}
+
+export function lastingId(id: string, name = process.env.NEXT_PUBLIC_TRACKER_STORE): string {
+  return selectStore(name).lastingId?.(id) ?? id
 }
 
 // Fill from text: only in real-user builds.

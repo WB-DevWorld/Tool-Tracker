@@ -26,6 +26,9 @@ What we suggest next, in order of value. These are proposals. Work enters the pl
 | R-17 | Generate the API contract from the code and compare it in CI | [KI-23](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md) | Medium | Team |
 | R-18 | Choose a licence or make the repository private | [KI-24](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md) | Small | **owner** |
 | R-19 | Agree a retention period, a privacy notice and what deleting an account does | [KI-27](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md), [assessment](../standards/STANDARDS_ASSESSMENT.md#data-protection) | Small to decide, medium to build | **owner** |
+| R-20 | Keep a small record of what was ended (members, invitations, links, deletions) beside the backups, and apply it after a restore. DonLoft has a working example | [KI-28](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md), [L-044](LESSONS_LEARNED.md#l-044-a-restore-brings-back-what-people-ended) | Medium | Team, after the launch |
+| R-21 | Run the first-visit browser test in a second engine too (Firefox or WebKit) | [From DonLoft](LESSONS_FROM_OTHER_TEAMS.md#worth-doing-not-done) | Small | Team |
+| R-22 | Set up and test a second way to reach the servers | [L-035](LESSONS_LEARNED.md#l-035-never-run-a-deployment-from-a-personal-computer) | Small | **owner** |
 
 ## When use grows
 
