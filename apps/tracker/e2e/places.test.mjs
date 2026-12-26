@@ -20,8 +20,9 @@ async function register(page, name) {
 const saved = (page) => page.getByRole('heading', { name: 'Tool details' })
 const gone = (page) => dialog(page).waitFor({ state: 'detached' })
 
-test('a list keeps its filter, and Back and a refresh keep the open item', async () => {
-  const page = await visitor(desk)
+for (const [size, screen] of Object.entries({ phone, desk }))
+  test('a list keeps its filter, and Back and a refresh keep the open item: ' + size, async () => {
+  const page = await visitor(screen)
   await page.goto(origin)
   await register(page, 'Yaw Places')
   await page.getByRole('heading', { name: 'Start your personal tracker' }).waitFor()
@@ -86,11 +87,12 @@ test('a list keeps its filter, and Back and a refresh keep the open item', async
   await onlyFree('after Forward')
 
   // Choosing the section again starts it fresh.
+  if (size === 'phone') await button(page, 'Open navigation').click()
   await page.getByRole('navigation').getByRole('button', { name: /^Tools/ }).click()
   await row('Alpha').waitFor()
 
   // Further down a long list, Back returns to the same height.
-  await page.setViewportSize({ width: 1366, height: 420 })
+  await page.setViewportSize({ ...screen, height: 420 })
   await page.evaluate(() => window.scrollTo(0, 200))
   const top = await page.evaluate(() => scrollY)
   assert.ok(top > 50)
@@ -153,6 +155,9 @@ test('returned and approved work reaches the person who sent it', async () => {
   const notice = main(staff).getByRole('button', { name: /Returned to you/ })
   await notice.waitFor()
   await sound(staff, 'Overview with returned work')
+  await staff.setViewportSize(desk)
+  await sound(staff, 'Overview with returned work, wide')
+  await staff.setViewportSize(phone)
   await button(staff, 'Profile menu').click()
   await button(staff, 'Notifications (1)').click()
   await dialog(staff).getByText('Returned by Kofi Lead: Add the meter reading').waitFor()
