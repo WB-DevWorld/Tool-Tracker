@@ -186,6 +186,11 @@ export function arrival(search: string): { step: 'sign-in' | 'connect'; result: 
 
 // What the page does when the workspace cannot load: a real-user build
 // that is signed out goes to the welcome page; anything else is shown.
+// `open` is true when a workspace is already on the page: a refresh that has
+// to wait then leaves it, and anything being typed, as it is.
+export function mayKeepPage(error: unknown, open: boolean) {
+  return open && (error as { status?: number })?.status === 429
+}
 export function loadFailure(error: unknown, accounts: boolean): 'welcome' | string {
   const status = (error as { status?: number })?.status
   if (accounts && status === 401) return 'welcome'

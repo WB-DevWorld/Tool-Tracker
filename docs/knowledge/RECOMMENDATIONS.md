@@ -29,6 +29,8 @@ What we suggest next, in order of value. These are proposals. Work enters the pl
 | R-20 | Keep a small record of what was ended (members, invitations, links, deletions) beside the backups, and apply it after a restore. DonLoft has a working example | [KI-28](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md), [L-044](LESSONS_LEARNED.md#l-044-a-restore-brings-back-what-people-ended) | Medium | Team, after the launch |
 | R-21 | Run the first-visit browser test in a second engine too (Firefox or WebKit) | [From DonLoft](LESSONS_FROM_OTHER_TEAMS.md#worth-doing-not-done) | Small | Team |
 | R-22 | Set up and test a second way to reach the servers | [L-035](LESSONS_LEARNED.md#l-035-never-run-a-deployment-from-a-personal-computer) | Small | **owner** |
+| R-23 | Done on 26 December: in both `deploy.sh` files, run the migration alone before replacing any container, stop there if it fails, and go back with `--no-deps`. Rehearse it with a migration that fails on purpose | [KI-29](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md), [L-046](LESSONS_LEARNED.md#l-046-rehearse-the-release-whose-migration-fails) | Small | Team, before the first update of the live site |
+| R-24 | Remember a started sign-in for longer than AccessLobby's email link works, for example 45 minutes | [KI-30](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md) | Small | Team |
 
 ## When use grows
 
