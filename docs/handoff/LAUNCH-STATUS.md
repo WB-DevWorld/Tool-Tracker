@@ -84,6 +84,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 | Time (UTC) | Update |
 | --- | --- |
+| 2026-12-26 20:38 | The daily lessons review found that an update whose database migration fails would have left the site with no version running (KI-29). It can't affect the first live install. Both deploy scripts are repaired and rehearsed on a throwaway copy with the real images; the pull request goes to staging after the server's nightly clean-up, because its disk had 14 GB free at 19:18 |
 | 2026-12-26 18:56 | PR 108 brought the version that staging runs to `main` (`f5ba6ac`), all checks passed. That is now the version for the live install, which still waits for the owner's two answers |
 | 2026-12-26 18:37 | PRs 105 and 106 are live on staging since 18:30 through PR 107 (`744a2b3`): a health address that asks the database, notices for returned and approved records, lists that keep their place, and lessons. Checked from outside: the page and `/api/v2/health` answer 200. On the server: containers healthy, no errors since the start, 14 GB free (81% used). They go to `main` next. Not checked: the new notices and lists on staging with a real account |
 | 2026-12-26 17:37 | The ERPNext team reports that the shops' opening moved from 28 December and has no new date. Its update of the shared production server moved with it, so our turn there stays open. Our own install still waits for two answers from the owner: which production server, and which backup storage. Without both this evening, Tool Tracker doesn't go live today |

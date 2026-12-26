@@ -296,7 +296,7 @@ The ten above, in seven parts. Each one happened and is VERIFIED in pull request
 
 ### L-046 Rehearse the release whose migration fails
 **Task:** daily review, 26 December, after reading DonLoft 38 and POII. **Problem:** we had rehearsed a broken release and seen the app go back by itself, but that release's migration had worked. In a trial with real Docker Compose and Prisma, a failing migration left no version running: Compose had already replaced the old containers, and the old version could not return, because Prisma refuses every later run while a failed migration is recorded.
-**Do:** run the migration by itself, before anything is stopped, and go back without running it again. Both worked in the trial. Ours is not repaired yet: [KI-29](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md).
+**Do:** run the migration by itself, before anything is stopped, and go back without running it again. Ours does so since the same day: [KI-29](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md). A failed migration can also leave its first steps behind, so undo those before you mark it as undone.
 
 ## Security, identity and privacy
 

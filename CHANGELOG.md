@@ -29,6 +29,7 @@ Everything since v0.1.4, on `staging` and not yet released under a version numbe
 
 ### Fixed
 
+- An update whose database migration fails leaves the older version running.
 - Lists keep their filter, order and place after saving, Back and a refresh, and Back closes an open item.
 - Members who share a name keep their own work, and a former member's records in Trash are handed over too.
 - Confirming a renewal follows the same rules as other changes to a subscription.
