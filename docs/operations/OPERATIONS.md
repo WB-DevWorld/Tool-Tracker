@@ -54,11 +54,11 @@ These pages describe the second path and are HISTORICAL for the current product:
 | Which version? | `.deployed` and `IMAGE_TAG` in the stack's folder on the server |
 | Did the last deploy work? | `deploy.log` there; `build.log` for image builds |
 | What did the app say? | `docker compose logs api` or `tracker` |
-| Is it up? | `GET /api/v1/health` for the API, `/` for the tracker, `/api/auth/get-session` for both together |
+| Is it up? | `GET /api/v2/health` through the site's address: tracker, API and database together. `/` for the tracker alone, `/api/v1/health` for the API's process alone |
 
 What to know about them:
 
-- **The health check only says that the process answers.** It does not test the database (KI-25). Use `/api/auth/get-session` or sign in for a real check.
+- **Two health checks.** `/api/v1/health` only says that the process answers. The containers use it, so a short database fault does not mark the API unhealthy. `/api/v2/health` also asks the database and is the one to give to a monitor. It does not test sign-in.
 - **Logs are only on the server.** They go to the containers' output. Production keeps five files of 10 MB for each. Nothing collects them (KI-26).
 - **An alarm for the live site is prepared.** Another server checks the page, the API and the database every 2 minutes and sends a phone message: [the alarm](../../deploy/alarm/README.md). It starts with the first production install.
 - **Logs must not hold** passwords, cookies, tokens, pasted text or file contents. Failures of outside services are logged as short codes.

@@ -15,6 +15,8 @@ Everything since v0.1.4, on `staging` and not yet released under a version numbe
 - A production kit, not yet used.
 - One knowledge base for the project, with an automatic check.
 - A daily storage report for shared servers that removes nothing. Not installed yet.
+- A health address that also asks the database, for monitoring from outside.
+- A notice for the person whose work a supervisor returned or approved.
 
 ### Built and switched off
 
@@ -27,6 +29,7 @@ Everything since v0.1.4, on `staging` and not yet released under a version numbe
 
 ### Fixed
 
+- Lists keep their filter, order and place after saving, Back and a refresh, and Back closes an open item.
 - Members who share a name keep their own work, and a former member's records in Trash are handed over too.
 - Confirming a renewal follows the same rules as other changes to a subscription.
 - Only its owner can edit, delete or remove items from a collection.

@@ -10,7 +10,7 @@ There are two versions. `/api/v2` serves the tracker and is where new work goes.
 
 | Subject | Rule |
 | --- | --- |
-| Session | Sign in through `/api/auth/*` (Better Auth). The cookie identifies the person. Only the shared-collection route works without one |
+| Session | Sign in through `/api/auth/*` (Better Auth). The cookie identifies the person. Only the shared-collection and health routes work without one |
 | Permission | Checked on the server for every request. Something you may not see answers 404, like something that does not exist |
 | Creating | Send `Idempotency-Key` with a new UUID. Repeating the same request returns the first result; the same key with different content answers 409 |
 | Changing | Send `If-Match` with the quoted revision you read, such as `"5"`. The response carries the new one in `ETag` |
@@ -61,6 +61,7 @@ A collection adds its own rule: the supervisor who created it owns it ([decision
 
 | Method | Path | What it does |
 | --- | --- | --- |
+| GET | `/api/v2/health` | For monitoring from outside: 200 when the database answers too, 503 when it fails or takes over 3 seconds. No sign-in |
 | POST | `/api/v2/invitations/accept` | Join with a link |
 | GET | `/api/v2/workspaces` | Your workspaces. Creates your personal one on first use |
 | POST | `/api/v2/workspaces` | Start an organization workspace |

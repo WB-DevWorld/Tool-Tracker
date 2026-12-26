@@ -1,5 +1,6 @@
 'use client'
 import { useEffect, useState, useRef, type FormEvent } from 'react'
+import { useKept } from '../lib/place'
 import {
   Check,
   ClipboardCheck,
@@ -434,8 +435,8 @@ export function Team({
   const { busy, error, run, act, reset } = useAction(update)
   const [modal, setModal] = useState<TeamDialog>(null)
   const [target, setTarget] = useState<Member>()
-  const [branch, filter] = useState('')
-  const [queue, tab] = useState('Submitted')
+  const [branch, filter] = useKept('team', 'branch', '')
+  const [queue, tab] = useKept('team', 'queue', 'Submitted')
   const [link, setLink] = useState('')
   const [uncopied, setUncopied] = useState(false)
   const team = catalog.team

@@ -118,6 +118,35 @@ export const assignees = (c: Catalog) =>
 export const branches = (c: Catalog) => c.team?.branches ?? []
 export const reviewState = (r: RecordItem): ReviewState => r.reviews?.at(-1)?.state ?? 'Open'
 
+// What a supervisor answered to this person's own submissions. Returned work
+// stays until it is sent in again. An approval is news for a week, or until
+// the person has opened it (`seen` holds the times of approvals they opened).
+const NEWS = 7 * 86_400_000
+export function answeredReviews(
+  c: Catalog,
+  seen: number[] = [],
+  now = Date.now(),
+): { row: RecordItem; answer: ReviewEvent }[] {
+  if (!c.team) return []
+  const me = identity(c).name
+  return c.entries
+    .flatMap((row) => {
+      if (row.kind !== 'record' || row.workspace !== 'team' || row.deleted) return []
+      const answer = row.reviews?.at(-1)
+      if (!answer || answer.by === me || !visibleToMember(c, row)) return []
+      const sender = row.reviews?.findLast((r) => r.state === 'Submitted')?.by
+      const mine =
+        answer.state === 'Returned'
+          ? (row.assignee || sender) === me
+          : answer.state === 'Approved' &&
+            sender === me &&
+            now - answer.at < NEWS &&
+            !seen.includes(answer.at)
+      return mine ? [{ row, answer }] : []
+    })
+    .sort((a, b) => b.answer.at - a.answer.at)
+}
+
 export function visibleToMember(c: Catalog, e: Entry) {
   if (!c.team || e.workspace === 'personal') return true
   const m = identity(c)
