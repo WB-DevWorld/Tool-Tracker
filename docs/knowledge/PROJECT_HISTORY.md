@@ -1,6 +1,6 @@
 # Project history
 
-12 November to 23 December 2026. Pull request numbers link to this repository unless they say otherwise. [How to read the claims](README.md#how-to-read-the-claims).
+12 November to 25 December 2026. Pull request numbers link to this repository unless they say otherwise. [How to read the claims](README.md#how-to-read-the-claims).
 
 ## In one page
 
@@ -134,4 +134,31 @@ Between the start of the owner-directed work on 17 December and 23 December, 45 
 
 ## 13. File attachments (started 23 December)
 
-DonLoft, the file service, added a way for other apps to store files that evening. Work on attachments began in its own thread, will stay off by default, and is agreed to stay out of staging until the launch install is done. It is [PR 65](https://github.com/WB-DevWorld/Tool-Tracker/pull/65), open when this was written.
+DonLoft, the file service, added a way for other apps to store files that evening. Work on attachments began in its own thread, will stay off by default, and is agreed to stay out of staging until the launch install is done. It is [PR 65](https://github.com/WB-DevWorld/Tool-Tracker/pull/65), merged on 24 December and still switched off.
+
+## 14. The first real visitor's path (24 December)
+
+- **Task:** walk the app as a stranger, a new account and each role, before the launch.
+- **Found and fixed:** ten faults ([PR 71](https://github.com/WB-DevWorld/Tool-Tracker/pull/71)), among them a first tool that could not be saved without a category. Then two more on staging in the first seconds after sign-up ([PR 74](https://github.com/WB-DevWorld/Tool-Tracker/pull/74)). A browser test now repeats the visit in CI.
+- **Also that day:** the owner's rules for collections came back ([PR 69](https://github.com/WB-DevWorld/Tool-Tracker/pull/69)), and nine dependency updates went in together ([PR 70](https://github.com/WB-DevWorld/Tool-Tracker/pull/70)).
+
+## 15. Shared sign-in meets the real service (24 December)
+
+- Staging moved to a registered address, and AccessLobby sign-in was switched on there the same afternoon. The real service showed what the stand-in had not ([PR 79](https://github.com/WB-DevWorld/Tool-Tracker/pull/79), [PR 84](https://github.com/WB-DevWorld/Tool-Tracker/pull/84), [PR 86](https://github.com/WB-DevWorld/Tool-Tracker/pull/86)).
+- **Decided by the owner:** the live site signs people in only through AccessLobby, and appears in its app list. Texts about signing out were corrected for that ([PR 92](https://github.com/WB-DevWorld/Tool-Tracker/pull/92)).
+- **State:** tested on staging with two people. The live site is registered but not installed.
+
+## 16. An outage we caused, and nine teams' rules (24 December)
+
+- At 20:01 UTC a command of ours crashed Docker on the shared staging server. All 71 containers were running again by 20:37 ([L-040](LESSONS_LEARNED.md#l-040-in-full-a-command-that-only-looks-stopped-everyone)).
+- The teams were already discussing the nearly full disk. They ended with [16 agreed lines](../operations/SHARED-SERVERS.md). Our part: a [report that removes nothing](../../deploy/storage-report/README.md) ([PR 81](https://github.com/WB-DevWorld/Tool-Tracker/pull/81)), a smaller image ([PR 77](https://github.com/WB-DevWorld/Tool-Tracker/pull/77)), and a deployment script that leaves other teams' cache alone (merged, not yet installed there).
+
+## 17. Working with the other teams (24 and 25 December)
+
+- Tool Tracker took part in agreeing shared product data and in an architecture debate. Neither changes this app. The architecture records are proposals until the owner approves them.
+- On 25 December the owner asked every team to share lessons continuously. The teams' shared page is [POII issue 446](https://github.com/WB-DevWorld/POII/issues/446); what we use from it is in [lessons from other teams](LESSONS_FROM_OTHER_TEAMS.md).
+
+## 18. Audit and last fixes (25 December)
+
+- The owner asked for a complete audit with proof for each finding. Three faults in team work were fixed before the install ([PR 94](https://github.com/WB-DevWorld/Tool-Tracker/pull/94)): members with the same name, records in Trash of people who left, and the rules for confirming a renewal. Further work from the audit waits for the owner's approval.
+- **State on 25 December:** `main` is ready to install. The live site waits for backup storage off the server.

@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import {
   AlarmClock,
+  CircleCheck,
   ClipboardCheck,
   Boxes,
+  Undo2,
   Wallet,
   ChevronDown,
   ClipboardList,
@@ -11,6 +13,7 @@ import {
 import { type Entry, type Money, day, monthly, money, shift } from '../lib/tracker'
 import { brandKey, activeSubs, pastMonths } from '../lib/catalog'
 import { dueItems } from '../lib/schedule'
+import type { answeredReviews } from '../lib/team'
 import { chargeLabel } from '../lib/finance'
 import { expensePlan, isExpense } from '../lib/obligations'
 import type { Query } from '../lib/views'
@@ -163,6 +166,8 @@ export function Costs({ rows, currency }: { rows: Entry[]; currency: Money }) {
   )
 }
 export function Overview({
+  answers,
+  showAnswers,
   pendingReviews,
   rows,
   ledger,
@@ -173,6 +178,8 @@ export function Overview({
 }: {
   rows: Entry[]
   pendingReviews: Entry[]
+  answers: ReturnType<typeof answeredReviews>
+  showAnswers: () => void
   ledger: Entry[]
   drill: (path: string, q: Query) => void
   currency: Money
@@ -181,6 +188,8 @@ export function Overview({
 }) {
   const due = dueItems(rows)
   const late = due.filter((item) => item.date < day())
+  const back = answers.filter((x) => x.answer.state === 'Returned')
+  const approved = answers.filter((x) => x.answer.state === 'Approved')
   const subs = activeSubs(rows),
     shown = subs.filter((s) => s.currency === currency)
   const spend = shown.reduce((n, s) => n + monthly(s), 0)
@@ -245,8 +254,17 @@ export function Overview({
           </button>
         ))}
       </div>
-      {(late.length > 0 || pendingReviews.length > 0) && (
+      {(late.length > 0 || pendingReviews.length > 0 || answers.length > 0) && (
         <div className="overview-actions" role="group" aria-label="Needs attention">
+          {back.length > 0 && (
+            <button onClick={() => (back.length === 1 ? open(back[0].row) : showAnswers())}>
+              <Undo2 size={18} />
+              <strong>{back.length > 1 && back.length + ' '}Returned to you</strong>
+              <span className="truncate">
+                {back.length === 1 ? back[0].row.name : 'See what to change'}
+              </span>
+            </button>
+          )}
           {late.length > 0 && (
             <button onClick={() => (late.length === 1 ? open(late[0].entry) : go('calendar'))}>
               <AlarmClock size={18} />
@@ -262,6 +280,15 @@ export function Overview({
               <strong>{pendingReviews.length} awaiting review</strong>
               <span className="truncate">
                 {pendingReviews.length === 1 ? pendingReviews[0].name : 'View team queue'}
+              </span>
+            </button>
+          )}
+          {approved.length > 0 && (
+            <button onClick={() => (approved.length === 1 ? open(approved[0].row) : showAnswers())}>
+              <CircleCheck size={18} />
+              <strong>{approved.length > 1 && approved.length + ' '}Approved</strong>
+              <span className="truncate">
+                {approved.length === 1 ? approved[0].row.name : 'See which ones'}
               </span>
             </button>
           )}

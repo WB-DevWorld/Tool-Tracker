@@ -43,7 +43,7 @@ A page without labels states facts about the code at the date it gives.
 | A technical choice with alternatives | [Technical decisions](docs/knowledge/TECHNICAL_DECISIONS.md) |
 | Work was finished or found | [Queue](docs/handoff/QUEUE.md) |
 | A fault or debt was found or fixed | [Known issues](docs/knowledge/KNOWN_ISSUES_AND_TECHNICAL_DEBT.md) |
-| Something surprised you | [Lessons learned](docs/knowledge/LESSONS_LEARNED.md) |
+| Something surprised you, technical or not | [Lessons learned](docs/knowledge/LESSONS_LEARNED.md). If it could cost another team money, data or a day, tell them the same day on the [shared page](https://github.com/WB-DevWorld/POII/issues/446) |
 | A page was added, moved or removed | [Knowledge index](PROJECT_KNOWLEDGE_INDEX.md) · checked by CI |
 
 ## What CI checks
@@ -62,7 +62,7 @@ Run it with `node deploy/scripts/docs-check.mjs`. It cannot tell whether a sente
 | When | Who | What |
 | --- | --- | --- |
 | Every pull request | Its author | The table above, and quality gate line Q10 |
-| About every three days | A scheduled task | New lessons, issues, history and decisions since the last entry in the [update log](docs/knowledge/README.md#update-log) |
+| Every day | A scheduled task | New lessons, issues, history and decisions since the last entry in the [update log](docs/knowledge/README.md#update-log). What [other teams](docs/knowledge/LESSONS_FROM_OTHER_TEAMS.md) published, and what they should hear from us |
 | Hourly until the launch | The launch work | [Launch status](docs/handoff/LAUNCH-STATUS.md) only. No other page repeats it |
 | Every release | Who releases | [Changelog](CHANGELOG.md), [operations](docs/operations/OPERATIONS.md) |
 | Every three months, or after a big change | A person or agent who did not write the pages | Follow the setup guide from nothing, read the index end to end, review the [standards assessment](docs/standards/STANDARDS_ASSESSMENT.md) and [risks](docs/project/RISKS_AND_MITIGATIONS.md) |

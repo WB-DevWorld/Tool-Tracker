@@ -14,6 +14,9 @@ For a team that builds something else and wants to profit from what happened her
 | Write each owner rule as a named test | A rule lost in a rewrite for two days | [L-004](LESSONS_LEARNED.md#l-004-re-read-the-owners-rule-when-you-build-the-feature-again) |
 | Walk through as a stranger and as each role | A blank page and a stranger's photo, with all tests green | [L-021](LESSONS_LEARNED.md#l-021-walk-through-as-every-kind-of-person) |
 | Say built, merged, deployed or checked, never "done" | Doubt about what really worked | [L-070](LESSONS_LEARNED.md#l-070-merged-is-not-live) |
+| Agree which commands are safe on a shared server | 71 containers of nine teams stopped for up to 36 minutes | [L-040](LESSONS_LEARNED.md#l-040-in-full-a-command-that-only-looks-stopped-everyone) |
+| Meet each outside service for real, early | Two sign-in faults that 14 passing tests had hidden | [L-028](LESSONS_LEARNED.md#l-028-a-stand-in-has-no-memory-and-no-clock) |
+| Decide what a restore must not bring back | Found by reading another team, not by our own rehearsal | [L-044](LESSONS_LEARNED.md#l-044-a-restore-brings-back-what-people-ended) |
 | Decide what a public repository may hold | Cleaning up afterwards | [L-054](LESSONS_LEARNED.md#l-054-a-public-repository-is-public-everywhere) |
 
 ## Patterns you can reuse

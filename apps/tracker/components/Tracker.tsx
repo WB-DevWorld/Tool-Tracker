@@ -77,11 +77,21 @@ import SharePanel from './SharePanel'
 import './tracker.css'
 import { Team, Explore, type TeamServer } from './Team'
 import { type Account, accountMember, signInOptions, signOutEverywhere } from '../lib/account'
-import { roleOf, identity, canAddTo, canEdit, ownsCollection, reviewState } from '../lib/team'
+import { answeredReviews, roleOf, identity, canAddTo, canEdit, ownsCollection, reviewState } from '../lib/team'
 import { isolate, mergeScope, scoped, pinEvidence, planProtected } from '../lib/workspace'
 import { chargeLabel } from '../lib/finance'
 import { Calendar } from './Calendar'
 import { reminderItems } from '../lib/schedule'
+import { lastingId } from '../lib/store'
+import {
+  forgetPlaces,
+  itemClosed,
+  itemOpened,
+  keep,
+  kept,
+  noteHere,
+  stayAt,
+} from '../lib/place'
 import { Templates } from './Templates'
 import { featuredFields } from '../lib/fields'
 import { Filters, SavedViews, OtherView, ImportCSV, ColumnTable } from './Views'
@@ -104,6 +114,9 @@ import { ExpenseImport } from './ExpenseImport'
 import { ToolShortcuts, CategoryPicker, ResetDemo } from './Shortcuts'
 import { canLog, ledgerRows, isExpense, expensePlan } from '../lib/obligations'
 import './v03.css'
+const SEEN = 'tt03-seen-approvals'
+// A list as someone left it.
+type ListPlace = { query: Query; order: string; whenDue: string; q: string }
 type Props = {
   restore: (data: State) => Promise<void>
   resetDemo: () => Promise<void>
@@ -319,6 +332,8 @@ export default function Tracker({
     [target, setTarget] = useState(''),
     [whenDue, period] = useState('All dates')
   const afterSave = useRef('')
+  const place = useRef<{ hash: string; note?: ReturnType<typeof noteHere> }>({ hash: '' }),
+    returning = useRef(false)
   const popup = useRef<HTMLDivElement>(null),
     input = useRef<HTMLInputElement>(null)
   const isSearch = !!q.trim(),
@@ -357,6 +372,17 @@ export default function Tracker({
     manager && workspace === 'team'
       ? rows.filter((x) => x.kind === 'record' && reviewState(x) === 'Submitted')
       : []
+  // Approvals this person has already opened, on this device.
+  const [seen, setSeen] = useState<number[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(SEEN) ?? '[]')
+    } catch {
+      return []
+    }
+  })
+  const answers = workspace === 'team' ? answeredReviews(local, seen) : []
+  const noted = (item?: string) => rows.find((x) => item && lastingId(x.id) === item)
+  const news = soon.length + answers.length
   const opened = local.entries.find((x) => x.id === dlg?.key)
   const currentFile = files.find((x) => x.id === dlg?.key)
   const c = local.collections.find((a) => a.id === dlg?.key)
@@ -413,6 +439,7 @@ export default function Tracker({
     try {
       const { url } = await signOutEverywhere()
       sessionStorage.setItem('tt03-signed-out', 'yes')
+      forgetPlaces()
       if (url) return location.assign(url)
       notify('Signed out of Tool Tracker only. Open AccessLobby to sign out there.')
       go('welcome')
@@ -462,13 +489,27 @@ export default function Tracker({
     if ('serviceWorker' in navigator) navigator.serviceWorker.ready.then(() => setReady(true))
   }, [workspace])
   useEffect(() => {
-    search('')
+    const list = kept<ListPlace>(workspace, 'list')
+    const item = noted(noteHere(workspace)?.item)
+    search(list?.q ?? '')
     reset()
+    if (list) {
+      setQuery(list.query)
+      sort(list.order)
+      period(list.whenDue)
+    }
     slide(false)
+    place.current = { hash: location.hash, note: noteHere(workspace) }
+    returning.current = false
     if (afterSave.current) {
       show({ kind: 'detail', key: afterSave.current })
       afterSave.current = ''
+    } else if (item) {
+      returning.current = true
+      show({ kind: 'detail', key: item.id })
     } else show(undefined)
+    const top = kept<number>(workspace, 'top')
+    if (top) requestAnimationFrame(() => window.scrollTo(0, top))
     const stored = localStorage.getItem('tt03-layout-' + workspace + '-' + view) as Mode
     setViewMode(modes.includes(stored) ? stored : 'table')
     if (drill.current) {
@@ -477,6 +518,64 @@ export default function Tracker({
     }
     setRecent('tool')
   }, [view, collectionId])
+  useEffect(() => {
+    keep(workspace, 'list', { query, order, whenDue, q } satisfies ListPlace)
+  }, [query, order, whenDue, q])
+  useEffect(() => {
+    // The item is about to reopen, so it hasn't been closed.
+    if (returning.current) {
+      returning.current = false
+      return
+    }
+    if (dlg?.kind === 'detail' && dlg.key) {
+      itemOpened(workspace, lastingId(dlg.key))
+      const answer = answers.find((x) => x.row.id === dlg.key)?.answer
+      if (answer?.state === 'Approved') {
+        const next = [answer.at, ...seen].slice(0, 50)
+        setSeen(next)
+        localStorage.setItem(SEEN, JSON.stringify(next))
+      }
+    } else if (!dlg) itemClosed(workspace)
+    place.current = { hash: location.hash, note: noteHere(workspace) }
+  }, [dlg])
+  useEffect(() => {
+    let timer = 0
+    const scrolled = () => {
+      clearTimeout(timer)
+      timer = window.setTimeout(() => keep(workspace, 'top', Math.round(scrollY)), 250)
+    }
+    window.addEventListener('scroll', scrolled)
+    return () => {
+      clearTimeout(timer)
+      window.removeEventListener('scroll', scrolled)
+    }
+  }, [workspace])
+  // Back and Forward between a list and an item opened from it. Moving to
+  // another page changes the address and is handled above.
+  useEffect(() => {
+    function step() {
+      const { hash, note: before } = place.current
+      if (location.hash !== hash) return
+      const note = noteHere(workspace)
+      if (note?.item) {
+        const item = noted(note.item)
+        if (item) show({ kind: 'detail', key: item.id })
+      } else if (dlg) {
+        // An open form asks before it drops what was typed.
+        if (!window.dispatchEvent(new Event('tracker-before-route', { cancelable: true }))) {
+          if (before) stayAt(before)
+          return
+        }
+        close()
+      } else if (before?.closed) {
+        // The same list as before the item: go on to the page before it.
+        history.back()
+      }
+      place.current = { hash, note }
+    }
+    window.addEventListener('popstate', step)
+    return () => window.removeEventListener('popstate', step)
+  })
   useEffect(() => {
     const dismiss = (e: Event) => {
       if (!popup.current?.contains(e.target as Node)) setMenu(undefined)
@@ -661,7 +760,8 @@ export default function Tracker({
     close()
     notify(message)
     if (!payment) {
-      if (view === 'expenses' && row.kind === 'record' && isExpense(row)) {
+      // An edit leaves the person where they were.
+      if (prior || (view === 'expenses' && row.kind === 'record' && isExpense(row))) {
         modal('detail', row.id)
         return
       }
@@ -1080,7 +1180,7 @@ export default function Tracker({
             </Icon>
             <Icon label="Notifications" className="notify" onClick={() => modal('Notifications')}>
               <Bell />
-              {soon.length > 0 && <i />}
+              {news > 0 && <i />}
             </Icon>
             <button
               className="avatar"
@@ -1249,6 +1349,7 @@ export default function Tracker({
           )}
           {special && view === 'calendar' && (
             <Calendar
+              workspace={workspace}
               rows={local.entries}
               open={open}
               save={saveRecord}
@@ -1291,6 +1392,8 @@ export default function Tracker({
               ledger={ledger}
               currency={currency}
               pendingReviews={pendingReviews}
+              answers={answers}
+              showAnswers={() => modal('Notifications')}
               go={go}
               drill={drillTo}
               open={open}
@@ -1577,7 +1680,7 @@ export default function Tracker({
                 {enabled.demo ? ' · Local sample' : ''}
               </small>
               {menuButton(
-                'Notifications' + (soon.length ? ' (' + soon.length + ')' : ''),
+                'Notifications' + (news ? ' (' + news + ')' : ''),
                 <Bell />,
                 () => modal('Notifications'),
               )}
@@ -2092,6 +2195,18 @@ export default function Tracker({
             )}
             {dlg.kind === 'Notifications' && (
               <>
+                {answers.map(({ row, answer }) => (
+                  <button className="metric wide" key={row.id} onClick={() => open(row)}>
+                    <span>
+                      {row.name}
+                      <small>
+                        {answer.state} by {answer.by}
+                        {answer.note && ': ' + answer.note}
+                      </small>
+                    </span>
+                    <b>{answer.state === 'Returned' ? 'Returned to you' : 'Approved'}</b>
+                  </button>
+                ))}
                 <p>Due now and inside your reminder windows</p>
                 {soon.map(({ entry: x, date }) => (
                   <button className="metric wide" key={x.id} onClick={() => open(x)}>

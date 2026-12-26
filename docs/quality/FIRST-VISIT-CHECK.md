@@ -66,6 +66,8 @@ The walk was repeated on 24 December on `c237ee7`, with `PASSWORD_SIGN_IN=off` a
 
 `apps/tracker/e2e/accesslobby.test.mjs` covers sign-up, both ways of signing out and an invitation where AccessLobby is the only sign-in.
 
+`apps/tracker/e2e/places.test.mjs` covers returned and approved work reaching the person who sent it, and lists that keep their filter, place and open item.
+
 `apps/tracker/e2e/first-visit.test.mjs` repeats the main journey in CI: a newcomer on a phone saves a first tool and expense and finds them after a reload; a team is started, a viewer is invited, joins and stays in it. It also checks sideways scrolling, script errors and serious accessibility faults. Both journeys fail on `8286d87`.
 
 Run it with a migrated test database, a built API and a real-user tracker build:

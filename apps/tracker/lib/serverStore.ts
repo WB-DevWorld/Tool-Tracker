@@ -1371,7 +1371,8 @@ export function serverStore(call: Call = client()) {
       await call(filesAt(target, '/' + id), { method: 'DELETE' })
     },
   }
-  return { mode: 'server' as const, load, save, team: teamApi, reminders, drafts, comments, attachments }
+  const lastingId = (id: string) => refs.get(id)?.id ?? id
+  return { mode: 'server' as const, load, save, team: teamApi, reminders, drafts, comments, attachments, lastingId }
 }
 export type CollectionComment = {
   id: string
