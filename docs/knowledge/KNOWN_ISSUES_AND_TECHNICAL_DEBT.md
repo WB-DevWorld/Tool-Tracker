@@ -1,6 +1,6 @@
 # Known issues and technical debt
 
-First checked at `602378c` on 2026-12-23, last reviewed at `7c3330a` on 2026-12-24. Experience problems have `EA-` numbers in the [experience audit](../quality/EXPERIENCE-AUDIT.md) and launch blockers are in [launch status](../handoff/LAUNCH-STATUS.md); neither is repeated here. Numbers are never reused. When one is fixed, change its status and link the pull request.
+First checked at `602378c` on 2026-12-23, last reviewed at `5da8ea1` on 2026-12-25. Experience problems have `EA-` numbers in the [experience audit](../quality/EXPERIENCE-AUDIT.md) and launch blockers are in [launch status](../handoff/LAUNCH-STATUS.md); neither is repeated here. Numbers are never reused. When one is fixed, change its status and link the pull request.
 
 This is a public page. Security gaps are described by effect only; give details to the owner privately.
 
@@ -14,8 +14,8 @@ This is a public page. Security gaps are described by effect only; give details 
 
 | No. | Issue | Status |
 | --- | --- | --- |
-| KI-02 | Email reminders, Fill from text and AccessLobby sign-in have run only against stand-ins | Open. Each waits for an account |
-| KI-03 | The production package was rehearsed on a throwaway machine, not on the real server, domain or certificate | Open. Waits for a web address and backup storage |
+| KI-02 | Email reminders, Fill from text and file attachments have run only against stand-ins | Open. Each waits for an account. AccessLobby sign-in left this list on 24 December: it passed on staging with the real service. It has not run on the live site |
+| KI-03 | The production package was rehearsed on a throwaway machine, not on the real server, domain or certificate | Open. The address and sign-in registration are ready. Waited on 25 December for backup storage off the server |
 
 ## Limits that will be felt as use grows
 
@@ -69,4 +69,5 @@ This is a public page. Security gaps are described by effect only; give details 
 
 | No. | Issue | Status |
 | --- | --- | --- |
+| KI-28 | After a restore, members removed, links closed and data deleted since the backup are back. Nothing outside the database records them, so if it is lost they must be checked by hand | Open. [Steps by hand](../BACKUP-RESTORE.md#what-a-restore-brings-back); R-20 |
 | KI-27 | A person cannot delete their account in the app. Workspaces, assignments and history they leave behind need a rule first | Open. The rule is the owner's decision |
