@@ -44,11 +44,27 @@ Then, in a browser: sign in with AccessLobby once it is active for this address,
 
 `backup.cron` makes a backup every night at 02:17 server time, away from the other jobs there. Set up [the alarm](../alarm/README.md) beside it, so that a failed backup sends a message. Run `check-offsite.sh` once a month.
 
+## Processor and memory caps
+
+Each container has a memory limit and a processor cap (`cpus`) in `compose.yaml`: one core for the database, one for the API and half for the tracker. So a rush here leaves room for the server's other apps. Docker refuses to start a container whose cap is above the server's cores, so keep each at 1 or lower unless you know the server.
+
 ## Going back
 
 - **Before people use it:** `docker compose down` in the folder. The database volume stays.
 - **A bad release:** `deploy.sh` goes back to the previous images by itself when the new ones are not healthy. That works only during the deploy: every night at 23:50 UTC the server removes images that no container uses, so the earlier version is gone the next day. Then run `deploy.sh` with the earlier commit, which builds it again.
+- **A failed migration:** `deploy.sh` runs the new release's migrations before it replaces anything. If one fails, the older version keeps running and the deploy stops. See the next section.
 - **A release whose migration can't be used by the older version:** stop the stack and restore the backup taken just before it, into a new database, with the owner's agreement. Anything saved since that backup is lost, so prefer fixing forward.
+
+### A failed migration
+
+The site stays up, but every later release is refused (Prisma error P3009) until this is settled. With the owner's agreement, because it changes the live database:
+
+1. Read the cause and the migration's name at the end of `deploy.log`. The backup from just before is in the backup storage.
+2. A failed migration can leave its first steps behind: in the rehearsal, a table it had created was still there. Compare the database with the migration file, and undo by hand what it did.
+3. Mark it as undone: `docker compose run --rm --no-deps -T migrate node /app/node_modules/prisma/build/index.js migrate resolve --rolled-back <migration name>`
+4. Deploy the repaired release.
+
+Because the older version still serves while the migrations run, a migration must not remove or rename anything that version uses.
 
 Open an encrypted backup with `openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass file:<passphrase file> -in <file>.enc -out <file>`, then follow [backup and restore](../../docs/BACKUP-RESTORE.md).
 
@@ -67,5 +83,11 @@ On 24 December 2026, the whole first install again from `prepare.sh` on, with th
 - **Both kinds of storage:** an SFTP-only server and a separate S3 server, each with a wrong password first. Nothing is saved then.
 - **Backups:** copied, read back, fetched and restored. A damaged copy was noticed. With the storage gone, the backup failed and a new deploy was refused. Copies older than 35 days were removed, and only ours.
 - **A crash of Docker:** Docker was killed, and the site was healthy again by itself in under a minute.
+
+On 26 December 2026, updates with the app's own images from 24 December and small test migrations, for this script and staging's:
+
+- **A migration that fails:** the older version kept answering without a gap, and nothing was replaced. The earlier script left no version running.
+- **The next release after it:** refused until the steps above were done, then deployed.
+- **A release that never becomes healthy:** went back by itself after its migration had worked. The site was away for as long as the health checks wait, up to 3 minutes; an ordinary update took about 30 seconds.
 
 Not rehearsed: the real server, its DNS and certificate, the real storage, and signing in with AccessLobby there.

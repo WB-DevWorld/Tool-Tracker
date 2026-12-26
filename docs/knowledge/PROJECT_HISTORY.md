@@ -1,6 +1,6 @@
 # Project history
 
-12 November to 25 December 2026. Pull request numbers link to this repository unless they say otherwise. [How to read the claims](README.md#how-to-read-the-claims).
+12 November to 26 December 2026. Pull request numbers link to this repository unless they say otherwise. [How to read the claims](README.md#how-to-read-the-claims).
 
 ## In one page
 
@@ -162,3 +162,8 @@ DonLoft, the file service, added a way for other apps to store files that evenin
 
 - The owner asked for a complete audit with proof for each finding. Three faults in team work were fixed before the install ([PR 94](https://github.com/WB-DevWorld/Tool-Tracker/pull/94)): members with the same name, records in Trash of people who left, and the rules for confirming a renewal. Further work from the audit waits for the owner's approval.
 - **State on 25 December:** `main` is ready to install. The live site waits for backup storage off the server.
+
+## 19. The planned launch day (26 December)
+
+- **On staging and `main`** ([PR 107](https://github.com/WB-DevWorld/Tool-Tracker/pull/107), [PR 108](https://github.com/WB-DevWorld/Tool-Tracker/pull/108)): an [address that says whether tracker, API and database work](https://github.com/WB-DevWorld/Tool-Tracker/pull/106), notices when a record is returned or approved, and lists that keep their place. The lessons of the days before went in with the same build.
+- **State at 20:00 UTC:** the live site is not installed. It waits for two answers from the owner: which production server, and where backups go. The shops' opening, which shares that server, also moved, so nobody has to rush.

@@ -11,6 +11,9 @@ services:
     # After Docker itself crashes, "unless-stopped" can leave this stopped.
     restart: always
     mem_limit: 512m
+    # A share of the server's processor, so that a rush here leaves room for
+    # its other apps. Docker refuses more than the server has; 1 always fits.
+    cpus: 1.0
     logging: *logs
     environment:
       POSTGRES_USER: ${POSTGRES_USER:?required}
@@ -44,6 +47,7 @@ services:
     image: tooltrack-v03-api:${IMAGE_TAG:?required}
     restart: always
     mem_limit: 768m
+    cpus: 1.0
     logging: *logs
     environment:
       NODE_ENV: production
@@ -92,6 +96,7 @@ services:
     image: tooltrack-v03-tracker:${IMAGE_TAG:?required}
     restart: always
     mem_limit: 256m
+    cpus: 0.5
     logging: *logs
     environment:
       PORT: "3000"

@@ -32,7 +32,7 @@ const plain: Record<number, string> = {
   412: 'Someone changed this item since you opened it. Reload to see the latest version.',
   413: 'This is too large to send.',
   422: 'Some details need attention. Check the entry and try again.',
-  429: 'Too many changes at once. Wait a moment and try again.',
+  429: 'Too many requests at once. Wait a minute and try again. What you saved is safe.',
 }
 
 // The sign-in service is out of reach. The person is still signed in.
