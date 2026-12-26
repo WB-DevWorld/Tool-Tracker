@@ -1,6 +1,6 @@
 # Known issues and technical debt
 
-First checked at `602378c` on 2026-12-23, last reviewed at `5da8ea1` on 2026-12-25. Experience problems have `EA-` numbers in the [experience audit](../quality/EXPERIENCE-AUDIT.md) and launch blockers are in [launch status](../handoff/LAUNCH-STATUS.md); neither is repeated here. Numbers are never reused. When one is fixed, change its status and link the pull request.
+First checked at `602378c` on 2026-12-23, last reviewed at `744a2b3` on 2026-12-26. Experience problems have `EA-` numbers in the [experience audit](../quality/EXPERIENCE-AUDIT.md) and launch blockers are in [launch status](../handoff/LAUNCH-STATUS.md); neither is repeated here. Numbers are never reused. When one is fixed, change its status and link the pull request.
 
 This is a public page. Security gaps are described by effect only; give details to the owner privately.
 
@@ -69,5 +69,7 @@ This is a public page. Security gaps are described by effect only; give details 
 
 | No. | Issue | Status |
 | --- | --- | --- |
+| KI-29 | If a release's database migration fails, staging and production are left with no version running, and `deploy.sh` cannot go back by itself. A first install is not affected | Open. Found on 26 December in a trial with stand-in containers and the real Prisma ([L-046](LESSONS_LEARNED.md#l-046-rehearse-the-release-whose-migration-fails)); R-23. Until then, by hand: put the earlier `IMAGE_TAG` in `.env`, then `docker compose up -d --no-deps api tracker`, if the older version can still use the database |
+| KI-30 | A started AccessLobby sign-in is remembered for 30 minutes, exactly as long as the link in AccessLobby's email works. Someone who uses the link in its last minutes comes back too late and must start again | Open; R-24 |
 | KI-28 | After a restore, members removed, links closed and data deleted since the backup are back. Nothing outside the database records them, so if it is lost they must be checked by hand | Open. [Steps by hand](../BACKUP-RESTORE.md#what-a-restore-brings-back); R-20 |
 | KI-27 | A person cannot delete their account in the app. Workspaces, assignments and history they leave behind need a rule first | Open. The rule is the owner's decision |
