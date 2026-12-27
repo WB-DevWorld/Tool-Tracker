@@ -1,6 +1,6 @@
 # Tool Tracker launch status
 
-**Target:** was 26 December 2026; no new date yet · **Last updated:** 2026-12-27 00:38 UTC
+**Target:** was 26 December 2026; no new date yet · **Last updated:** 2026-12-27 02:48 UTC
 
 > The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). A scheduled check refreshes it once an hour until the live site is installed, which is the most often the scheduler allows. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
 
@@ -84,6 +84,8 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 | Time (UTC) | Update |
 | --- | --- |
+| 2026-12-27 02:48 | A browser test failed once in PR 112. The cause is a real, small fault, on staging and `main` since 26 December: on a slow device, going back within a moment of opening another page could clear the list's filter. Nothing saved was affected. Repaired, with a test that fails without the repair. It goes to staging in the next free turn, then to `main` with PR 112 |
+| 2026-12-27 02:24 | PRs 109 to 111 are live on staging since 02:18 through PR 110 (`d063706`): safer updates, a limit on requests per visitor, processor caps for the live containers, and lessons. Containers healthy, no errors since the start, 16 GB free (79% used). The server's deploy script was still the one of 24 December, 02:18, and is now the current one; this was its first release, and it worked. It goes to `main` next, for the live install. Not checked on staging: reaching the limit |
 | 2026-12-27 00:38 | 26 December ended without the live install, because the choice of production server and backup storage is still open. The hourly check goes on until the live site is installed. PR 110 (safer updates, request limits, lessons) has passed all checks and waits for its turn on the staging server, which another team read at 23 GB free at 00:23 |
 | 2026-12-26 21:31 | PR 111 (a limit on requests per visitor, processor caps for the live containers) joins PR 110 for one staging build on 27 December. Rehearsed on a throwaway copy with the caps on: a first install was healthy in 27 seconds, and of 700 requests from one signed-out visitor 600 were answered and 100 were asked to wait, while the page and sign-in kept working |
 | 2026-12-26 20:38 | The daily lessons review found that an update whose database migration fails would have left the site with no version running (KI-29). It can't affect the first live install. Both deploy scripts are repaired and rehearsed on a throwaway copy with the real images; the pull request goes to staging after the server's nightly clean-up, because its disk had 14 GB free at 19:18 |
