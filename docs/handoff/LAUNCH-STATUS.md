@@ -1,6 +1,6 @@
 # Tool Tracker launch status
 
-**Target:** was 26 December 2026; no new date yet · **Last updated:** 2026-12-27 02:48 UTC
+**Target:** was 26 December 2026; no new date yet · **Last updated:** 2026-12-27 04:00 UTC
 
 > The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). A scheduled check refreshes it once an hour until the live site is installed, which is the most often the scheduler allows. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
 
@@ -84,6 +84,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 | Time (UTC) | Update |
 | --- | --- |
+| 2026-12-27 04:00 | PR 113, the repair for lists on slow devices, is live on staging since 03:50 (`3d21567`): containers healthy, no errors since the start, 15 GB free (80% used). PR 112 brought it and everything of PR 110 to `main` (`f73d803`), all checks passed. That is now the version for the live install, which still waits for the owner's two answers |
 | 2026-12-27 02:48 | A browser test failed once in PR 112. The cause is a real, small fault, on staging and `main` since 26 December: on a slow device, going back within a moment of opening another page could clear the list's filter. Nothing saved was affected. Repaired, with a test that fails without the repair. It goes to staging in the next free turn, then to `main` with PR 112 |
 | 2026-12-27 02:24 | PRs 109 to 111 are live on staging since 02:18 through PR 110 (`d063706`): safer updates, a limit on requests per visitor, processor caps for the live containers, and lessons. Containers healthy, no errors since the start, 16 GB free (79% used). The server's deploy script was still the one of 24 December, 02:18, and is now the current one; this was its first release, and it worked. It goes to `main` next, for the live install. Not checked on staging: reaching the limit |
 | 2026-12-27 00:38 | 26 December ended without the live install, because the choice of production server and backup storage is still open. The hourly check goes on until the live site is installed. PR 110 (safer updates, request limits, lessons) has passed all checks and waits for its turn on the staging server, which another team read at 23 GB free at 00:23 |
