@@ -12,6 +12,7 @@ import {
   currentAccount,
   keepSignedIn,
   loadFailure,
+  mayKeepPage,
   refusalMessage,
   signOut,
 } from '../lib/account'
@@ -86,7 +87,9 @@ export default function Home() {
     toast = useRef<number>(undefined),
     reload = useRef<() => Promise<unknown>>(async () => {}),
     // The next load may move someone without a team out of the team workspace.
-    arriving = useRef(accounts)
+    arriving = useRef(accounts),
+    // A workspace has loaded and is on the page.
+    opened = useRef(false)
   const notify = (s: string) => {
     say(s)
     clearTimeout(toast.current)
@@ -139,6 +142,7 @@ export default function Home() {
         accounts ? currentAccount().catch(() => undefined) : undefined,
       ])
         .then(([next, account]) => {
+          opened.current = true
           setMe(account)
           if (arriving.current) {
             arriving.current = false
@@ -147,6 +151,7 @@ export default function Home() {
           setData((old) => (replace || !old || next.revision > old.revision ? next : old))
         })
         .catch((e) => {
+          if (mayKeepPage(e, opened.current)) return notify(e.message)
           const outcome = loadFailure(e, accounts)
           if (outcome !== 'welcome') return fail(outcome)
           // Signed out: show the welcome page over an empty workspace and
@@ -278,6 +283,7 @@ export default function Home() {
       // Show the loading screen until this account's workspace is here. The
       // page behind the welcome screen is an empty placeholder: nothing can be
       // saved to it, and a team joined from it could be missed.
+      opened.current = false
       setData(undefined)
       reload.current()
     }

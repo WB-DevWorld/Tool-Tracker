@@ -17,6 +17,8 @@ The choices that shape the system, why they were made, and when to reconsider. R
 | [TD-11](#td-11-accesslobby-beside-the-existing-sign-in) | AccessLobby beside existing sign-in | Built, off |
 | [TD-12](#td-12-files-stay-in-donlofts-care) | Files stay in DonLoft's care | In progress |
 | [TD-13](#td-13-ai-may-only-quote) | AI may only quote | Built, off |
+| [TD-14](#td-14-a-storage-report-before-any-clean-up) | A storage report before any clean-up | Built, not installed |
+| [TD-15](#td-15-visitors-are-counted-by-session-first) | Visitors are counted by session first | In use after the next release |
 
 ## TD-01 The tracker replaces `apps/web` feature by feature
 
@@ -73,3 +75,7 @@ The model proposes; code drops any detail whose words are not in the text; a per
 ## TD-14 A storage report before any clean-up
 
 A read-only report decides, with a reason, what could be removed from a shared server, and nothing acts on it yet ([details](../../deploy/storage-report/README.md)). Unknown means protected. **Alternatives:** Docker's own prune commands, which know nothing of owners, deployment locks or versions kept for going back; or buying more disk, which postpones the same problem. **Cost:** it frees nothing by itself. The nine teams on the shared servers chose this report for all of them on 24 December 2026 ([agreement](../operations/SHARED-SERVERS.md)).
+
+## TD-15 Visitors are counted by session first
+
+The tracker's server limits requests to the API by session once the API has accepted it, and by address before that ([limits](../security/SECURITY_AND_PRIVACY.md#limits-for-each-visitor)). **Alternatives:** counting by address alone, which would treat an office as one visitor; a rule in Traefik, which can't tell whether a session is real and lives outside this repository's tests; a shared store for the counts, which one tracker process does not need. **Cost:** the counts are lost at a restart, and the limit for members is high because a workspace loads each subscription's payments separately. Loading them together would allow a lower one.

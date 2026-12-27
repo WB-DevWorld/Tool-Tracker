@@ -35,7 +35,7 @@ Errors are `application/problem+json` with `type`, `title`, `status`, `code`, `r
 | 413 | `TOO_LARGE` | Over the size limit | Say the limit |
 | 422 | `VALIDATION_FAILED` | A field is wrong | Point at the field in `errors` |
 | 428 | `PRECONDITION_REQUIRED` | `If-Match` missing | Fix the client |
-| 429 | `RATE_LIMITED` | Too many attempts | Wait |
+| 429 | `RATE_LIMITED` | Too many requests in a minute ([limits](../security/SECURITY_AND_PRIVACY.md#limits-for-each-visitor)) | Wait as long as `Retry-After` says, keep what was typed |
 
 `requestId` is made for the answer only. It is not written to a log, so it cannot be used to look a fault up yet.
 

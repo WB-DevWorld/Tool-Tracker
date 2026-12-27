@@ -1,6 +1,7 @@
 // Production server for the tracker: serves the static export from out/ and
 // forwards /api/auth and /api/v2 to one operator-configured API origin, so
 // the browser talks to a single origin and session cookies stay first-party.
+import { createHash, randomUUID } from 'node:crypto'
 import { createServer } from 'node:http'
 import { isIP } from 'node:net'
 import { createReadStream } from 'node:fs'
@@ -52,7 +53,8 @@ export function origin(value) {
 export function config(env = process.env) {
   const port = Number(env.PORT || 3000)
   const proxies = Number(env.TRUST_PROXY || 0)
-  if (!Number.isInteger(proxies) || proxies < 0) throw new Error('TRUST_PROXY is the number of proxies in front, 0 or more.')
+  if (!Number.isInteger(proxies) || proxies < 0)
+    throw new Error('TRUST_PROXY is the number of proxies in front, 0 or more.')
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Choose a valid PORT.')
   return {
     port,
@@ -87,10 +89,102 @@ export function clientIp(req, proxies = 0) {
   return found && isIP(found) ? found : direct
 }
 
-async function proxy(req, res, settings, path) {
+// How many /api/v2 requests one visitor may send in a minute. Opening a full
+// workspace asks for every subscription's payments, so one page can need
+// hundreds of requests. /api/auth has the API's own limits.
+export const LIMITS = { guest: 600, member: 6000 }
+const MINUTE = 60_000
+// Beyond this many visitors in a minute, the oldest are forgotten.
+const REMEMBER = 50_000
+// Only signed-in people get an answer here, so one proves the session.
+const PRIVATE = /^\/api\/v2\/workspaces(\/|$)/
+const SESSION = /(?:^|;\s*)((?:__Secure-)?better-auth\.session_token=[^;]+)/
+
+// One address, or one household for IPv6, where each gets a whole /64.
+export function household(ip = '') {
+  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(ip)
+  if (mapped) return mapped[1]
+  if (isIP(ip) !== 6) return ip
+  const [head, tail] = ip.split('%')[0].split('::')
+  const left = head ? head.split(':') : []
+  const right = tail ? tail.split(':') : []
+  const full =
+    tail === undefined
+      ? left
+      : [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill('0'), ...right]
+  return full
+    .slice(0, 4)
+    .map((part) => parseInt(part, 16).toString(16))
+    .join(':')
+}
+
+function remember(map, key, value) {
+  map.delete(key)
+  if (map.size >= REMEMBER) map.delete(map.keys().next().value)
+  map.set(key, value)
+}
+
+// Counts requests in this process. A whole office can share one address, so
+// each signed-in person is counted alone, once the API has accepted their
+// session. Until then a cookie proves nothing, and counts with the guests of
+// its address.
+export function limiter(limits = LIMITS, clock = Date.now) {
+  const counts = new Map()
+  const accepted = new Map()
+  // Seconds to wait, or 0 when the request may go on.
+  function take(key, most) {
+    const now = clock()
+    let seen = counts.get(key)
+    if (!seen || now - seen.since >= MINUTE) remember(counts, key, (seen = { since: now, count: 0 }))
+    return ++seen.count > most ? Math.ceil((seen.since + MINUTE - now) / 1000) : 0
+  }
+  return {
+    check(req, path, ip) {
+      const cookie = SESSION.exec(req.headers.cookie ?? '')?.[1]
+      const session = cookie && createHash('sha256').update(cookie).digest('base64')
+      const member = session && clock() - (accepted.get(session) ?? -Infinity) < 10 * MINUTE
+      const wait = member
+        ? take('member ' + session, limits.member)
+        : // Monitoring keeps its own count, so visitors can't use it up.
+          take((path === '/api/v2/health' ? 'health ' : 'guest ') + household(ip), limits.guest)
+      return {
+        wait,
+        answered(status) {
+          if (!session) return
+          if (status === 401) accepted.delete(session)
+          else if (status < 300 && PRIVATE.test(path)) remember(accepted, session, clock())
+        },
+      }
+    },
+  }
+}
+
+function tooMany(res, wait) {
+  res.writeHead(429, {
+    'Content-Type': 'application/problem+json',
+    'Cache-Control': 'private, no-store',
+    'Retry-After': String(wait),
+    ...SECURITY,
+  })
+  res.end(
+    JSON.stringify({
+      type: 'urn:tool-tracker:rate-limited',
+      title: 'Too many requests. Try again shortly.',
+      status: 429,
+      code: 'RATE_LIMITED',
+      requestId: randomUUID(),
+      retryable: true,
+    }),
+  )
+}
+
+async function proxy(req, res, settings, path, limit) {
   const unsafe = !['GET', 'HEAD', 'OPTIONS'].includes(req.method)
   if (unsafe && req.headers.origin && req.headers.origin !== settings.public)
     return send(res, 403, { error: 'Untrusted origin' })
+  const ip = clientIp(req, settings.proxies)
+  const visitor = path.startsWith('/api/v2') ? limit.check(req, path, ip) : undefined
+  if (visitor?.wait) return tooMany(res, visitor.wait)
   const connection = String(req.headers.connection || '')
     .split(',')
     .map((name) => name.trim().toLowerCase())
@@ -102,7 +196,6 @@ async function proxy(req, res, settings, path) {
   const external = new URL(settings.public)
   headers.set('x-forwarded-host', external.host)
   headers.set('x-forwarded-proto', external.protocol.slice(0, -1))
-  const ip = clientIp(req, settings.proxies)
   if (ip) headers.set('x-forwarded-for', ip)
   headers.set('accept-encoding', 'identity')
   const target = new URL(settings.api)
@@ -123,6 +216,7 @@ async function proxy(req, res, settings, path) {
   } catch {
     return send(res, 502, { error: 'API unavailable' })
   }
+  visitor?.answered(response.status)
   const out = {}
   response.headers.forEach((value, name) => {
     if (!HOP.has(name) && name !== 'set-cookie' && name !== 'content-encoding') out[name] = value
@@ -243,6 +337,7 @@ async function file(req, res, root, path) {
 export async function start(settings = config(), root) {
   root = await realpath(root ?? fileURLToPath(new URL('../out/', import.meta.url)))
   await stat(join(root, 'index.html'))
+  const limit = limiter(settings.limits)
   const server = createServer(async (req, res) => {
     let path
     try {
@@ -258,7 +353,7 @@ export async function start(settings = config(), root) {
     )
       return send(res, 400, { error: 'Bad request' })
     if (path === '/healthz') return send(res, 200, { status: 'ok' })
-    if (API_PATH.test(path)) return proxy(req, res, settings, path)
+    if (API_PATH.test(path)) return proxy(req, res, settings, path, limit)
     if (path.startsWith('/api/')) return send(res, 404, { error: 'Not found' })
     return file(req, res, root, path)
   })

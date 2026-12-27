@@ -216,16 +216,23 @@ function csv(rows: Entry[], title: string) {
   setTimeout(() => URL.revokeObjectURL(a.href), 30000)
 }
 type Preview = { name: string; tools: { name: string; category: string }[] }
+type Shared = { loading: boolean; safe?: Preview; busy?: boolean }
 // Real-user builds read the link from the server, so it works for anyone,
 // signed in or not.
 function useSharedCollection(token: string) {
-  const [state, set] = useState<{ loading: boolean; safe?: Preview }>({ loading: true })
+  const [state, set] = useState<Shared>({ loading: true })
   useEffect(() => {
     let live = true
     fetch('/api/v2/shared-collections/' + encodeURIComponent(token), { credentials: 'omit' })
-      .then((r) => (r.ok ? (r.json() as Promise<Preview>) : undefined))
-      .catch(() => undefined)
-      .then((safe) => live && set({ loading: false, safe }))
+      .then(
+        async (r): Promise<Shared> => ({
+          loading: false,
+          safe: r.ok ? ((await r.json()) as Preview) : undefined,
+          busy: r.status === 429,
+        }),
+      )
+      .catch((): Shared => ({ loading: false }))
+      .then((next) => live && set(next))
     return () => {
       live = false
     }
@@ -240,16 +247,17 @@ export function CollectionPreview({ catalog, token }: { catalog: Catalog; token:
   )
 }
 function ServerPreview({ token }: { token: string }) {
-  const { loading, safe } = useSharedCollection(token)
+  const { loading, safe, busy } = useSharedCollection(token)
   return loading ? (
     <main className="recipient" aria-busy>
       <p>Loading…</p>
     </main>
   ) : (
-    <PreviewBody safe={safe} />
+    <PreviewBody safe={safe} busy={busy} />
   )
 }
-function PreviewBody({ safe, local = false }: { safe?: Preview; local?: boolean }) {
+type PreviewProps = { safe?: Preview; local?: boolean; busy?: boolean }
+function PreviewBody({ safe, local = false, busy = false }: PreviewProps) {
   return (
     <main className="recipient">
       <header>
@@ -258,14 +266,16 @@ function PreviewBody({ safe, local = false }: { safe?: Preview; local?: boolean 
           Open workspace
         </a>
       </header>
-      <h1>{safe?.name || 'Collection unavailable'}</h1>
+      <h1>{safe?.name || (busy ? 'Too many visits at once' : 'Collection unavailable')}</h1>
       <p>
         {safe
           ? 'Read-only preview · Tool names and categories only.' +
             (local ? ' This local link works in the original browser.' : '')
-          : local
-            ? 'This link was revoked or created in another browser.'
-            : 'This link was revoked or does not exist.'}
+          : busy
+            ? 'Wait a minute, then reload this page.'
+            : local
+              ? 'This link was revoked or created in another browser.'
+              : 'This link was revoked or does not exist.'}
       </p>
       {safe?.tools.map((x, i) => (
         <div className="metric" key={i}>

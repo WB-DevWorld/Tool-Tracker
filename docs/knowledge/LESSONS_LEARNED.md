@@ -26,7 +26,7 @@ The ten above, in seven parts. Each one happened and is VERIFIED in pull request
 - **Challenge:** no domain name, mail account, backup storage or app registration.
 - **Root cause:** each was asked for when the code reached it. Nobody listed them at the start.
 - **Action:** all were put to the owner together, and each feature was built so that it can stay off.
-- **Outcome:** still open on 24 December. The launch depends on them, not on the code.
+- **Outcome:** the name and the registration came on 24 December. On the evening of 26 December, the planned launch day, the live site still waited for the choice of server and of backup storage. The launch depends on them, not on the code.
 - **What we learned:** the slowest work is often waiting, and it can start on the first day.
 - **Recommendation:** a list on day one of what only a person can provide: lead time, what it blocks, what depends on what.
 
@@ -294,6 +294,10 @@ The ten above, in seven parts. Each one happened and is VERIFIED in pull request
 **Task:** the same trial, prompted by the [Medusa team](https://github.com/WB-DevWorld/POII/issues/446). **Fact:** a backup file cut off at 60% was restored in two ways. Into a new, empty database: an error, and the live data untouched. With `pg_restore --clean` over a copy of the live database: the table was emptied first, and 0 of 49,999 rows were left. Our steps already use a new database; now we know why that matters.
 **Do:** restore into a new database, check it, then switch. Try it once with a damaged file.
 
+### L-046 Rehearse the release whose migration fails
+**Task:** daily review, 26 December, after reading DonLoft 38 and POII. **Problem:** we had rehearsed a broken release and seen the app go back by itself, but that release's migration had worked. In a trial with real Docker Compose and Prisma, a failing migration left no version running: Compose had already replaced the old containers, and the old version could not return, because Prisma refuses every later run while a failed migration is recorded.
+**Do:** run the migration by itself, before anything is stopped, and go back without running it again. Ours does so since the same day: [KI-29](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md). A failed migration can also leave its first steps behind, so undo those before you mark it as undone.
+
 ## Security, identity and privacy
 
 ### L-050 Seeing and changing need separate rules
@@ -338,6 +342,18 @@ The ten above, in seven parts. Each one happened and is VERIFIED in pull request
 
 ### L-063 Copy the rules, not the features
 **Task:** studying another product's AI. **What worked:** most of its features did not fit, but its rules did: use only given facts, a person confirms, label it, off without a key, clear messages when the provider fails.
+
+## More on testing and finding faults
+
+The numbers of the first testing group are used up, so it continues here.
+
+### L-090 Do not let a test choose a port and then give it back
+**Task:** end-to-end tests, [PR 106](https://github.com/WB-DevWorld/Tool-Tracker/pull/106). **Problem:** the tests looked for a free port, released it, and then started the API on it. One CI run failed with "API exited during startup". Something else may have taken the port in between; that is likely, not proven, because the tests threw the API's own output away.
+**Do:** try another port when the first is taken, and only for that fault. Always print what the program under test said before it stopped.
+
+### L-091 Ask five questions of every screen
+**Task:** the tracker's own screens, 26 December, with five questions from the owner: where am I, what do I do here, what comes next, how do I go back, how do the stages connect? **What it found:** when a supervisor returned work, the person who had sent it was told nothing. Lists also forgot their filter after saving. The audit had checked each screen by itself, and neither fault belongs to one screen.
+**Do:** follow one piece of work from person to person, not only one person through the screens. Fixed in [PR 106](https://github.com/WB-DevWorld/Tool-Tracker/pull/106).
 
 ## Working together, people and agents
 
@@ -402,3 +418,7 @@ The ten above, in seven parts. Each one happened and is VERIFIED in pull request
 ### L-085 Ask for proof with every finding
 **Task:** the audit of 25 December. **What worked:** the owner asked that each finding name the file, the reason and a way to check it. Three faults could be fixed and tested the same night, because each came with its cause and a check.
 **Do:** ask the same of any review, by a person or an agent.
+
+### L-086 A borrowed deadline needs watching
+**Task:** the production install, 26 December. **Problem:** we asked the owner to decide by 18:00 UTC, because another team needed the shared server the next morning. That team's date moved the same day, and our request still named the old one until we looked.
+**Do:** beside a deadline that comes from someone else, write whose it is and where it is announced. Check it again before you press anyone, and withdraw it as soon as it no longer holds.
