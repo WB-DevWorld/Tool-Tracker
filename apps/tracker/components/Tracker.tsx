@@ -343,7 +343,9 @@ export default function Tracker({
     [whenDue, period] = useState('All dates')
   const afterSave = useRef('')
   const place = useRef<{ hash: string; note?: ReturnType<typeof noteHere> }>({ hash: '' }),
-    returning = useRef(false)
+    returning = useRef(false),
+    // The address whose list is on the page.
+    shown = useRef('')
   const popup = useRef<HTMLDivElement>(null),
     input = useRef<HTMLInputElement>(null)
   const isSearch = !!q.trim(),
@@ -510,6 +512,7 @@ export default function Tracker({
     }
     slide(false)
     place.current = { hash: location.hash, note: noteHere(workspace) }
+    shown.current = location.hash
     returning.current = false
     if (afterSave.current) {
       show({ kind: 'detail', key: afterSave.current })
@@ -529,6 +532,9 @@ export default function Tracker({
     setRecent('tool')
   }, [view, collectionId])
   useEffect(() => {
+    // Someone quick may be back on another page before this runs. That page
+    // keeps its own list.
+    if (shown.current && shown.current !== location.hash) return
     keep(workspace, 'list', { query, order, whenDue, q } satisfies ListPlace)
   }, [query, order, whenDue, q])
   useEffect(() => {
@@ -559,6 +565,15 @@ export default function Tracker({
       clearTimeout(timer)
       window.removeEventListener('scroll', scrolled)
     }
+  }, [workspace])
+  useEffect(() => {
+    // The move is known before the new page is drawn, so that a quick Back isn't
+    // taken for a step on the page before. A refused move has gone back already.
+    const moved = (e: HashChangeEvent) => {
+      if (location.href === e.newURL) place.current = { hash: location.hash, note: noteHere(workspace) }
+    }
+    window.addEventListener('hashchange', moved)
+    return () => window.removeEventListener('hashchange', moved)
   }, [workspace])
   // Back and Forward between a list and an item opened from it. Moving to
   // another page changes the address and is handled above.
