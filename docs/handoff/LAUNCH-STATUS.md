@@ -2,7 +2,7 @@
 
 **Target:** was 26 December 2026; no new date yet · **Last updated:** 2026-12-27 00:38 UTC
 
-> The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). The hourly check ended on 27 December with the planned launch day. Since then it is updated when something changes. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
+> The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). The hourly check was planned until the end of 26 December and is being switched off. From 27 December this page is updated when something changes. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
 
 ## Readiness
 
@@ -84,7 +84,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 | Time (UTC) | Update |
 | --- | --- |
-| 2026-12-27 00:38 | 26 December ended without the live install, because the choice of production server and backup storage is still open. The hourly check has ended. PR 110 (safer updates, request limits, lessons) has passed all checks and waits for its turn on the staging server, which another team read at 23 GB free at 00:23 |
+| 2026-12-27 00:38 | 26 December ended without the live install, because the choice of production server and backup storage is still open. The hourly check is being switched off. PR 110 (safer updates, request limits, lessons) has passed all checks and waits for its turn on the staging server, which another team read at 23 GB free at 00:23 |
 | 2026-12-26 21:31 | PR 111 (a limit on requests per visitor, processor caps for the live containers) joins PR 110 for one staging build on 27 December. Rehearsed on a throwaway copy with the caps on: a first install was healthy in 27 seconds, and of 700 requests from one signed-out visitor 600 were answered and 100 were asked to wait, while the page and sign-in kept working |
 | 2026-12-26 20:38 | The daily lessons review found that an update whose database migration fails would have left the site with no version running (KI-29). It can't affect the first live install. Both deploy scripts are repaired and rehearsed on a throwaway copy with the real images; the pull request goes to staging after the server's nightly clean-up, because its disk had 14 GB free at 19:18 |
 | 2026-12-26 18:56 | PR 108 brought the version that staging runs to `main` (`f5ba6ac`), all checks passed. That is now the version for the live install, which still waits for the owner's two answers |
