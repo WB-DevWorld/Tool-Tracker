@@ -18,7 +18,7 @@ Take the first unfinished item after confirming it still applies. One PR at a ti
 - [ ] File shares, file fields in templates, and files in backups.
 - [x] [Storage report](../../deploy/storage-report/README.md) for shared servers, with tests for the owner's eight safety points (2026-12-24). It removes nothing.
 - [ ] Install the storage report on staging, then production. The first run is by hand, at an hour agreed with the other teams. **owner**
-- [x] `deploy/staging-server/deploy.sh` no longer clears build cache that other projects share (2026-12-24). The new script still has to be installed on the server by hand.
+- [x] `deploy/staging-server/deploy.sh` no longer clears build cache that other projects share (2026-12-24). The new script was installed on the server on 27 December.
 - [ ] Keep our promises to the other teams on the shared servers, with dates: [Shared servers](../operations/SHARED-SERVERS.md#what-tool-tracker-promised).
 - [x] Expense payments on records under `/api/v2`, with the tracker's Expenses view on in real-user builds (2026-12-22). Payment history keeps the subscription ledger's rules; each line moves the record's follow-up.
 - [x] Expense import: CSV rows become ordinary expense records, so it needs no new tables. It is on in real-user builds (2026-12-22).
