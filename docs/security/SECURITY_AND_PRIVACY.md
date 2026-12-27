@@ -14,6 +14,7 @@ This is a public page. Open gaps are described only by effect; the owner has the
 | Hidden items | Answer 404, so nobody learns that they exist | [API](../architecture/API.md) |
 | Foreign sites | Changes accepted only from our own address, checked twice | [`serve.mjs`](../../apps/tracker/scripts/serve.mjs), Better Auth |
 | Input | Every body and query validated, unknown fields refused, size limited | [`pipes.ts`](../../apps/api/src/workspaces/pipes.ts) |
+| Too many requests | Counted for each visitor and refused past a limit ([details](#limits-for-each-visitor)). In production each container also has a cap on memory and processor | [`serve.mjs`](../../apps/tracker/scripts/serve.mjs), `serve.test.mjs`, the production compose file |
 | Database | Reached only on a private network. Queries go through Prisma | Compose files |
 | Invitation links | One use; only a hash is stored | `members.service.ts` |
 | Files | Always sent as downloads, never opened as a page. Scanned for viruses only where DonLoft's scanner is on | [Attachments](../ATTACHMENTS.md) |
@@ -22,6 +23,21 @@ This is a public page. Open gaps are described only by effect; the owner has the
 | Secrets | In `.env` on the server, mode 600. Scanned for on every pull request | [Operations](../operations/OPERATIONS.md) |
 | Supply chain | Frozen lockfile, pinned Actions and images, vulnerability checks required to merge | [Development guide](../engineering/DEVELOPMENT.md#dependencies) |
 | History | Payments are added or reversed, approvals are kept, activity is only added | [Database](../architecture/DATABASE.md) |
+
+## Limits for each visitor
+
+The tracker's server counts `/api/v2` requests for a minute at a time:
+
+| Who | Counted by | A minute |
+| --- | --- | --- |
+| Signed in | Their session, so colleagues who share one address never use up each other's | 6,000 |
+| Not signed in, or a session the API has not accepted yet | Internet address, or the household's network for IPv6 | 600 |
+| `/api/v2/health` | The same, with a count of its own | 600 |
+
+- **Why so high:** opening a workspace asks for the payments of every subscription, so one page can need hundreds of requests, and returning to the tab asks again.
+- **Not counted here:** pages and their files, and sign-in (`/api/auth`), which has the API's own limits.
+- **When it is reached:** the answer is 429 with `Retry-After`. The page says so and keeps what was typed.
+- The counts live in memory. A restart starts them again. Addresses are used only for counting and are not written down. `TRUST_PROXY` must match the proxies in front.
 
 ## What it holds about people
 

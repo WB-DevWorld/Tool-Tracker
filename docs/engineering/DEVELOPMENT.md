@@ -116,7 +116,7 @@ All settings come from the environment. Locally the API reads `.env` at the root
 | `API_ORIGIN` | Run | Address of the API. `http://127.0.0.1:3001` |
 | `WEB_ORIGIN` | Run | Public address |
 | `PORT`, `HOST` | Run | 3000, all interfaces |
-| `TRUST_PROXY` | Run | Number of proxies in front. Wrong means all visitors share one sign-in limit |
+| `TRUST_PROXY` | Run | Number of proxies in front. Wrong means all visitors share one sign-in limit and one limit for requests without a session |
 
 `apps/web` uses `API_ORIGIN`, `WEB_ORIGIN` and `NODE_ENV` in the same way.
 

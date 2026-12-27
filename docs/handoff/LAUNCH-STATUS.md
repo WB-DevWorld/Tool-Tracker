@@ -1,18 +1,18 @@
 # Tool Tracker launch status
 
-**Target:** 26 December 2026 · **Last updated:** 2026-12-26 18:37 UTC
+**Target:** was 26 December 2026; no new date yet · **Last updated:** 2026-12-27 02:48 UTC
 
-> The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). A scheduled check refreshes it once an hour until launch, which is the most often the scheduler allows. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
+> The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). A scheduled check refreshes it once an hour until the live site is installed, which is the most often the scheduler allows. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
 
 ## Readiness
 
-**Not ready for production yet.** The app works for real accounts and its tests pass. The owner chose on 23 December to launch on the production server. Its address, `tooltrack.cetechbpa.com`, exists since 24 December. Off-server backups are still needed first. On the same day the owner decided that Tool Tracker should use AccessLobby for sign-in. That works on staging with the real AccessLobby since 13:04 UTC on 24 December, beside our own sign-in. Renewing a 15-minute sign-in, which production needs, passed there at 18:39.
+**Not live.** 26 December passed without the live install, which waits for two answers from the owner: which production server, and which backup storage. The app works for real accounts and its tests pass. The owner chose on 23 December to launch on the production server. Its address, `tooltrack.cetechbpa.com`, exists since 24 December. Off-server backups are still needed first. On the same day the owner decided that Tool Tracker should use AccessLobby for sign-in. That works on staging with the real AccessLobby since 13:04 UTC on 24 December, beside our own sign-in. Renewing a 15-minute sign-in, which production needs, passed there at 18:39.
 
 | Area | State |
 | --- | --- |
 | App features for real accounts | Done, except file attachments |
 | Staging | Built automatically from `staging` after CI passes. Checked on the public site between 05:38 and 05:44 on 24 December: a new version is running, with the collections change (PR 69) in it. Its welcome and sign-up pages pass a browser check at phone and desktop size. Signed in at 10:18: tools, an expense, a team, an invitation, a collection and its settings all save and are still there after a reload, and at 16:16 so do a first save and a team join right after sign-up, and a second member adding to a collection and commenting. All test accounts are deleted. Logs show no errors |
-| Production | Chosen for launch, not deployed. The address is ready. Waits on backup storage. It is our turn on the shared server |
+| Production | Chosen for launch, not deployed. The address is ready. Waits on the owner's choice of server and backup storage. Read the shared server's issue before starting |
 
 ## What this team owns
 
@@ -84,6 +84,12 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 | Time (UTC) | Update |
 | --- | --- |
+| 2026-12-27 02:48 | A browser test failed once in PR 112. The cause is a real, small fault, on staging and `main` since 26 December: on a slow device, going back within a moment of opening another page could clear the list's filter. Nothing saved was affected. Repaired, with a test that fails without the repair. It goes to staging in the next free turn, then to `main` with PR 112 |
+| 2026-12-27 02:24 | PRs 109 to 111 are live on staging since 02:18 through PR 110 (`d063706`): safer updates, a limit on requests per visitor, processor caps for the live containers, and lessons. Containers healthy, no errors since the start, 16 GB free (79% used). The server's deploy script was still the one of 24 December, 02:18, and is now the current one; this was its first release, and it worked. It goes to `main` next, for the live install. Not checked on staging: reaching the limit |
+| 2026-12-27 00:38 | 26 December ended without the live install, because the choice of production server and backup storage is still open. The hourly check goes on until the live site is installed. PR 110 (safer updates, request limits, lessons) has passed all checks and waits for its turn on the staging server, which another team read at 23 GB free at 00:23 |
+| 2026-12-26 21:31 | PR 111 (a limit on requests per visitor, processor caps for the live containers) joins PR 110 for one staging build on 27 December. Rehearsed on a throwaway copy with the caps on: a first install was healthy in 27 seconds, and of 700 requests from one signed-out visitor 600 were answered and 100 were asked to wait, while the page and sign-in kept working |
+| 2026-12-26 20:38 | The daily lessons review found that an update whose database migration fails would have left the site with no version running (KI-29). It can't affect the first live install. Both deploy scripts are repaired and rehearsed on a throwaway copy with the real images; the pull request goes to staging after the server's nightly clean-up, because its disk had 14 GB free at 19:18 |
+| 2026-12-26 18:56 | PR 108 brought the version that staging runs to `main` (`f5ba6ac`), all checks passed. That is now the version for the live install, which still waits for the owner's two answers |
 | 2026-12-26 18:37 | PRs 105 and 106 are live on staging since 18:30 through PR 107 (`744a2b3`): a health address that asks the database, notices for returned and approved records, lists that keep their place, and lessons. Checked from outside: the page and `/api/v2/health` answer 200. On the server: containers healthy, no errors since the start, 14 GB free (81% used). They go to `main` next. Not checked: the new notices and lists on staging with a real account |
 | 2026-12-26 17:37 | The ERPNext team reports that the shops' opening moved from 28 December and has no new date. Its update of the shared production server moved with it, so our turn there stays open. Our own install still waits for two answers from the owner: which production server, and which backup storage. Without both this evening, Tool Tracker doesn't go live today |
 | 2026-12-26 13:38 | Signing in to the staging server works again. Checked there at 13:38: it runs `5da8ea1`, our containers are healthy, the logs hold no errors, and 23 GB is free (70% used). One expected warning: email isn't set up yet, so no emails go out until the owner's mail account exists. The owner now has a second production server and is asked which one Tool Tracker should use. The install waits for that answer and the backup storage |

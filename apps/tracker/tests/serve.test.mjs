@@ -4,7 +4,7 @@ import { createServer } from 'node:http'
 import { mkdtemp, mkdir, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { clientIp, config, origin, start } from '../scripts/serve.mjs'
+import { clientIp, config, household, limiter, origin, start } from '../scripts/serve.mjs'
 
 async function listen(server) {
   await new Promise((done) => server.listen(0, '127.0.0.1', done))
@@ -218,4 +218,99 @@ test('passes files through unchanged, both ways', async (t) => {
   assert.equal(reply.headers.get('content-disposition'), 'attachment; filename="a.pdf"')
   assert.match(reply.headers.get('content-security-policy'), /sandbox/)
   assert.ok(Buffer.from(await reply.arrayBuffer()).equals(data))
+})
+
+test('counts each signed-in person alone behind a shared address, and guests by address', () => {
+  let now = 0
+  const limit = limiter({ guest: 3, member: 5 }, () => now)
+  const wait = (path, ip, session, status = 200) => {
+    const cookie = session && 'theme=dark; __Secure-better-auth.session_token=' + session
+    const visitor = limit.check({ headers: { cookie } }, path, ip)
+    if (!visitor.wait) visitor.answered(status)
+    return visitor.wait
+  }
+  const list = '/api/v2/workspaces'
+  const link = '/api/v2/shared-collections/x'
+  const office = '203.0.113.7'
+  // Two colleagues at one address: each has the whole allowance.
+  for (const who of ['ama', 'kofi']) for (let i = 0; i < 6; i++) assert.equal(wait(list, office, who), 0, who)
+  assert.equal(wait(list, office, 'ama'), 60)
+  // Someone at that address uses up the guests' count.
+  assert.equal(wait(link, office), 0)
+  assert.equal(wait(link, office), 60)
+  // Neither the guests of another address nor monitoring notice.
+  assert.equal(wait(link, '203.0.113.8'), 0)
+  assert.equal(wait('/api/v2/health', office), 0)
+  // The count starts again after a minute, and says how long that is.
+  now = 45_500
+  assert.equal(wait(link, office), 15)
+  now = 60_000
+  assert.equal(wait(link, office), 0)
+  assert.equal(wait(list, office, 'ama'), 0)
+})
+
+test('made-up sessions count with the guests of their address', () => {
+  const limit = limiter({ guest: 3, member: 100 }, () => 0)
+  const ask = (path, session, status) => {
+    const visitor = limit.check(
+      { headers: { cookie: 'better-auth.session_token=' + session } },
+      path,
+      '203.0.113.7',
+    )
+    if (!visitor.wait) visitor.answered(status)
+    return visitor.wait > 0
+  }
+  assert.equal(ask('/api/v2/workspaces', 'real', 200), false)
+  // An open page answers anybody, so it proves nothing.
+  assert.equal(ask('/api/v2/shared-collections/x', 'fake', 200), false)
+  assert.equal(ask('/api/v2/workspaces', 'fake', 401), false)
+  assert.equal(ask('/api/v2/workspaces', 'another', 401), true)
+  assert.equal(ask('/api/v2/workspaces', 'real', 200), false)
+  // A session that ended counts as a guest again.
+  assert.equal(ask('/api/v2/workspaces', 'real', 401), false)
+  assert.equal(ask('/api/v2/workspaces', 'real', 200), true)
+})
+
+test('takes one IPv6 household as one visitor', () => {
+  assert.equal(household('2001:db8:1:2:aaaa::1'), household('2001:0db8:1:2::9'))
+  assert.notEqual(household('2001:db8:1:2::1'), household('2001:db8:1:3::1'))
+  assert.equal(household('::ffff:203.0.113.7'), '203.0.113.7')
+  assert.equal(household('203.0.113.7'), '203.0.113.7')
+})
+
+test('tells two visitors behind one proxy apart, and leaves pages and sign-in alone', async (t) => {
+  const api = createServer((req, res) => res.end('{}'))
+  const root = await mkdtemp(join(tmpdir(), 'tracker-limit-'))
+  await writeFile(join(root, 'index.html'), 'x')
+  const server = await start(
+    {
+      port: 0,
+      host: '127.0.0.1',
+      api: 'http://127.0.0.1:' + (await listen(api)),
+      public: 'https://tracker.example',
+      proxies: 1,
+      limits: { guest: 2, member: 2 },
+    },
+    root,
+  )
+  t.after(() => {
+    server.close()
+    api.close()
+  })
+  const ask = (path, forwarded) =>
+    fetch('http://127.0.0.1:' + server.address().port + path, {
+      headers: { 'x-forwarded-for': forwarded },
+    })
+  const link = '/api/v2/shared-collections/x'
+  // A made-up address on the left changes nothing.
+  assert.equal((await ask(link, '203.0.113.7')).status, 200)
+  assert.equal((await ask(link, '1.1.1.1, 203.0.113.7')).status, 200)
+  const refused = await ask(link, '2.2.2.2, 203.0.113.7')
+  assert.equal(refused.status, 429)
+  assert.match(refused.headers.get('content-type'), /problem\+json/)
+  assert.ok(Number(refused.headers.get('retry-after')) > 0)
+  assert.equal((await refused.json()).code, 'RATE_LIMITED')
+  assert.equal((await ask(link, '203.0.113.8')).status, 200)
+  for (const path of ['/', '/healthz', '/api/v2/health', '/api/auth/get-session', '/api/auth/callback'])
+    assert.equal((await ask(path, '203.0.113.7')).status, 200, path)
 })

@@ -2,9 +2,10 @@
 # Deploy one approved commit of main to the production server, by hand:
 #   deploy.sh <40-character commit> --yes-production
 # Nothing schedules this. It refuses a commit that is not on main or whose
-# "CI required" check has not passed, backs the database up first, and goes
-# back to the previous images if the new ones are not healthy. Database
-# migrations are not undone: see README.md.
+# "CI required" check has not passed, backs the database up first, runs the
+# new release's migrations while the old version still serves, and goes back
+# to the previous images if the new ones are not healthy. Migrations are not
+# undone: see README.md.
 set -euo pipefail
 REPO="${REPO:-WB-DevWorld/Tool-Tracker}"
 STACK="${STACK:-/opt/tooltrack-v03-production}"
@@ -42,12 +43,24 @@ running=$(docker compose ps -q postgres 2>/dev/null || true)
 if [ -n "$running" ]; then
   bash ./backup.sh || { log "backup failed; $tag not deployed"; exit 1; }
 fi
+next_compose=src-next/deploy/production-server/compose.yaml
+# "up" replaces the containers before it runs the migrations, so a failing
+# migration would leave nothing running. Run them on their own first.
+if [ -n "$running" ] && ! IMAGE_TAG=$tag docker compose --project-directory "$STACK" -f "$next_compose" \
+  run --rm --no-deps -T migrate </dev/null >>deploy.log 2>&1; then
+  log "the migrations of $tag failed; nothing was replaced, still on $previous. See README.md, \"A failed migration\""
+  exit 1
+fi
 [ -f compose.yaml ] && cp compose.yaml compose.previous.yaml
+# $1: image tag, $2: compose file to run with it, then what to pass to "up".
 switch() {
   install -m 600 "$2" compose.yaml.next && mv compose.yaml.next compose.yaml &&
     sed -i "s/^IMAGE_TAG=.*/IMAGE_TAG=$1/" .env &&
-    docker compose up -d --remove-orphans >>deploy.log 2>&1
+    docker compose up -d --remove-orphans "${@:3}" >>deploy.log 2>&1
 }
+# Without the older version's migrate step, which has nothing to add and
+# refuses to run while a failed migration is on record.
+go_back() { switch "$previous" compose.previous.yaml --no-deps postgres api tracker; }
 healthy() {
   for _ in $(seq 1 "${HEALTH_TRIES:-36}"); do
     sleep 5
@@ -63,12 +76,12 @@ healthy() {
   done
   return 1
 }
-if switch "$tag" src-next/deploy/production-server/compose.yaml && healthy; then
+if switch "$tag" "$next_compose" && healthy; then
   rm -rf src && mv src-next src
   log "deployed $tag"
 elif [ -n "$running" ] && [ "$previous" != none ]; then
   log "$tag is not healthy; going back to $previous"
-  switch "$previous" compose.previous.yaml && healthy && log "back on $previous" || log "GOING BACK FAILED: check the stack"
+  go_back && healthy && log "back on $previous" || log "GOING BACK FAILED: check the stack"
   exit 1
 else
   log "$tag is not healthy; there is no earlier version to go back to"

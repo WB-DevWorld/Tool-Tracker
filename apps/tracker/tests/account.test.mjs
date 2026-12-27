@@ -74,12 +74,16 @@ test('reads the session and signs out', async () => {
 })
 
 test('a signed-out real-user build goes to the welcome page instead of failing', async () => {
-  const { loadFailure } = await import('../lib/account.ts')
+  const { loadFailure, mayKeepPage } = await import('../lib/account.ts')
   const signedOut = Object.assign(new Error('Sign in again.'), { status: 401 })
   assert.equal(loadFailure(signedOut, true), 'welcome')
   assert.equal(loadFailure(signedOut, false), 'Sign in again.')
   assert.equal(loadFailure(Object.assign(new Error('Server down'), { status: 503 }), true), 'Server down')
   assert.match(loadFailure('odd', true), /could not load/)
+  // A refresh that must wait leaves an open workspace, and any typing, on the page.
+  const busy = Object.assign(new Error('Wait'), { status: 429 })
+  assert.deepEqual([mayKeepPage(busy, true), mayKeepPage(busy, false)], [true, false])
+  assert.equal(mayKeepPage(signedOut, true), false)
 })
 
 test('a personal profile is the signed-in person, never the sample one', () => {

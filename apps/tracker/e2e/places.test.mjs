@@ -105,6 +105,52 @@ for (const [size, screen] of Object.entries({ phone, desk }))
   await sound(page, 'Tools')
 })
 
+// On a slow phone the page can still be finishing its work when someone goes
+// back. The new page's empty filter must not replace the one they return to.
+test('going back at once keeps the filter on a slow device', async () => {
+  const page = await visitor(phone)
+  await page.goto(origin)
+  await register(page, 'Esi Quick')
+  await page.getByRole('heading', { name: 'Start your personal tracker' }).waitFor()
+  await view(page, 'tools')
+  for (const [name, access] of [
+    ['Alpha', 'Licensed'],
+    ['Beta', 'Free'],
+  ]) {
+    await main(page).getByRole('button', { name: 'Add tool' }).click()
+    await page.getByLabel('Tool name').fill(name)
+    await dialog(page).getByLabel('Access type').selectOption(access)
+    await dialog(page).getByRole('button', { name: 'Add tool' }).click()
+    await saved(page).waitFor()
+    await button(page, 'Close').click()
+  }
+  const alpha = main(page).getByRole('button', { name: /Alpha/ })
+  await main(page).getByRole('button', { name: /^Free/ }).click()
+  await alpha.first().waitFor({ state: 'detached' })
+  const session = await page.context().newCDPSession(page)
+  await session.send('Emulation.setCPUThrottlingRate', { rate: 6 })
+  for (let time = 0; time < 12; time++) {
+    // Leaves, and goes back within milliseconds of the new page's appearance.
+    await page.evaluate(
+      (wait) =>
+        new Promise((done) => {
+          const watch = new MutationObserver(() => {
+            if (document.querySelector('main h1')?.textContent !== 'Calendar') return
+            watch.disconnect()
+            setTimeout(() => done(history.back()), wait)
+          })
+          watch.observe(document.body, { childList: true, subtree: true, characterData: true })
+          location.hash = '/calendar'
+        }),
+      time % 5,
+    )
+    await page.getByRole('heading', { level: 1, name: 'Tools' }).waitFor()
+    await page.waitForTimeout(500)
+    assert.match(page.url(), /#\/tools$/)
+    assert.equal(await alpha.count(), 0, 'return ' + (time + 1))
+  }
+})
+
 test('returned and approved work reaches the person who sent it', async () => {
   const lead = await visitor(desk)
   await lead.goto(origin)

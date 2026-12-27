@@ -89,6 +89,8 @@ What to know about them:
 | Staging does not update | CI on `staging` failed, or that commit failed once and is not tried again (KI-12). A new commit, or remove `.failed` after fixing the cause |
 | The disk is full | Read the rules for [shared servers](SHARED-SERVERS.md) first. Remove our own old images. Never remove another team's. The [storage report](../../deploy/storage-report/README.md) will show who owns what once it is installed |
 | An outside service fails | Empty its setting and restart. The app works without it |
+| People see "Too many requests at once" | The [limits for each visitor](../security/SECURITY_AND_PRIVACY.md#limits-for-each-visitor). If it is everybody at once, check `TRUST_PROXY`. If it is one very large workspace, raise `LIMITS` in `serve.mjs` |
+| The app is slow while the server is not busy | A container may have reached its processor cap: `docker stats`, then `cpus` in the compose file |
 | Everyone is locked out of sign-in | `TRUST_PROXY` does not match the number of proxies |
 | A credential leaked | Replace it at its source first, then in `.env`, restart, and tell the owner. Removing it from Git is not enough |
 | Someone saw what they should not | Tell the owner at once. Keep the logs. Do not discuss it in this public repository |
