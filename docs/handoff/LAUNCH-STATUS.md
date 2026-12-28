@@ -39,8 +39,8 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 ## In progress
 
-- The version of 28 December (PR 115) runs on staging and goes to `main` next, the branch the live site is installed from. Real sign-in through AccessLobby has not been tried on it yet: that needs a person's account
-- PR 124, an hourly backup for the live site, restored every night as a test. Not merged and not installed: every merge starts a build on the shared server
+- The version of 28 December (PR 115) runs on staging and goes to `main` next (PR 125), the branch the live site is installed from, once the repair in PR 124 is on staging too. Real sign-in through AccessLobby has not been tried on it yet: that needs a person's account
+- PR 124, a repair in the page server and an hourly backup for the live site, restored every night as a test. Not merged and not installed: every merge starts a build on the shared server
 - Removing accounts for good is built and switched off, until the owner confirms the rule
 
 ## Outstanding
@@ -84,6 +84,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 | Time (UTC) | Update |
 | --- | --- |
+| 2026-12-28 16:34 | A browser test in GitHub found a real fault in the version on staging: the page server could stop when someone left or reloaded a page just before the answer arrived. Docker starts it again by itself. Repaired in PR 124, with a test that fails without the repair. PR 125 to `main` waits until the repair has been on staging. PR 124 also keeps one backup a day for 35 days |
 | 2026-12-28 16:04 | The new version (bc340bd, PR 115) is live on staging since about 16:02. Checked there in a browser: a new account, a first subscription still there after a reload and in a second browser, asking for an account to be deleted and changing one's mind, and AccessLobby's sign-in page opening for our app. No page rule was broken. Not checked: signing in with a real AccessLobby account. Two invented accounts stay there until removing is switched on |
 | 2026-12-28 15:37 | PR 115 merged into `staging` at 15:30 (bc340bd), with PRs 114 and 116 to 123 in it. GitHub is testing the merged version; the server builds it after that. Not live on staging yet. 20 GB were free there before the build |
 | 2026-12-28 12:37 | PR 115 (c901d57) passed all required checks in GitHub, container builds included. One storage test failed on the run before, because it compared a printed age that changes by itself; its thread repaired the test. The build goes to staging this evening, on our turn, once the teams on the shared server write that it is free. Staging answers and still runs the version of 27 December |
