@@ -1,5 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
 
+import { requestNumber } from './errors/index.js';
+
 // PostgreSQL can't store the zero character, nor half of a two-part character
 // (such as part of an emoji) inside JSON. Nobody types either.
 const storable = (text: string) =>
@@ -39,7 +41,7 @@ export function refuseUnstorable(
         title: "The text has a character that can't be saved.",
         status,
         code,
-        requestId: crypto.randomUUID(),
+        requestId: requestNumber(),
         retryable: false,
         ...(inAddress ? {} : { errors: [{ pointer, code: 'character' }] }),
       }),

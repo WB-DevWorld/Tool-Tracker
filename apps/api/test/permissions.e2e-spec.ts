@@ -420,7 +420,11 @@ describe('who may use each route', () => {
     'GET /api/v2/me/reminder-emails',
     'PUT /api/v2/me/reminder-emails',
   ];
-  const open = ['GET /api/v2/health', 'GET /api/v2/shared-collections/{token}'];
+  const open = [
+    'GET /api/v2/health',
+    'GET /api/v2/shared-collections/{token}',
+    'POST /api/v2/browser-errors',
+  ];
   // These need a file store; attachments.e2e-spec.ts asks as the same people.
   const files = [
     `GET ${W}/attachments`,

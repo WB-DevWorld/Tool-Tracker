@@ -84,7 +84,7 @@ The tracker's server limits requests to the API by session once the API has acce
 
 ## TD-16 Our own error log, without messages
 
-Failures go to the app's log and to a table of ours, under a number the person sees ([how to look one up](../operations/OPERATIONS.md#find-an-error-by-its-number)). **Alternatives:** an outside error service, which costs money and receives data about our visitors; the containers' logs alone, which a deploy clears; whole error messages, which hold what people typed. **Cost:** without the message, some faults take a second look: the kind, route and place must be enough. **Reconsider:** when someone must be told about new errors without looking.
+Failures go to the app's log and to a table of ours, under a number the person sees ([how to look one up](../operations/OPERATIONS.md#find-an-error-by-its-number)). **Alternatives:** an outside error service, which costs money and receives data about our visitors; the containers' logs alone, which a deploy clears; whole error messages, which hold what people typed. **Cost:** without the message, some faults take a second look: the kind, route and place must be enough. Crashes in the browser come through a route that needs no sign-in, because the first page can crash too; strict forms and ten a minute keep it from being used to fill the log or to store text. **Reconsider:** when someone must be told about new errors without looking.
 
 ## TD-17 One answer for a whole workspace
 
