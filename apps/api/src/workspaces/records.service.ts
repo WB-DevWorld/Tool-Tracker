@@ -22,7 +22,7 @@ import {
   recordLedger,
   scheduleOf,
 } from './expenses.js';
-import { canSee, checkBranch, seen } from './access.js';
+import { type Member, canSee, checkBranch, seen } from './access.js';
 import { checkFollowUps } from './followups.js';
 import { ledgerSelect } from './payments.service.js';
 import {
@@ -746,7 +746,11 @@ export class RecordsService {
   private async pinned(
     tx: Prisma.TransactionClient,
     workspaceId: string,
+    member: Member,
     input: RecordInput,
+    // What the record was logged against already, which may have moved to a
+    // branch this member can't see.
+    linkedId?: string | null,
   ) {
     const version = await tx.workspaceTemplateVersion.findFirst({
       where: {
@@ -769,8 +773,13 @@ export class RecordsService {
       input.status === 'Complete',
     );
     if (input.related) {
-      const { kind, id } = input.related;
-      const where = { id, workspaceId };
+      const { kind } = input.related;
+      const id = input.related.id.toLowerCase();
+      const where = {
+        id,
+        workspaceId,
+        ...(id === linkedId ? {} : seen(member)),
+      };
       const found =
         kind === 'tool'
           ? await tx.workspaceTool.findFirst({ where, select: { id: true } })
@@ -979,13 +988,9 @@ export class RecordsService {
     try {
       return await this.prisma.$transaction(async (tx) => {
         await this.checkAssignee(tx, workspaceId, userId, role, assigneeId);
-        await checkBranch(
-          tx,
-          workspaceId,
-          await this.workspaces.member(workspaceId, userId),
-          branch,
-        );
-        const checked = await this.pinned(tx, workspaceId, input);
+        const member = await this.workspaces.member(workspaceId, userId);
+        await checkBranch(tx, workspaceId, member, branch);
+        const checked = await this.pinned(tx, workspaceId, member, input);
         const template = await tx.workspaceTemplate.findFirst({
           where: { id: input.templateId, workspaceId },
           select: { archivedAt: true },
@@ -1065,7 +1070,13 @@ export class RecordsService {
           'RECORD_SUBMITTED',
           'This record is waiting for approval. A supervisor must return it before it changes.',
         );
-      const checked = await this.pinned(tx, workspaceId, input);
+      const checked = await this.pinned(
+        tx,
+        workspaceId,
+        member,
+        input,
+        current.relatedId,
+      );
       await this.checkLedger(tx, current, input, checked);
       // An approved record keeps what was signed; only its follow-up
       // progress and completed rounds move on.

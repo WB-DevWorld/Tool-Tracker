@@ -1,10 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
 import { mkdtemp, mkdir, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { clientIp, config, household, limiter, origin, start } from '../scripts/serve.mjs'
+import { clientIp, config, household, limiter, origin, pagePolicy, start } from '../scripts/serve.mjs'
 
 async function listen(server) {
   await new Promise((done) => server.listen(0, '127.0.0.1', done))
@@ -106,8 +107,18 @@ test('reports a missing API as unavailable', async (t) => {
     root,
   )
   t.after(() => server.close())
-  const response = await fetch('http://127.0.0.1:' + server.address().port + '/api/auth/get-session')
+  const written = t.mock.method(console, 'error', () => {})
+  const response = await fetch(
+    'http://127.0.0.1:' + server.address().port + '/api/auth/reset/Ab3dE?email=ama@example.com',
+  )
   assert.equal(response.status, 502)
+  // The number the person can quote is in this server's log, and no address.
+  const number = response.headers.get('x-error-number')
+  assert.match(number, /^\d{3}-\d{3}-\d{3}$/)
+  const [line] = written.mock.calls[0].arguments
+  assert.partialDeepStrictEqual(JSON.parse(line), { event: 'error', number, status: 502, route: '/api/auth' })
+  assert.match(JSON.parse(line).kind, /^TypeError/)
+  assert.doesNotMatch(line, /Ab3dE|ama/)
 })
 
 test('accepts only plain origins', () => {
@@ -203,18 +214,26 @@ test('passes files through unchanged, both ways', async (t) => {
   const root = await mkdtemp(join(tmpdir(), 'tracker-files-'))
   await writeFile(join(root, 'index.html'), 'x')
   const server = await start(
-    { port: 0, host: '127.0.0.1', api: 'http://127.0.0.1:' + (await listen(api)), public: 'https://tracker.example' },
+    {
+      port: 0,
+      host: '127.0.0.1',
+      api: 'http://127.0.0.1:' + (await listen(api)),
+      public: 'https://tracker.example',
+    },
     root,
   )
   t.after(() => {
     server.close()
     api.close()
   })
-  const reply = await fetch('http://127.0.0.1:' + server.address().port + '/api/v2/workspaces/w/attachments', {
-    method: 'POST',
-    headers: { 'content-type': 'application/octet-stream' },
-    body: data,
-  })
+  const reply = await fetch(
+    'http://127.0.0.1:' + server.address().port + '/api/v2/workspaces/w/attachments',
+    {
+      method: 'POST',
+      headers: { 'content-type': 'application/octet-stream' },
+      body: data,
+    },
+  )
   assert.equal(reply.headers.get('content-disposition'), 'attachment; filename="a.pdf"')
   assert.match(reply.headers.get('content-security-policy'), /sandbox/)
   assert.ok(Buffer.from(await reply.arrayBuffer()).equals(data))
@@ -313,4 +332,105 @@ test('tells two visitors behind one proxy apart, and leaves pages and sign-in al
   assert.equal((await ask(link, '203.0.113.8')).status, 200)
   for (const path of ['/', '/healthz', '/api/v2/health', '/api/auth/get-session', '/api/auth/callback'])
     assert.equal((await ask(path, '203.0.113.7')).status, 200, path)
+})
+
+test('tells the browser to run only the scripts that the build wrote', async (t) => {
+  const inline = 'self.__next_f.push([1,"a > b"])'
+  const html =
+    '<!doctype html><script src="/a.js" async></script><script id="x">' +
+    inline +
+    '</script><script></script>'
+  const hash = (code) => "'sha256-" + createHash('sha256').update(code).digest('base64') + "'"
+  const scripts = pagePolicy(html)
+    .split('; ')
+    .find((part) => part.startsWith('script-src'))
+  assert.equal(scripts, ['script-src', "'self'", hash(inline), hash('')].join(' '))
+
+  const api = createServer((req, res) => {
+    res.writeHead(200, {
+      'content-security-policy': "default-src 'none'; sandbox",
+    })
+    res.end('file')
+  })
+  const apiPort = await listen(api)
+  const root = await mkdtemp(join(tmpdir(), 'tracker-serve-'))
+  await writeFile(join(root, 'index.html'), html)
+  await writeFile(join(root, 'app.js'), '1')
+  const run = async (address) => {
+    const server = await start(
+      {
+        port: 0,
+        host: '127.0.0.1',
+        api: 'http://127.0.0.1:' + apiPort,
+        public: address,
+      },
+      root,
+    )
+    t.after(() => server.close())
+    return 'http://127.0.0.1:' + server.address().port
+  }
+  t.after(() => api.close())
+  const base = await run('https://tracker.example')
+  const page = await fetch(base + '/')
+  assert.equal(page.headers.get('content-security-policy'), pagePolicy(html))
+  assert.equal((await fetch(base + '/app.js')).headers.get('content-security-policy'), null)
+  // The API sets its own, stricter, rule on the files that people attach.
+  const file = await fetch(base + '/api/v2/workspaces/w/attachments/a/content')
+  assert.equal(file.headers.get('content-security-policy'), "default-src 'none'; sandbox")
+
+  // HTTPS only where the site itself is on HTTPS, on every kind of answer.
+  for (const path of ['/', '/missing.js', '/healthz', '/api/v2/health'])
+    assert.equal((await fetch(base + path)).headers.get('strict-transport-security'), 'max-age=2592000')
+  const local = await run('http://127.0.0.1')
+  assert.equal((await fetch(local + '/')).headers.get('strict-transport-security'), null)
+})
+
+test('compresses a whole workspace, and passes "nothing changed" on without a body', async (t) => {
+  const { request } = await import('node:http')
+  const { brotliDecompressSync, gunzipSync } = await import('node:zlib')
+  const full = JSON.stringify({ tools: Array.from({ length: 500 }, (_, i) => ({ name: 'Tool ' + i })) })
+  const api = createServer((req, res) => {
+    if (req.headers['if-none-match'] === 'W/"a"') return res.writeHead(304, { etag: 'W/"a"' }).end()
+    res.writeHead(200, { 'content-type': 'application/json', etag: 'W/"a"' }).end(full)
+  })
+  const root = await mkdtemp(join(tmpdir(), 'tracker-snapshot-'))
+  await writeFile(join(root, 'index.html'), 'x')
+  const server = await start(
+    { port: 0, host: '127.0.0.1', api: 'http://127.0.0.1:' + (await listen(api)), public: 'https://t.example' },
+    root,
+  )
+  t.after(() => {
+    server.close()
+    api.close()
+  })
+  const get = (path, headers) =>
+    new Promise((done, fail) =>
+      request({ port: server.address().port, host: '127.0.0.1', path, headers }, (res) => {
+        const parts = []
+        res.on('data', (part) => parts.push(part)).on('end', () => done({ res, body: Buffer.concat(parts) }))
+      })
+        .on('error', fail)
+        .end(),
+    )
+  const path = '/api/v2/workspaces/w/snapshot'
+  for (const [kind, unpack] of [
+    ['br', brotliDecompressSync],
+    ['gzip', gunzipSync],
+  ]) {
+    const { res, body } = await get(path, { 'accept-encoding': kind })
+    assert.equal(res.headers['content-encoding'], kind)
+    assert.match(res.headers.vary, /Accept-Encoding/)
+    assert.equal(res.headers.etag, 'W/"a"')
+    assert.ok(body.length < full.length / 4)
+    assert.equal(unpack(body).toString(), full)
+  }
+  const plain = await get(path, {})
+  assert.equal(plain.res.headers['content-encoding'], undefined)
+  assert.equal(plain.body.toString(), full)
+  const other = await get('/api/v2/workspaces/w/tools', { 'accept-encoding': 'br' })
+  assert.equal(other.res.headers['content-encoding'], undefined)
+  const same = await get(path, { 'accept-encoding': 'br', 'if-none-match': 'W/"a"' })
+  assert.equal(same.res.statusCode, 304)
+  assert.equal(same.res.headers['content-encoding'], undefined)
+  assert.equal(same.body.length, 0)
 })

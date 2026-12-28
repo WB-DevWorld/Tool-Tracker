@@ -21,7 +21,7 @@ This is a public page. Security gaps are described by effect only; give details 
 
 | No. | Issue | Effect | Status |
 | --- | --- | --- | --- |
-| KI-04 | [`serverStore.ts`](../../apps/tracker/lib/serverStore.ts) loads every item at the start, 100 per request | Opening slows with size | Open |
+| KI-04 | [`serverStore.ts`](../../apps/tracker/lib/serverStore.ts) loads every item at the start | The answer grows with the workspace: about 45 KB for 500 tools and 500 subscriptions | Eased on 28 December: one answer for each workspace instead of one request for each subscription, and nothing again until something changes ([TD-17](TECHNICAL_DECISIONS.md#td-17-one-answer-for-a-whole-workspace)). Loading each list when it is opened is still to do for very large workspaces |
 | KI-05 | AI limits and similar counters are kept in memory | They restart with the app and are not shared between copies of it | Open; fine with one copy |
 | KI-06 | Sign-in uses its own small set of database connections ([`auth.ts`](../../apps/api/src/auth/auth.ts)) beside the main one | Two limits to tune | Open, low |
 
@@ -45,7 +45,7 @@ This is a public page. Security gaps are described by effect only; give details 
 | KI-15 | Merged branches are not deleted; 85 remained on 24 December | Hard to see what is active | Open |
 | KI-16 | Three dependency updates wait: TypeScript 7 ([PR 6](https://github.com/WB-DevWorld/Tool-Tracker/pull/6)) and Node 26 ([39](https://github.com/WB-DevWorld/Tool-Tracker/pull/39), [40](https://github.com/WB-DevWorld/Tool-Tracker/pull/40)) fail CI | Major updates pile up | Open. Nine others merged on 24 December |
 | KI-25 | The API's health check answers without testing the database | A broken database connection can look healthy | Fixed on 25 December: `/api/v2/health` asks the database and answers 503 when it can't. The containers keep the plain check |
-| KI-26 | Logs stay on each server. Nothing collects them, and the `requestId` in an error is not logged. A phone alarm for the live site is ready in `deploy/alarm` and starts with the first production install | A fault that isn't an outage may be noticed by people before us | Open |
+| KI-26 | Logs stay on each server. Nothing collects them. A phone alarm for the live site is ready in `deploy/alarm` and starts with the first production install | A fault that isn't an outage may be noticed by people before us | Partly fixed on 28 December: failures are kept under the number people see ([how to look one up](../operations/OPERATIONS.md#find-an-error-by-its-number)). Nothing sends a message about them yet, and errors inside the browser are not recorded |
 
 ## Old parts still carried
 
@@ -71,5 +71,6 @@ This is a public page. Security gaps are described by effect only; give details 
 | --- | --- | --- |
 | KI-29 | If a release's database migration failed, `deploy.sh` left no version running and could not go back by itself | Repaired on 26 December ([L-046](LESSONS_LEARNED.md#l-046-rehearse-the-release-whose-migration-fails)): both scripts run the migrations first and stop there if they fail. Rehearsed with the real images. Staging's server uses it since 27 December |
 | KI-30 | A started AccessLobby sign-in is remembered for 30 minutes, exactly as long as the link in AccessLobby's email works. Someone who uses the link in its last minutes comes back too late and must start again | Open; R-24 |
+| KI-31 | "Today" is not the same everywhere. The server uses the workspace's time zone for payments, the payment form uses the device's, and fill from text uses UTC. Around midnight, someone in another time zone can be offered a payment date that the server refuses. Read in the code, not tried | Open; R-26 |
 | KI-28 | After a restore, members removed, links closed and data deleted since the backup are back. Nothing outside the database records them, so if it is lost they must be checked by hand | Open. [Steps by hand](../BACKUP-RESTORE.md#what-a-restore-brings-back); R-20 |
-| KI-27 | A person cannot delete their account in the app. Workspaces, assignments and history they leave behind need a rule first | Open. The rule is the owner's decision |
+| KI-27 | A person could not delete their account in the app | Built on 28 December ([what goes and what stays](../security/SECURITY_AND_PRIVACY.md#deleting-an-account)). People can ask; removing stays off until the owner confirms the rule |

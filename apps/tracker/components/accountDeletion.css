@@ -1,0 +1,50 @@
+.ad-settings {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  min-width: 0;
+  margin: 20px 0 8px;
+  padding: 0;
+  border: none;
+}
+.ad-settings legend {
+  padding: 0;
+  margin-bottom: 9px;
+  font-weight: 550;
+  font-size: 0.9rem;
+}
+.ad-settings p,
+.ad-settings ul,
+.ad-notice p {
+  margin: 0;
+}
+.ad-settings ul {
+  display: grid;
+  gap: 6px;
+  padding-left: 20px;
+}
+.ad-settings > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ad-settings .btn,
+.ad-notice .btn {
+  min-height: 44px;
+}
+.ad-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  margin-bottom: 20px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: var(--bluewash);
+}
+.ad-notice p {
+  flex: 1 1 260px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

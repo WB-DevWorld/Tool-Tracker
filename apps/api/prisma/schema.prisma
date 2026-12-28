@@ -228,6 +228,25 @@ model Verification {
   @@map("verification")
 }
 
+// A person's wish to have their account deleted (src/accounts). They can
+// withdraw it, which deletes the row, until the account is removed. The row
+// then stays as proof, with nothing but an ID that belongs to nobody.
+model AccountDeletion {
+  // Scalar user ID: it outlives the account.
+  userId       String    @id
+  requestedAt  DateTime  @default(now())
+  // Fixed when they ask, so a later change of the waiting period can't
+  // shorten it.
+  removeAfter  DateTime
+  removedAt    DateTime?
+  // Workspaces nobody is in any more. They go once their files are gone.
+  workspaceIds String[]  @default([]) @db.Uuid
+  finishedAt   DateTime?
+
+  @@index([finishedAt, removeAfter])
+  @@map("account_deletions")
+}
+
 // Tracker v2 (/api/v2): workspace-scoped data for the v0.3 frontend. These
 // tables are separate from the v1 catalog, which keeps working unchanged.
 
@@ -366,6 +385,12 @@ model WorkspaceSubscription {
   renewal        DateTime              @db.Date
   // Day of month the schedule keeps after a short month.
   anchorDay      Int
+  // The last day to cancel before the next renewal. It moves with the renewal
+  // date and keeps the same notice.
+  cancelBy       DateTime?             @db.Date
+  trialEnds      DateTime?             @db.Date
+  // Whether the vendor renews it without asking. Null: not known.
+  autoRenew      Boolean?
   plan           String                @db.VarChar(160)
   seats          Int
   // Who is responsible, and which branch it belongs to (null: none).
@@ -384,6 +409,9 @@ model WorkspaceSubscription {
   @@index([workspaceId, updatedAt, id])
   @@index([workspaceId, name, id])
   @@index([workspaceId, renewal])
+  @@index([renewal])
+  @@index([cancelBy])
+  @@index([trialEnds])
   @@index([toolId])
   @@map("workspace_subscriptions")
 }
@@ -425,6 +453,8 @@ model SubscriptionPayment {
   createdAt      DateTime              @default(now())
 
   @@unique([subscriptionId, actorId, idempotencyKey])
+  // The index leaves out 0, which versions before 28 December 2026 may write.
+  @@unique([subscriptionId, sequence])
   @@index([subscriptionId, createdAt, id])
   @@map("subscription_payments")
 }
@@ -626,6 +656,10 @@ model WorkspaceRecord {
   followUp        Json?
   // Follow-up progress kept beside an approved record's signed content.
   progress        Json?
+  // When it is next due, worked out by the reminder job so that it reads only
+  // what is due. True for revision dueRevision; any later edit makes it stale.
+  dueOn           DateTime?         @db.Date
+  dueRevision     Int?
   // Completed rounds of a repeating record, oldest first.
   occurrences     Json              @default("[]")
   // The tool, subscription or record this one was logged against.
@@ -654,6 +688,7 @@ model WorkspaceRecord {
   @@index([workspaceId, updatedAt, id])
   @@index([workspaceId, assigneeId])
   @@index([workspaceId, review])
+  @@index([dueOn])
   @@map("workspace_records")
 }
 
@@ -883,4 +918,24 @@ model WorkspaceAttachment {
   @@index([workspaceId, targetKind, targetId])
   @@index([removedAt])
   @@map("workspace_attachments")
+}
+
+// A failure of the app, found by the number the person was shown. It names no
+// person, workspace or address, and nothing anyone typed (src/errors/errors.ts).
+model ErrorLog {
+  id     String   @id @default(uuid()) @db.Uuid
+  number String   @db.VarChar(11)
+  at     DateTime
+  status Int
+  code   String
+  method String
+  // The route's pattern, such as /api/v2/workspaces/:workspaceId.
+  route  String
+  // The kinds of the error and its causes, never their messages.
+  kind   String
+  places String[]
+
+  @@index([number])
+  @@index([at])
+  @@map("error_logs")
 }

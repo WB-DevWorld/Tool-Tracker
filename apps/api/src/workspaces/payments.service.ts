@@ -27,7 +27,7 @@ import {
 import { canSee, checkChange } from './access.js';
 import { recordActivity } from './activity.js';
 import { Problem, type ProblemField } from './problem.js';
-import { nextDue } from './schedule.js';
+import { moveCancelBy, nextDue } from './schedule.js';
 import { calendarDate, currencyDigits } from './subscriptions.service.js';
 import { WorkspacesService } from './workspaces.service.js';
 
@@ -156,10 +156,14 @@ function checkMoney(value: MoneyInput, pointer: string): ProblemField[] {
   return [];
 }
 
-function paymentData(input: PaymentInput, pointer = '') {
+// A ledger holds one currency, the subscription's: its lines are added up.
+function paymentData(input: PaymentInput, currency: string, pointer = '') {
   const date = calendarDate(input.date);
   const errors = [
     ...checkMoney(input.amount, `${pointer}/amount`),
+    ...(input.amount.currency === currency
+      ? []
+      : [{ pointer: `${pointer}/amount/currency`, code: 'otherCurrency' }]),
     ...(date ? [] : [{ pointer: `${pointer}/date`, code: 'invalidDate' }]),
   ];
   if (errors.length || !date) throw invalid(errors);
@@ -318,8 +322,8 @@ export class PaymentsService {
     input: PaymentInput,
   ) {
     await this.treasurer(workspaceId, userId);
-    await this.subscription(workspaceId, subscriptionId);
-    const data = paymentData(input);
+    const { currency } = await this.subscription(workspaceId, subscriptionId);
+    const data = paymentData(input, currency);
     const requestHash = digest([
       'payment',
       { ...data, amount: data.amount.toString() },
@@ -411,7 +415,15 @@ export class PaymentsService {
           );
           await tx.workspaceSubscription.update({
             where: { id: subscriptionId },
-            data: { renewal: restore.renewal, anchorDay: restore.anchorDay },
+            data: {
+              renewal: restore.renewal,
+              anchorDay: restore.anchorDay,
+              cancelBy: moveCancelBy(
+                plan.cancelBy,
+                plan.renewal,
+                restore.renewal,
+              ),
+            },
           });
         }
         await recordActivity(tx, workspaceId, userId, 'payment.reversed', {
@@ -476,7 +488,7 @@ export class PaymentsService {
     if (!expectedDue)
       throw invalid([{ pointer: '/expectedDue', code: 'invalidDate' }]);
     const payment = input.payment
-      ? paymentData(input.payment, '/payment')
+      ? paymentData(input.payment, subscription.currency, '/payment')
       : undefined;
     const requestHash = digest([
       'renewal',
@@ -518,6 +530,7 @@ export class PaymentsService {
       return await this.prisma.$transaction(async (tx) => {
         await this.claim(tx, workspaceId, subscriptionId, revision, {
           renewal: next,
+          cancelBy: moveCancelBy(subscription.cancelBy, due, next),
         });
         await recordActivity(tx, workspaceId, userId, 'renewal.confirmed', {
           kind: 'subscription',
@@ -531,6 +544,7 @@ export class PaymentsService {
               subscriptionId,
               actorId: userId,
               requestHash,
+              sequence: await nextSequence(tx, subscriptionId),
             },
           });
           paymentId = created.id;
@@ -546,7 +560,8 @@ export class PaymentsService {
             !existing ||
             existing.reversesId ||
             existing.reversedBy ||
-            existing.renewal
+            existing.renewal ||
+            existing.currency !== subscription.currency
           )
             throw invalid([
               { pointer: '/existingPaymentId', code: 'unavailablePayment' },
@@ -651,7 +666,10 @@ export class PaymentsService {
       if (nextRenewal.getTime() !== plan.renewal.getTime())
         await tx.workspaceSubscription.update({
           where: { id: subscriptionId },
-          data: { renewal: nextRenewal },
+          data: {
+            renewal: nextRenewal,
+            cancelBy: moveCancelBy(plan.cancelBy, plan.renewal, nextRenewal),
+          },
         });
       await recordActivity(
         tx,

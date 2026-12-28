@@ -14,9 +14,11 @@ Take the first unfinished item after confirming it still applies. One PR at a ti
 - [x] `/api/v2` collections follow the owner's 17 December rule (2026-12-24): only the owner edits, deletes or removes items, with separate switches for "others can add" and comments (KI-01).
 - [x] Read-only share links for collections under `/api/v2`, on in real-user builds (2026-12-22).
 - [x] Attachments (2026-12-23): files on tools, subscriptions, records and payments, kept in DonLoft. Off until Tool Tracker is registered as a service there (`docs/ATTACHMENTS.md`).
+- [ ] Switch removing accounts on, once the owner confirms the waiting period and [what goes and what stays](../security/SECURITY_AND_PRIVACY.md#deleting-an-account). **owner**
 - [ ] Turn attachments on in staging: register, approve and connect the service, then set its ID and key. **owner**
 - [ ] File shares, file fields in templates, and files in backups.
 - [x] [Storage report](../../deploy/storage-report/README.md) for shared servers, with tests for the owner's eight safety points (2026-12-24). It removes nothing.
+- [ ] Download staging's images from GitHub instead of building them on the server: [three steps](../../deploy/staging-server/README.md#download-the-images-instead-of-building-them). **owner** for the first two
 - [ ] Install the storage report on staging, then production. The first run is by hand, at an hour agreed with the other teams. **owner**
 - [x] `deploy/staging-server/deploy.sh` no longer clears build cache that other projects share (2026-12-24). The new script was installed on the server on 27 December.
 - [ ] Keep our promises to the other teams on the shared servers, with dates: [Shared servers](../operations/SHARED-SERVERS.md#what-tool-tracker-promised).
@@ -33,6 +35,8 @@ Take the first unfinished item after confirming it still applies. One PR at a ti
 - [x] Backup and restore in real-user builds (2026-12-22). Restoring on the server moves items missing from the backup to Trash and keeps payment and approval history, which can't be undone.
 - [x] Calendar, in-app reminders and reporting in real-user builds (2026-12-22): they read follow-ups that the server keeps (date, repeat, lead time, snooze), so nothing stays only in the browser.
 - [x] Email reminders (2026-12-22): each person turns them on and picks days (at most 5 before the due date and 3 after) for everything they are responsible for, and can choose no emails or other days for any one reminder. Sent over SMTP once `SMTP_HOST` and `MAIL_FROM` are set; off until then.
+- [x] Last day to cancel, trial end and automatic renewal on subscriptions, with reminders that count from the last day to cancel, and a reminder job that reads only what is due (2026-12-28).
+- [x] One question on the first screen, short forms for subscriptions, expenses and tools, and new expenses that start as Complete (2026-12-28).
 - [x] Fill from text (2026-12-23): paste a receipt, invoice or email and AI fills in the add form for tools and subscriptions. Off until `ANTHROPIC_API_KEY` is set.
 - [ ] Turn Fill from text on in staging: the owner agreed on 24 December. Staging takes the key through `set-ai-key.sh`; then try it with real receipts. **owner** (create the key with a spend limit and add it)
 - [ ] Fill from text on production. **owner** (separate approval, after it has worked on staging)

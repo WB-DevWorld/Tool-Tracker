@@ -9,6 +9,9 @@ import { contentType, parseRange } from './preview.mjs'
 
 const root = fileURLToPath(new URL('../out/', import.meta.url))
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex')
+// The sample pictures and film (2.4 MB) belong to the demonstration. People
+// with real accounts never see them, so their phones don't download them.
+const samples = (process.env.NEXT_PUBLIC_TRACKER_STORE ?? '').trim().toLowerCase() !== 'server'
 const files = {}
 async function scan(directory = '') {
   const entries = await readdir(join(root, directory), { withFileTypes: true })
@@ -16,7 +19,7 @@ async function scan(directory = '') {
     const path = directory + '/' + entry.name
     if (
       entry.isDirectory() &&
-      (path === '/samples' ||
+      ((samples && path === '/samples') ||
         path === '/brands' ||
         path === '/_next' ||
         path === '/_next/static' ||
@@ -79,9 +82,10 @@ for (const ext of ['js', 'css'])
     Object.keys(files).some((p) => p.startsWith('/_next/static/') && p.endsWith('.' + ext)),
     'Missing ' + ext + ' bundles',
   )
-assert.ok(
+assert.equal(
   Object.keys(files).some((p) => p.startsWith('/samples/')),
-  'Missing sample assets',
+  samples,
+  'Sample assets belong to the demonstration, and only there',
 )
 
 // Do not force existing tabs onto a different set of chunks mid-session.

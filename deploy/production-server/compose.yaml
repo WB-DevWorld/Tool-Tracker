@@ -71,6 +71,10 @@ services:
       ACCESSLOBBY_WEB: https://app.accesslobby.com
       # "off" leaves AccessLobby as the only way in.
       PASSWORD_SIGN_IN: ${PASSWORD_SIGN_IN:-}
+      # People can ask for their account to be deleted, and wait this many days
+      # (30 when empty). Nothing is removed until ACCOUNT_REMOVAL is "on".
+      ACCOUNT_DELETION_DAYS: ${ACCOUNT_DELETION_DAYS:-}
+      ACCOUNT_REMOVAL: ${ACCOUNT_REMOVAL:-}
       # Optional: file attachments stay off until the app's ID and key are set.
       # See docs/ATTACHMENTS.md.
       # DonLoft has no production service yet, so its address is empty too.
@@ -106,6 +110,9 @@ services:
       # Proxies in front that record the visitor's address: 1 for Traefik
       # alone, 2 when a CDN proxies the domain as well.
       TRUST_PROXY: ${TRUST_PROXY:-1}
+      # Optional: "on" lets search engines list the public pages, once their
+      # wording is approved. See docs/PUBLIC-PAGES.md.
+      SEARCH_ENGINES: ${SEARCH_ENGINES:-}
     expose: ["3000"]
     depends_on:
       api:

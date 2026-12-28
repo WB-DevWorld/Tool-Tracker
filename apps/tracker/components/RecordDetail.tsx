@@ -235,6 +235,30 @@ export function RecordDetail({
               {calendar(row.renewal)} {row.status === 'Active' ? ' · ' + relative(row.renewal) : ''}
             </b>
           </div>
+          {row.cancelBy && (
+            <div className="metric">
+              Last day to cancel
+              <b>
+                {calendar(row.cancelBy)}
+                {row.status === 'Active' &&
+                  ' · ' + (row.cancelBy < day() ? 'Passed' : relative(row.cancelBy))}
+              </b>
+            </div>
+          )}
+          {row.trialEnds && (
+            <div className="metric">
+              {row.trialEnds < day() ? 'Trial ended' : 'Trial ends'}
+              <b>
+                {calendar(row.trialEnds)}
+                {row.status === 'Active' && row.trialEnds >= day() && ' · ' + relative(row.trialEnds)}
+              </b>
+            </div>
+          )}
+          {row.autoRenew !== undefined && (
+            <div className="metric">
+              Renews automatically<b>{row.autoRenew ? 'Yes' : 'No'}</b>
+            </div>
+          )}
           {row.status === 'Active' && (
             <EmailChoiceSection target={{ id: row.id, kind: 'subscription', workspace: row.workspace }} />
           )}

@@ -66,6 +66,37 @@ export function owns(
   );
 }
 
+// `shown` holds the ids of the items this member can see.
+export function collectionBody(
+  row: Row,
+  isOwner: boolean,
+  shown: ReadonlySet<string>,
+) {
+  return {
+    id: row.id,
+    // The id the creating page gave it, so links to it keep working.
+    key: row.idempotencyKey,
+    name: row.name,
+    color: row.color,
+    listed: row.listed,
+    allowContributions: row.allowContributions,
+    commentsEnabled: row.commentsEnabled,
+    isOwner,
+    // Only the owner sees its link.
+    ...(isOwner && row.shareToken ? { shareToken: row.shareToken } : {}),
+    revision: row.revision,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+    items: row.items
+      .filter((i) => shown.has(i.targetId))
+      .map((i) => ({
+        kind: kindFromDb[i.targetKind],
+        id: i.targetId,
+        ...(i.contributedBy ? { contributedBy: i.contributedBy } : {}),
+      })),
+  };
+}
+
 const visibleTo = (member: Member, collection: { listed: boolean }) =>
   member.role === WorkspaceRole.SUPERVISOR || collection.listed;
 
@@ -156,31 +187,11 @@ export class CollectionsService {
     row: Row,
     supervisors: ReadonlySet<string>,
   ) {
-    const shown = await this.visible(member, workspaceId, row.items);
-    const isOwner = owns(member, row, supervisors);
-    return {
-      id: row.id,
-      // The id the creating page gave it, so links to it keep working.
-      key: row.idempotencyKey,
-      name: row.name,
-      color: row.color,
-      listed: row.listed,
-      allowContributions: row.allowContributions,
-      commentsEnabled: row.commentsEnabled,
-      isOwner,
-      // Only the owner sees its link.
-      ...(isOwner && row.shareToken ? { shareToken: row.shareToken } : {}),
-      revision: row.revision,
-      createdAt: row.createdAt.toISOString(),
-      updatedAt: row.updatedAt.toISOString(),
-      items: row.items
-        .filter((i) => shown.has(i.targetId))
-        .map((i) => ({
-          kind: kindFromDb[i.targetKind],
-          id: i.targetId,
-          ...(i.contributedBy ? { contributedBy: i.contributedBy } : {}),
-        })),
-    };
+    return collectionBody(
+      row,
+      owns(member, row, supervisors),
+      await this.visible(member, workspaceId, row.items),
+    );
   }
 
   // Stops anyone but the collection's owner.

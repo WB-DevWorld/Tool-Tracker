@@ -2,7 +2,15 @@
 import { enabled } from '../lib/features'
 import { useUnsavedGuard } from './useUnsavedGuard'
 
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+  type RefObject,
+} from 'react'
 import { Check, FilePlus2, Paperclip, X } from 'lucide-react'
 import { bytes, current, id, MAX_FILE, type Item, type Workspace } from '../lib/types'
 import {
@@ -21,11 +29,13 @@ import {
 import { Modal, Icon } from './Kit'
 import { RecordFields, starterTemplates, validateRecord } from './RecordFields'
 import './editor.css'
-import { PlanTerms } from './Finance'
+import { AmountType, PlanTerms } from './Finance'
+import { DeadlineFields } from './DeadlineFields'
+import { readDeadlines } from '../lib/deadlines'
 import { startingValues, validateExpenseEdit } from '../lib/obligations'
-import { readTerms } from '../lib/finance'
+import { readTerms, type AmountBasis } from '../lib/finance'
 import { ScheduleEditor } from './Calendar'
-import { readSchedule } from '../lib/schedule'
+import { intervalOf, intervals, readSchedule, scheduleOf, type Schedule } from '../lib/schedule'
 import { TeamFields } from './Team'
 import { departments } from '../lib/views'
 import { checkConflict, conflictCopy } from '../lib/workspace'
@@ -49,6 +59,33 @@ type Props = {
   parent?: Entry
   // The currency a new expense starts in.
   currency?: Money
+  // What the person already typed on the first screen.
+  initialName?: string
+}
+
+// The fields of an expense that are asked first.
+const COST = ['currency', 'amount', 'upper']
+
+// The rest of a form that asks a few things first. The fields stay in the form
+// while it is closed, so they are saved either way.
+function Rest({
+  folded,
+  open,
+  box,
+  children,
+}: {
+  folded: boolean
+  open: boolean
+  box: RefObject<HTMLDetailsElement | null>
+  children: ReactNode
+}) {
+  if (!folded) return children
+  return (
+    <details className="ed-full ed-more" open={open} ref={box}>
+      <summary>More details</summary>
+      <div className="ed-grid">{children}</div>
+    </details>
+  )
 }
 
 function SuggestedText({
@@ -211,6 +248,7 @@ export default function Editor({
   close,
   collection,
   currency = 'GHS',
+  initialName = '',
 }: Props) {
   const [entry] = useState(incoming)
   const [conflict, setConflict] = useState(false)
@@ -233,7 +271,7 @@ export default function Editor({
   const nameInput = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [name, setName] = useState(initial?.name ?? '')
+  const [name, setName] = useState(initial?.name ?? initialName)
   const [category, setCategory] = useState(
     initial?.category ?? useTemplate?.name ?? initialCategory ?? '',
   )
@@ -248,6 +286,26 @@ export default function Editor({
   const [toolId, setToolId] = useState(subscription?.toolId ?? linkTool?.id ?? '')
   const [template, setTemplate] = useState<Template | undefined>(record?.template ?? useTemplate)
   const expense = kind === 'record' && !!Object.keys(startingValues(template, currency)).length
+  // A form asks a few things first and folds the rest, except for records made
+  // from a person's own template. Decided once, so nothing moves while typing.
+  const [folded] = useState(kind !== 'record' || expense)
+  const rest = useRef<HTMLDetailsElement>(null)
+  const unfold = () => {
+    if (rest.current) rest.current.open = true
+  }
+  const [basis, setBasis] = useState<AmountBasis>(subscription?.basis ?? 'Exact')
+  // How often an expense comes back is asked beside its due date, once it has one.
+  const [chosenRepeat, setRepeat] = useState<Schedule['repeat']>()
+  const asksFirst =
+    folded &&
+    expense &&
+    !!template?.fields.some((f) => f.id === 'due' && f.kind === 'date') &&
+    !template.fields.some((f) => f.id === 'interval')
+  const repeat =
+    chosenRepeat ??
+    (record && record.template.id === template?.id
+      ? scheduleOf(record).repeat
+      : intervalOf({}, template))
   const noun = expense ? 'expense' : kind
   const heading = (entry ? 'Edit ' : kind === 'record' ? 'New ' : 'Add ') + noun
   const [values, setValues] = useState<Values>(
@@ -264,9 +322,10 @@ export default function Editor({
           }
         : startingValues(useTemplate, currency)),
   )
-  const [status, setStatus] = useState<Entry['status']>(
-    entry?.status ?? (kind === 'record' ? 'Draft' : 'Active'),
-  )
+  const asksRepeat = asksFirst && !!values.due
+  // A new expense counts at once: a draft has no reminder and can't be paid.
+  const [chosenStatus, setStatus] = useState<Entry['status'] | undefined>(entry?.status)
+  const status = chosenStatus ?? (kind !== 'record' ? 'Active' : expense ? 'Complete' : 'Draft')
   const tools = catalog.entries.filter(
     (x): x is Tool => x.kind === 'tool' && !x.deleted && x.workspace === workspace,
   )
@@ -325,13 +384,17 @@ export default function Editor({
       fields: { ...now, ...fields },
       drafted: { ...prefill.drafted, ...fields },
     })
+    // What was filled in is there to be checked, so show it.
+    if (['plan', 'seats', 'category'].some((key) => key in fields)) unfold()
     mark(true)
     return result
   }
 
   useEffect(() => {
-    nameInput.current?.focus()
-  }, [])
+    // Someone who has typed the name goes on with the cost.
+    const cost = initialName && form.current?.querySelector<HTMLElement>('[name="cost"]')
+    ;(cost || nameInput.current)?.focus()
+  }, [initialName])
 
   function link(key: string) {
     const old = tools.find((x) => x.id === toolId)
@@ -341,6 +404,16 @@ export default function Editor({
     if (!name.trim() || name === old?.name) setName(next.name)
     if (!category.trim() || category === old?.category) setCategory(next.category)
     if (!department.trim() || department === old?.department) setDepartment(next.department)
+  }
+
+  // The questions about an expense that come first.
+  const first = {
+    previewOnly: true,
+    workspace,
+    templates,
+    template,
+    values,
+    onChange: (_: Template, v: Values) => setValues(v),
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -358,6 +431,7 @@ export default function Editor({
     }
     if (entry && !copy && !canEdit(catalog, incoming))
       return setError('Your access changed. Close and reopen this entry.')
+    let saving = false
     const data = new FormData(event.currentTarget)
     const field = (key: string) => String(data.get(key) ?? '').trim()
     try {
@@ -419,7 +493,7 @@ export default function Editor({
         const seats = Number(field('seats'))
         const cost = Number(field('cost'))
         if (!Number.isSafeInteger(seats) || seats < 1)
-          return setError('Enter a whole number of seats, starting at 1.')
+          throw new Error('Enter a whole number of seats, starting at 1.')
         if (
           !field('cost') ||
           !Number.isFinite(cost) ||
@@ -445,10 +519,15 @@ export default function Editor({
               : Number(renewal.slice(-2)),
           payments: subscription?.payments ?? [],
           ...readTerms(data, cost, subscription),
+          ...readDeadlines(data, renewal),
         }
       } else {
         const problem = validateRecord(template, values, status === 'Complete')
-        if (problem || !template) return setError(problem || 'Choose a template or create one.')
+        if (folded && problem === 'Amount is required.')
+          return setError(
+            'Enter the amount. If you don’t know it yet, open More details and choose Unknown as the amount type.',
+          )
+        if (problem || !template) throw new Error(problem || 'Choose a template or create one.')
         const followup = readSchedule(data, template, values, record)
         const schedule = followup.schedule
         if (
@@ -458,7 +537,7 @@ export default function Editor({
           schedule.repeat !== 'Once' &&
           !schedule.date
         )
-          return setError('Choose a due date for this recurring record or turn off its follow-up.')
+          throw new Error('Choose a due date for this recurring record or turn off its follow-up.')
         next = {
           ...common,
           kind,
@@ -472,9 +551,12 @@ export default function Editor({
         if (record && !copy) validateExpenseEdit(record, next)
       }
       setBusy(true)
+      saving = true
       await save(copy ? conflictCopy(next) : next, uploads)
     } catch (reason) {
       setBusy(false)
+      // What needs attention may be in the folded part.
+      if (!saving) unfold()
       setError(reason instanceof Error ? reason.message : 'Could not save this item. Try again.')
     }
   }
@@ -486,6 +568,10 @@ export default function Editor({
         onSubmit={submit}
         aria-busy={busy}
         onChangeCapture={() => mark(true)}
+        // A browser can't point at a field that is folded away.
+        onInvalidCapture={(e) => {
+          if (rest.current?.contains(e.target as Node)) unfold()
+        }}
         onClickCapture={(e) => {
           if (
             (e.target as Element).closest('button[type="button"]') &&
@@ -499,23 +585,7 @@ export default function Editor({
             <FillFromText kind={kind} workspace={workspace} apply={applyDraft} />
           )}
           <fieldset disabled={busy} className="ed-grid">
-            {kind === 'subscription' && (
-              <label className="label ed-full">
-                Linked tool
-                <select className="input" value={toolId} onChange={(e) => link(e.target.value)}>
-                  <option value="">No linked tool</option>
-                  {toolId && !tools.some((t) => t.id === toolId) && (
-                    <option value={toolId}>Unavailable tool</option>
-                  )}
-                  {tools.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-            <label className="label">
+            <label className={'label' + (folded ? ' ed-full' : '')}>
               {kind === 'tool'
                 ? 'Tool name'
                 : kind === 'subscription'
@@ -530,25 +600,14 @@ export default function Editor({
                 maxLength={160}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder={expense ? 'e.g. Office rent' : kind === 'record' ? 'e.g. Laptop inspection' : 'e.g. Figma'}
+                placeholder={
+                  expense
+                    ? 'e.g. Office rent'
+                    : kind === 'record'
+                      ? 'e.g. Laptop inspection'
+                      : 'e.g. Figma'
+                }
               />
-            </label>
-            <label className="label">
-              Status
-              <select
-                className="input"
-                value={status}
-                onChange={(e) => setStatus(e.target.value as Entry['status'])}
-              >
-                {(kind === 'tool'
-                  ? ['Active', 'Inactive']
-                  : kind === 'subscription'
-                    ? ['Active', 'Paused', 'Cancelled']
-                    : ['Draft', 'Complete']
-                ).map((s) => (
-                  <option key={s}>{s}</option>
-                ))}
-              </select>
             </label>
             {kind === 'tool' && (
               <>
@@ -583,33 +642,9 @@ export default function Editor({
             )}
             {kind === 'subscription' && (
               <>
-                <label className="label">
-                  Plan
-                  <input
-                    className="input"
-                    name="plan"
-                    key={prefill.round}
-                    maxLength={100}
-                    defaultValue={prefill.fields.plan ?? subscription?.plan}
-                    placeholder="e.g. Professional"
-                  />
-                </label>
-                <label className="label">
-                  Seats
-                  <input
-                    className="input"
-                    name="seats"
-                    key={prefill.round}
-                    type="number"
-                    inputMode="numeric"
-                    required
-                    min={1}
-                    step={1}
-                    defaultValue={prefill.fields.seats ?? subscription?.seats ?? 1}
-                  />
-                </label>
                 <PlanTerms
                   key={prefill.terms}
+                  basis={basis}
                   initial={subscription}
                   amount={prefill.terms ? prefill.fields.amount : undefined}
                   money={prefill.terms ? (prefill.fields.currency as Money) : undefined}
@@ -647,149 +682,251 @@ export default function Editor({
                 </label>
               </>
             )}
-            <SuggestedText
-              label="Category"
-              value={category}
-              change={setCategory}
-              options={[
-                ...catalog.entries.map((x) => x.category),
-                'AI',
-                'Business',
-                'E-commerce',
-                'Other',
-                'Design',
-                'Development',
-                'Communication',
-                'Productivity',
-                'Finance',
-                'Operations',
-              ]}
-            />
-            <SuggestedText
-              label="Departments · comma separated"
-              value={department}
-              change={setDepartment}
-              options={[
-                ...catalog.entries.flatMap((x) => departments(x)),
-                'Design',
-                'Engineering',
-                'Marketing',
-                'Operations',
-                'Finance',
-                'Sales',
-              ]}
-            />
-            <TeamFields initial={initial} catalog={catalog} />
-            {kind === 'record' && (
-              <div className="ed-full">
-                {parent && <p className="ed-hint">Linked to {parent.name}</p>}
-                <RecordFields
-                  allowPublish={roleOf(catalog) === 'Supervisor'}
-                  workspace={workspace}
-                  entries={catalog.entries.filter((x) => !x.deleted && x.id !== entry?.id)}
-                  files={files}
-                  templates={templates.length ? templates : starterTemplates(workspace)}
-                  template={template}
-                  values={values}
-                  onChange={(t: Template, v: Values) => {
-                    if (t.name !== template?.name && (!category.trim() || category === template?.name))
-                      setCategory(t.name)
-                    const chosen = !entry && t.id !== template?.id && !Object.keys(v).length
-                    setTemplate(t)
-                    setValues(chosen ? startingValues(t, currency) : v)
-                  }}
-                />
-                {template && (
-                  <ScheduleEditor
-                    key={template.id}
+            {linkTool && !entry && <p className="ed-full ed-hint">Linked to {linkTool.name}</p>}
+            {asksFirst && (
+              <>
+                <div className="ed-full ed-cost">
+                  <RecordFields {...first} shows={(field) => COST.includes(field)} />
+                </div>
+                <div className="ed-due">
+                  <RecordFields {...first} shows={(field) => field === 'due'} />
+                </div>
+                {asksRepeat ? (
+                  <label className="label">
+                    Repeat
+                    <select
+                      className="input"
+                      name="scRepeat"
+                      value={repeat}
+                      onChange={(e) => setRepeat(e.target.value as Schedule['repeat'])}
+                    >
+                      {intervals.map((x) => (
+                        <option value={x} key={x}>
+                          {x === 'Month end' ? 'Last day of every month' : x}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ) : (
+                  <p className="ed-aside">Add a due date to be reminded before it.</p>
+                )}
+              </>
+            )}
+            <Rest folded={folded} open={!!entry} box={rest}>
+              {kind === 'subscription' && (
+                <>
+                  <DeadlineFields initial={subscription} />
+                  <label className="label">
+                    Plan
+                    <input
+                      className="input"
+                      name="plan"
+                      key={prefill.round}
+                      maxLength={100}
+                      defaultValue={prefill.fields.plan ?? subscription?.plan}
+                      placeholder="e.g. Professional"
+                    />
+                  </label>
+                  <label className="label">
+                    Seats
+                    <input
+                      className="input"
+                      name="seats"
+                      key={prefill.round}
+                      type="number"
+                      inputMode="numeric"
+                      required
+                      min={1}
+                      step={1}
+                      defaultValue={prefill.fields.seats ?? subscription?.seats ?? 1}
+                    />
+                  </label>
+                  <AmountType value={basis} change={setBasis} />
+                </>
+              )}
+              {kind === 'subscription' && (
+                <label className="label ed-full">
+                  Linked tool
+                  <select className="input" value={toolId} onChange={(e) => link(e.target.value)}>
+                    <option value="">No linked tool</option>
+                    {toolId && !tools.some((t) => t.id === toolId) && (
+                      <option value={toolId}>Unavailable tool</option>
+                    )}
+                    {tools.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              <label className="label">
+                Status
+                <select
+                  className="input"
+                  value={status}
+                  onChange={(e) => setStatus(e.target.value as Entry['status'])}
+                >
+                  {(kind === 'tool'
+                    ? ['Active', 'Inactive']
+                    : kind === 'subscription'
+                      ? ['Active', 'Paused', 'Cancelled']
+                      : ['Draft', 'Complete']
+                  ).map((s) => (
+                    <option key={s}>{s}</option>
+                  ))}
+                </select>
+              </label>
+              <SuggestedText
+                label="Category"
+                value={category}
+                change={setCategory}
+                options={[
+                  ...catalog.entries.map((x) => x.category),
+                  'AI',
+                  'Business',
+                  'E-commerce',
+                  'Other',
+                  'Design',
+                  'Development',
+                  'Communication',
+                  'Productivity',
+                  'Finance',
+                  'Operations',
+                ]}
+              />
+              <SuggestedText
+                label="Departments · comma separated"
+                value={department}
+                change={setDepartment}
+                options={[
+                  ...catalog.entries.flatMap((x) => departments(x)),
+                  'Design',
+                  'Engineering',
+                  'Marketing',
+                  'Operations',
+                  'Finance',
+                  'Sales',
+                ]}
+              />
+              <TeamFields initial={initial} catalog={catalog} />
+              {kind === 'record' && (
+                <div className="ed-full">
+                  {parent && <p className="ed-hint">Linked to {parent.name}</p>}
+                  <RecordFields
+                    shows={asksFirst ? (field) => field !== 'due' && !COST.includes(field) : undefined}
+                    allowPublish={roleOf(catalog) === 'Supervisor'}
+                    workspace={workspace}
+                    entries={catalog.entries.filter((x) => !x.deleted && x.id !== entry?.id)}
+                    files={files}
+                    templates={templates.length ? templates : starterTemplates(workspace)}
                     template={template}
                     values={values}
-                    initial={record}
+                    onChange={(t: Template, v: Values) => {
+                      if (t.name !== template?.name && (!category.trim() || category === template?.name))
+                        setCategory(t.name)
+                      const chosen = !entry && t.id !== template?.id && !Object.keys(v).length
+                      setTemplate(t)
+                      setValues(chosen ? startingValues(t, currency) : v)
+                    }}
                   />
-                )}
-              </div>
-            )}
-            <label className="label ed-full">
-              {kind === 'record' ? 'Additional notes' : 'Notes'}
-              <textarea
-                className="input"
-                name="description"
-                rows={2}
-                maxLength={2000}
-                defaultValue={entry?.description}
-                placeholder="Add a short note"
-              />
-            </label>
-            {roleOf(catalog) === 'Supervisor' && groups.length > 0 && (
-              <fieldset className="ed-full ed-section">
-                <legend>Collections</legend>
-                <div className="ed-groups">
-                  {groups.map((group) => {
-                    const checked = collections.includes(group.id)
-                    return (
-                      <button
-                        key={group.id}
-                        type="button"
-                        aria-pressed={checked}
-                        disabled={fixed(group)}
-                        title={fixed(group) ? 'Only the collection’s owner can remove items' : undefined}
-                        onClick={() =>
-                          setCollections(
-                            checked
-                              ? collections.filter((k) => k !== group.id)
-                              : [...collections, group.id],
+                  {template && (
+                    <ScheduleEditor
+                      key={template.id}
+                      template={template}
+                      values={values}
+                      initial={record}
+                      start={asksFirst && !record ? 'Once' : undefined}
+                      asked={asksRepeat ? repeat : undefined}
+                    />
+                  )}
+                </div>
+              )}
+              <label className="label ed-full">
+                {kind === 'record' ? 'Additional notes' : 'Notes'}
+                <textarea
+                  className="input"
+                  name="description"
+                  rows={2}
+                  maxLength={2000}
+                  defaultValue={entry?.description}
+                  placeholder="Add a short note"
+                />
+              </label>
+              {roleOf(catalog) === 'Supervisor' && groups.length > 0 && (
+                <fieldset className="ed-full ed-section">
+                  <legend>Collections</legend>
+                  <div className="ed-groups">
+                    {groups.map((group) => {
+                      const checked = collections.includes(group.id)
+                      return (
+                        <button
+                          key={group.id}
+                          type="button"
+                          aria-pressed={checked}
+                          disabled={fixed(group)}
+                          title={
+                            fixed(group) ? 'Only the collection’s owner can remove items' : undefined
+                          }
+                          onClick={() =>
+                            setCollections(
+                              checked
+                                ? collections.filter((k) => k !== group.id)
+                                : [...collections, group.id],
+                            )
+                          }
+                        >
+                          {checked ? (
+                            <Check size={15} />
+                          ) : (
+                            <span aria-hidden style={{ backgroundColor: group.color }} />
+                          )}
+                          {group.name}
+                          {group.shared && kind === 'tool' ? ' · Shared' : ''}
+                        </button>
+                      )
+                    })}
+                  </div>
+                  {kind === 'tool' &&
+                    groups.some((group) => group.shared && collections.includes(group.id)) && (
+                      <small className="ed-share-note">
+                        Shared collections show the tool’s name and category in the link preview.
+                      </small>
+                    )}
+                </fieldset>
+              )}
+              <div className="ed-full" hidden={!enabled.files}>
+                <AttachmentPicker
+                  files={files.filter((f) => f.workspace === workspace && !f.tint && !f.deleted)}
+                  selected={attachments}
+                  uploads={uploads}
+                  attach={(key) => setAttachments((prev) => [...prev, key])}
+                  remove={(key) => setAttachments((prev) => prev.filter((item) => item !== key))}
+                  upload={(added) => setUploads((prev) => [...prev, ...added])}
+                  unload={(n) => setUploads((prev) => prev.filter((_, i) => n !== i))}
+                  report={setError}
+                />
+                {attachments.map((key) => {
+                  const file = files.find((f) => f.id === key)
+                  if (!file || !entry?.pins?.[key] || file.versions[0].id === entry.pins[key])
+                    return null
+                  return (
+                    <label className="row ed-hint" key={key}>
+                      <input
+                        type="checkbox"
+                        checked={rebind.includes(key)}
+                        onChange={(e) =>
+                          bindCurrent(
+                            e.target.checked ? [...rebind, key] : rebind.filter((k) => k !== key),
                           )
                         }
-                      >
-                        {checked ? (
-                          <Check size={15} />
-                        ) : (
-                          <span aria-hidden style={{ backgroundColor: group.color }} />
-                        )}
-                        {group.name}
-                        {group.shared && kind === 'tool' ? ' · Shared' : ''}
-                      </button>
-                    )
-                  })}
-                </div>
-                {kind === 'tool' &&
-                  groups.some((group) => group.shared && collections.includes(group.id)) && (
-                    <small className="ed-share-note">
-                      Shared collections show the tool’s name and category in the link preview.
-                    </small>
-                  )}
-              </fieldset>
-            )}
-            <div className="ed-full" hidden={!enabled.files}>
-              <AttachmentPicker
-                files={files.filter((f) => f.workspace === workspace && !f.tint && !f.deleted)}
-                selected={attachments}
-                uploads={uploads}
-                attach={(key) => setAttachments((prev) => [...prev, key])}
-                remove={(key) => setAttachments((prev) => prev.filter((item) => item !== key))}
-                upload={(added) => setUploads((prev) => [...prev, ...added])}
-                unload={(n) => setUploads((prev) => prev.filter((_, i) => n !== i))}
-                report={setError}
-              />
-              {attachments.map((key) => {
-                const file = files.find((f) => f.id === key)
-                if (!file || !entry?.pins?.[key] || file.versions[0].id === entry.pins[key]) return null
-                return (
-                  <label className="row ed-hint" key={key}>
-                    <input
-                      type="checkbox"
-                      checked={rebind.includes(key)}
-                      onChange={(e) =>
-                        bindCurrent(
-                          e.target.checked ? [...rebind, key] : rebind.filter((k) => k !== key),
-                        )
-                      }
-                    />
-                    Replace pinned evidence with latest version of {file.name}
-                  </label>
-                )
-              })}
-            </div>
+                      />
+                      Replace pinned evidence with latest version of {file.name}
+                    </label>
+                  )
+                })}
+              </div>
+            </Rest>
           </fieldset>
         </div>
         <div className="ed-actions">

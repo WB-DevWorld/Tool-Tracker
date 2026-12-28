@@ -76,4 +76,20 @@ Levels: `watch` from 70% used, `act` from 80%, `urgent` from 90%, `critical` fro
 
 `node --test deploy/tests/storage-report.test.mjs` has a test for each of the owner's eight safety points, against a stand-in for Docker. With `STORAGE_DOCKER_TESTS=1` it also carries out a proposal on the real Docker and checks that the application, its data and its build cache are whole. **Use that only on a Docker you can throw away.** CI does.
 
-VERIFIED on 2026-12-24 with Docker 29.10 on its newer image store. An earlier version also passed on the older one (`overlay2`). Not covered: builds started through Docker's interface without its command line and not shown as in use. Project locks remain the main protection. The report cannot read a mark in a registry yet, so a team that records its healthy releases only there keeps everything.
+VERIFIED on 2026-12-24 with Docker 29.10 on its newer image store. An earlier version also passed on the older one (`overlay2`). Not covered: builds started through Docker's interface without its command line and not shown as in use. Project locks remain the main protection. The report cannot read a mark in a registry, so a team that records its healthy releases only there keeps everything.
+
+### The teams' shared test list
+
+Matlao keeps [the list](https://github.com/WB-DevWorld/AccessLobby/issues/367#issuecomment-8036688447) of 35 tests. Parts A to C are for a report, and part D only for a program that removes something. State on 28 December 2026:
+
+| Number | State | Covered by |
+| --- | --- | --- |
+| 1, 2, 5 to 11, 13, 14, 16, 17, 19 to 21, 34 | Passes | The tests of the same subject, or named `shared list <number>` |
+| 3, 4 | Passes | Versions are kept for each image name |
+| 12 | Passes, by one rule | One policy holds for the whole server. **Where production also runs, set `environment` to `production`** |
+| 18 | Does not apply | The report proposes images only, never a folder |
+| 22 | Passes | `history.jsonl` lists exactly the images decided on, and the test on a real Docker removes that list |
+| 23 | Passes, as a lower limit | Only the space that no other image shares is counted, and it is shown as "at least" |
+| 24 | Passes | On a real Docker, images, containers and volumes are the same before and after |
+| 15 | **Open** | The report reads no registry. Until it does, nothing is ever proposed on a registry's word |
+| 25 to 33, 35 | Not needed yet | Only for a program that removes. The teams decide in January whether there will be one |

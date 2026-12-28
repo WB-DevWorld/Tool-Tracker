@@ -9,6 +9,7 @@ import {
   SharedCollectionsController,
 } from './collections.controller.js';
 import { CollectionsService } from './collections.service.js';
+import { DeparturesService } from './departures.service.js';
 import { DraftsController } from './drafts.controller.js';
 import { DraftsService } from './drafts.service.js';
 import { MembersController } from './members.controller.js';
@@ -27,6 +28,8 @@ import {
 import { ReminderEmailsService } from './reminder-emails.service.js';
 import { RecordsController } from './records.controller.js';
 import { RecordsService } from './records.service.js';
+import { SnapshotController } from './snapshot.controller.js';
+import { SnapshotService } from './snapshot.service.js';
 import { SubscriptionsController } from './subscriptions.controller.js';
 import { SubscriptionsService } from './subscriptions.service.js';
 import { WorkspacesController } from './workspaces.controller.js';
@@ -48,6 +51,7 @@ import { WorkspacesService } from './workspaces.service.js';
     ReminderSettingsController,
     DraftsController,
     AttachmentsController,
+    SnapshotController,
   ],
   providers: [
     WorkspacesService,
@@ -61,8 +65,10 @@ import { WorkspacesService } from './workspaces.service.js';
     CollectionsService,
     ReminderEmailsService,
     DraftsService,
+    DeparturesService,
     AttachmentsService,
+    SnapshotService,
   ],
-  exports: [WorkspacesService],
+  exports: [WorkspacesService, DeparturesService],
 })
 export class WorkspacesModule {}

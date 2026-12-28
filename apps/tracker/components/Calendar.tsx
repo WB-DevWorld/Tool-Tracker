@@ -23,7 +23,7 @@ import {
   money,
 } from '../lib/tracker'
 import { isExpense, expensePlan, canPayExpense } from '../lib/obligations'
-import { putSchedule } from '../lib/schedule'
+import { putSchedule, type Schedule } from '../lib/schedule'
 import { balance, chargeLabel, hasPartial, paymentTotal } from '../lib/finance'
 import {
   activeRecord,
@@ -59,10 +59,16 @@ export function ScheduleEditor({
   template,
   values,
   initial,
+  start,
+  asked,
 }: {
   template?: Template
   values: Values
   initial?: RecordItem
+  // What a new record repeats, if not what its template says.
+  start?: Schedule['repeat']
+  // Set while the form asks how often elsewhere.
+  asked?: Schedule['repeat']
 }) {
   if (!template) return null
   return (
@@ -71,6 +77,8 @@ export function ScheduleEditor({
       template={template}
       values={values}
       initial={initial?.template.id === template.id ? initial : undefined}
+      start={start}
+      asked={asked}
     />
   )
 }
@@ -78,10 +86,14 @@ function Settings({
   template,
   values,
   initial,
+  start,
+  asked,
 }: {
   template: Template
   values: Values
   initial?: RecordItem
+  start?: Schedule['repeat']
+  asked?: Schedule['repeat']
 }) {
   const old = initial && initial.values.interval === values.interval ? scheduleOf(initial) : undefined
   const [choice, set] = useState(old?.source ?? (values.interval === 'Per visit' ? 'event' : undefined))
@@ -91,7 +103,8 @@ function Settings({
       ? choice
       : dateChoice(template, values)
   const [manual, pick] = useState(old?.source === 'manual' ? old.date : '')
-  const [repeat, cadence] = useState(old?.repeat ?? intervalOf(values, template))
+  const [chosen, cadence] = useState(old?.repeat ?? start ?? intervalOf(values, template))
+  const repeat = asked ?? chosen
   const date = source === 'manual' ? manual : String(values[source] || '')
   const due = repeat === 'Month end' && isDate(date) ? monthShift(date, 0, 31) : date
   const active = source !== 'off' && source !== 'event'
@@ -135,21 +148,23 @@ function Settings({
         )}
         {active && (
           <>
-            <label className="label">
-              Repeat
-              <select
-                className="input"
-                name="scRepeat"
-                value={repeat}
-                onChange={(e) => cadence(e.target.value as typeof repeat)}
-              >
-                {repeats.map((x) => (
-                  <option value={x} key={x}>
-                    {x === 'Month end' ? 'Last day of every month' : x}
-                  </option>
-                ))}
-              </select>
-            </label>
+            {!asked && (
+              <label className="label">
+                Repeat
+                <select
+                  className="input"
+                  name="scRepeat"
+                  value={repeat}
+                  onChange={(e) => cadence(e.target.value as typeof repeat)}
+                >
+                  {repeats.map((x) => (
+                    <option value={x} key={x}>
+                      {x === 'Month end' ? 'Last day of every month' : x}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <label className="label">
               In-app reminder
               <select name="scLead" className="input" defaultValue={old?.lead ?? 7}>
@@ -393,6 +408,7 @@ type Props = {
 }
 function eventText(x: DueItem) {
   const row = x.entry
+  if (x.event) return x.detail
   if (row.kind === 'record') {
     if (!isExpense(row)) return x.detail
     const plan = expensePlan(row)
@@ -490,6 +506,7 @@ export function Calendar({ workspace, rows, open, pay, save, readOnly, canAct }:
     lines.sort((a, b) => b.date.localeCompare(a.date))
   } else
     for (const x of visible) {
+      if (x.event) continue
       const e =
         x.entry.kind === 'subscription' ? x.entry : isExpense(x.entry) ? expensePlan(x.entry) : undefined
       if (!e) continue
@@ -635,7 +652,12 @@ export function Calendar({ workspace, rows, open, pay, save, readOnly, canAct }:
                       aria-label={[
                         label(date),
                         items.length + ' scheduled',
-                        ...items.slice(0, 2).map((x) => (x.projected ? 'Projected ' : '') + x.title),
+                        ...items
+                          .slice(0, 2)
+                          .map(
+                            (x) =>
+                              (x.projected ? 'Projected ' : '') + x.title + (x.event ? ', ' + x.detail : ''),
+                          ),
                       ].join(' · ')}
                       onClick={() => {
                         move(date)
@@ -646,7 +668,7 @@ export function Calendar({ workspace, rows, open, pay, save, readOnly, canAct }:
                       <span className="sc-chips">
                         {items.slice(0, 2).map((x) => (
                           <span
-                            key={x.entry.id}
+                            key={x.entry.id + (x.event ?? '')}
                             className={
                               'sc-chip ' +
                               x.entry.kind +
@@ -725,7 +747,7 @@ export function Calendar({ workspace, rows, open, pay, save, readOnly, canAct }:
               const e = x.entry
               const s = e.kind === 'record' ? scheduleOf(e) : undefined
               return (
-                <div className="sc-line" key={e.id + x.date}>
+                <div className="sc-line" key={e.id + x.date + (x.event ?? '')}>
                   <button className="sc-info" onClick={() => open(e)}>
                     <time dateTime={x.date} className={x.date < today && !x.projected ? 'danger' : ''}>
                       {label(x.date)}
@@ -753,6 +775,7 @@ export function Calendar({ workspace, rows, open, pay, save, readOnly, canAct }:
                     </span>
                   </button>
                   {!x.projected &&
+                    !x.event &&
                     canEdit(e) &&
                     (e.kind === 'record' ? (
                       isExpense(e) ? (

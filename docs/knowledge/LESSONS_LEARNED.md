@@ -298,6 +298,14 @@ The ten above, in seven parts. Each one happened and is VERIFIED in pull request
 **Task:** daily review, 26 December, after reading DonLoft 38 and POII. **Problem:** we had rehearsed a broken release and seen the app go back by itself, but that release's migration had worked. In a trial with real Docker Compose and Prisma, a failing migration left no version running: Compose had already replaced the old containers, and the old version could not return, because Prisma refuses every later run while a failed migration is recorded.
 **Do:** run the migration by itself, before anything is stopped, and go back without running it again. Ours does so since the same day: [KI-29](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md). A failed migration can also leave its first steps behind, so undo those before you mark it as undone.
 
+### L-047 A script installed by hand is not live when it is merged
+**Task:** updating the staging server, 27 December. **Problem:** our deploy script no longer cleared other teams' build cache, or so we thought: the change was merged on 24 December. On 27 December the server still ran the version from before it. The script fetches every new release of the app, but never itself. The README said so, and still nobody noticed for three days, because nothing compares the two.
+**Do:** list what is copied to a server by hand (scripts, timers, settings) and let something compare each copy with the repository and say so when they differ ([R-25](RECOMMENDATIONS.md)). Until then, installing it is part of the same task as merging it. This is [L-070](#l-070-merged-is-not-live) for the tools themselves.
+
+### L-048 A limit for each visitor needs the right idea of a visitor
+**Task:** request limits, [PR 111](https://github.com/WB-DevWorld/Tool-Tracker/pull/111). **Problem:** a limit for each internet address punishes an office or a mobile network that shares one address, and robots that use many addresses stay under it.
+**Do:** count signed-in people by their session, and only strangers by address. Let the page keep what was typed when a request is refused, and give health checks a count of their own. Don't call it protection against a flood: that comes from pages that cost the server little and a processor cap for each container, so that a rush here leaves room for the neighbours.
+
 ## Security, identity and privacy
 
 ### L-050 Seeing and changing need separate rules
@@ -354,6 +362,10 @@ The numbers of the first testing group are used up, so it continues here.
 ### L-091 Ask five questions of every screen
 **Task:** the tracker's own screens, 26 December, with five questions from the owner: where am I, what do I do here, what comes next, how do I go back, how do the stages connect? **What it found:** when a supervisor returned work, the person who had sent it was told nothing. Lists also forgot their filter after saving. The audit had checked each screen by itself, and neither fault belongs to one screen.
 **Do:** follow one piece of work from person to person, not only one person through the screens. Fixed in [PR 106](https://github.com/WB-DevWorld/Tool-Tracker/pull/106).
+
+### L-092 A test that fails once may have found something
+**Task:** bringing the updates to `main`, 27 December. **What happened:** a browser test failed once and would probably have passed on a second run. Instead of starting it again, we slowed the browser's processor six times. Then it failed three times out of three, and showed a real fault: someone on a slow device who went back at once could lose the filter of their list ([PR 113](https://github.com/WB-DevWorld/Tool-Tracker/pull/113)).
+**Do:** before you run a failed test again, make its conditions worse (slower processor, slower network) and see whether it fails every time. Keep the slow version as the test for the repair. Compare [L-090](#l-090-do-not-let-a-test-choose-a-port-and-then-give-it-back), where the fault was in the test itself.
 
 ## Working together, people and agents
 
@@ -422,3 +434,7 @@ The numbers of the first testing group are used up, so it continues here.
 ### L-086 A borrowed deadline needs watching
 **Task:** the production install, 26 December. **Problem:** we asked the owner to decide by 18:00 UTC, because another team needed the shared server the next morning. That team's date moved the same day, and our request still named the old one until we looked.
 **Do:** beside a deadline that comes from someone else, write whose it is and where it is announced. Check it again before you press anyone, and withdraw it as soon as it no longer holds.
+
+### L-087 End a routine on an event, not on a date
+**Task:** the hourly launch check. **Problem:** its instructions said to delete it on 27 December, because the launch was planned for the 26th. The launch had not happened. Following the text would have ended the check just when it was still needed.
+**Do:** write "until the live site is installed and checked", not a date. When an instruction's reason no longer holds, ask before you follow it. The same goes for "after the opening" in a document once the opening moves (DonLoft 56).

@@ -17,6 +17,8 @@ fi
 [ ! -f rclone.conf ] || export RCLONE_CONFIG="$STACK/rclone.conf"
 
 umask 077
+# For a log that an older cron line created.
+[ ! -f backup.log ] || chmod 600 backup.log
 mkdir -p backups
 name="tooltrack-$(date -u +%Y%m%dT%H%M%SZ).dump"
 trap 'rm -f "backups/$name"' EXIT
@@ -28,7 +30,12 @@ check="restore_check_$$"
 pg createdb -U "$user" "$check"
 drop() { pg dropdb -U "$user" --if-exists --force "$check" >/dev/null 2>&1 || true; rm -f "backups/$name"; }
 trap drop EXIT
-pg pg_restore -U "$user" -d "$check" --exit-on-error --no-owner <"backups/$name"
+# Its own messages can quote the refused row, so they stay out of the log.
+pg pg_restore -U "$user" -d "$check" --exit-on-error --no-owner <"backups/$name" 2>/dev/null || {
+  code=$?
+  echo "The new backup doesn't restore (pg_restore ended with $code)" >&2
+  exit 1
+}
 count='select (select count(*) from "user") || $$ users, $$ || (select count(*) from _prisma_migrations) || $$ migrations$$'
 echo "restored: $(pg psql -U "$user" -d "$check" -Atc "$count")"
 

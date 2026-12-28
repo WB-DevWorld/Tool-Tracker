@@ -6,6 +6,9 @@ import express from 'express';
 import { NestFactory } from '@nestjs/core';
 
 import { AppModule } from './app.module.js';
+import { refuseUnstorable } from './plain-text.js';
+import { errorLog } from './errors/index.js';
+import { PrismaService } from './prisma/index.js';
 
 function loadLocalEnvironment(): void {
   const possiblePaths = [
@@ -28,12 +31,16 @@ async function bootstrap(): Promise<void> {
     bodyParser: false,
   });
 
+  // First, so that every answer has a number and every failure is seen.
+  app.use(errorLog(app.get(PrismaService)));
+
   for (const prefix of ['/api/v1', '/api/v2'])
     app.use(
       prefix,
       express.json({
         limit: '64kb',
       }),
+      refuseUnstorable,
     );
 
   app.enableShutdownHooks();

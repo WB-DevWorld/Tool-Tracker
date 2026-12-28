@@ -15,11 +15,15 @@ REPO="${REPO:-WB-DevWorld/Tool-Tracker}"
 BRANCH="${BRANCH:-staging}"
 STACK="${STACK:-/opt/tooltrack-v03-staging}"
 REQUIRED_CHECK="${REQUIRED_CHECK:-CI required}"
+REGISTRY="${REGISTRY:-ghcr.io/wb-devworld}"
 
 cd "$STACK"
 # The public address: HOST in .env, which compose.yaml reads too.
 HOST="${HOST:-$(sed -n 's/^HOST=//p' .env | tail -n 1)}"
 HOST="${HOST:-tooltrack-staging.cetechbpa.com}"
+# IMAGES=registry in .env downloads the images GitHub built, tested and
+# published. Anything else builds them here, which fills the shared disk.
+IMAGES="${IMAGES:-$(sed -n 's/^IMAGES=//p' .env | tail -n 1)}"
 exec 9>"$STACK/.deploy.lock"
 flock -n 9 || exit 0
 log() { echo "$(date -u +%FT%TZ) $*" | tee -a "$STACK/deploy.log"; }
@@ -44,6 +48,25 @@ if [ "$verdict" != "success" ]; then
 fi
 
 tag=${head:0:12}
+# GitHub publishes after its last check, so the images can come some minutes
+# later. Never build instead: that is what this setting is there to stop.
+fetch() {
+  local kind ref revision
+  for kind in api tracker; do
+    ref="$REGISTRY/tooltrack-$kind:sha-$head"
+    docker pull -q "$ref" || return 1
+    revision=$(docker image inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$ref")
+    [ "$revision" = "$head" ] || { echo "$ref was built from ${revision:-an unknown commit}"; return 1; }
+    docker tag "$ref" "tooltrack-v03-$kind:$tag" || return 1
+  done
+}
+if [ "$IMAGES" = registry ] && ! fetch >>"$STACK/build.log" 2>&1; then
+  if [ "$head" != "$(cat "$STACK/.waiting" 2>/dev/null || true)" ]; then
+    log "waiting for the published images of $tag; build.log says why"
+    echo "$head" >"$STACK/.waiting"
+  fi
+  exit 0
+fi
 log "deploying $tag"
 rm -rf "$STACK/src-next"
 git clone -q --depth 1 --branch "$BRANCH" "https://github.com/$REPO.git" "$STACK/src-next"
@@ -57,7 +80,7 @@ build() {
     docker build -q -f "$STACK/src-next/apps/tracker/Dockerfile" --build-arg NEXT_PUBLIC_TRACKER_STORE=server \
       -t "tooltrack-v03-tracker:$tag" "$STACK/src-next"
 }
-if ! build >>"$STACK/build.log" 2>&1; then
+if [ "$IMAGES" != registry ] && ! build >>"$STACK/build.log" 2>&1; then
   log "build failed for $tag; staying on ${deployed:0:12}"
   echo "$head" >"$STACK/.failed"
   exit 1
@@ -118,6 +141,9 @@ if switch "$tag" "$next_compose" && healthy; then
     docker images "tooltrack-v03-$kind" --format '{{.Tag}}' | grep -vxF -e "$keep" -e "$previous" -e '<none>' |
       while read -r old; do
         docker image rm "tooltrack-v03-$kind:$old" >/dev/null 2>&1 || log "could not remove tooltrack-v03-$kind:$old"
+        # The same image under its registry name, if it was downloaded.
+        docker images "$REGISTRY/tooltrack-$kind" --format '{{.Tag}}' | grep "^sha-$old" |
+          while read -r name; do docker image rm "$REGISTRY/tooltrack-$kind:$name" >/dev/null 2>&1 || true; done || true
       done || true
   done
 else

@@ -304,8 +304,8 @@ export function Overview({
             </button>
           </div>
           <div className="due-list">
-            {due.slice(0, 4).map(({ entry: x, date, detail }) => (
-              <button key={x.id} onClick={() => open(x)}>
+            {due.slice(0, 4).map(({ entry: x, date, detail, event }) => (
+              <button key={x.id + (event ?? '')} onClick={() => open(x)}>
                 <Logo row={x} />
                 <span className="due-title">
                   <b className="truncate">{x.name}</b>
@@ -313,7 +313,9 @@ export function Overview({
                 </span>
                 <span className="due-price">
                   <b>
-                    {x.kind === 'subscription'
+                    {event
+                      ? detail
+                      : x.kind === 'subscription'
                       ? chargeLabel(x)
                       : isExpense(x)
                         ? chargeLabel(expensePlan(x))
