@@ -23,6 +23,11 @@ rclone copy "$remote" "$work" --include "$newest*"
 (cd "$work" && sha256sum -c --quiet "$newest.sha256")
 openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass "file:$passphrase" -in "$work/$newest" -out "$work/backup.dump"
 pg createdb -U "$user" "$check"
-pg pg_restore -U "$user" -d "$check" --exit-on-error --no-owner <"$work/backup.dump"
+# Its own messages can quote the refused row, so they stay out of the log.
+pg pg_restore -U "$user" -d "$check" --exit-on-error --no-owner <"$work/backup.dump" 2>/dev/null || {
+  code=$?
+  echo "$newest doesn't restore (pg_restore ended with $code)" >&2
+  exit 1
+}
 count='select (select count(*) from "user") || $$ users, $$ || (select count(*) from _prisma_migrations) || $$ migrations$$'
 echo "$(date -u +%FT%TZ) $newest fetched from $remote and restored: $(pg psql -U "$user" -d "$check" -Atc "$count")"

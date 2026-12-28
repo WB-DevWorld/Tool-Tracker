@@ -193,6 +193,7 @@ describe('who may use each route', () => {
   const rows: Row[] = [
     { route: `GET ${W}/overview`, team: ['ok', 'ok', 'ok'] },
     { route: `GET ${W}/options`, team: ['ok', 'ok', 'ok'] },
+    { route: `GET ${W}/snapshot`, team: ['ok', 'ok', 'ok'] },
     { route: `GET ${W}/activity`, team: ['ok', 'ok', 'ok'] },
     { route: `GET ${W}/members`, team: ['ok', 'ok', 'ok'] },
     { route: `GET ${W}/reminder-emails`, team: ['ok', 'ok', 'ok'] },

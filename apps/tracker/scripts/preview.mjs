@@ -76,6 +76,7 @@ async function serve() {
     )
       return stop(400)
     if (path.endsWith('/')) path += 'index.html'
+    else if (path === '/security') path += '.html'
     try {
       const file = await realpath(join(root, path))
       if (!file.startsWith(root + sep)) return stop(403)

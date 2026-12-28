@@ -16,7 +16,7 @@ A walk through Tool Tracker as someone who has never seen it, from the welcome p
 | Welcome | Plain, true words | Fixed: promised receipts that real accounts cannot attach (EA-017) |
 | Welcome from an invitation | What people came for is on the first screen | Fixed (EA-015) |
 | Create account, sign in | One main button; a wrong password or a short one is explained | Pass |
-| Overview | One main button | Partly: a new account sees "Choose a template" and "Add new" with equal weight |
+| Overview | One main button | Fixed on 28 December: a new account sees one question and one main button (EA-027) |
 | Overview | Checked as every kind of person | Fixed for viewers (EA-013) |
 | Tools | No dead ends | Fixed: the first tool could not be saved without a category (EA-009, EA-016) |
 | Subscriptions, payments | Costs and consequences are shown before saving | Pass: the payment form states the next due date and that no money moves |
@@ -54,8 +54,8 @@ The walk was repeated on 24 December on `c237ee7`, with `PASSWORD_SIGN_IN=off` a
 
 ## Left as recommendations
 
-1. **Shorten the record and expense form.** Ask for name, amount and dates first, and fold away departments, template editing and schedule details.
-2. **Start a new expense as Complete.** Saved as Draft, it has no reminder and cannot be paid until its status is changed. The detail page explains this, but it is an extra step.
+1. **Shorten the record and expense form.** Done for expenses, subscriptions and tools on 28 December (EA-028). Other records still show every field, because the fields are the work.
+2. **Start a new expense as Complete.** Done on 28 December (EA-029).
 3. **Hide filters, layouts and Save view while a list is empty,** and put its Add button in the empty space.
 4. **Show Team in the personal menu.** It is found only by opening the workspace switcher.
 5. **After creating a team, point to inviting people.** It opens an empty overview; Invite member is under Team.
@@ -65,6 +65,8 @@ The walk was repeated on 24 December on `c237ee7`, with `PASSWORD_SIGN_IN=off` a
 ## Keeping it checked
 
 `apps/tracker/e2e/accesslobby.test.mjs` covers sign-up, both ways of signing out and an invitation where AccessLobby is the only sign-in.
+
+`apps/tracker/e2e/first-item.test.mjs` covers the first question, the short forms and an expense that counts at once.
 
 `apps/tracker/e2e/places.test.mjs` covers returned and approved work reaching the person who sent it, and lists that keep their filter, place and open item.
 

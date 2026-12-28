@@ -242,6 +242,25 @@ export class SubscriptionInput {
   @Matches(DATE)
   renewal!: string;
 
+  // The last day to cancel, on or before the renewal. Null: none. Omit to
+  // keep the current one, which moves with the renewal date.
+  @IsOptional()
+  @IsString()
+  @Matches(DATE)
+  cancelBy?: string | null;
+
+  // The last day of a trial. Null: none. Omit to keep the current one.
+  @IsOptional()
+  @IsString()
+  @Matches(DATE)
+  trialEnds?: string | null;
+
+  // Whether it renews by itself. Null: not known. Omit to keep the current
+  // answer.
+  @IsOptional()
+  @IsBoolean()
+  autoRenew?: boolean | null;
+
   // The plan or tier name; may be blank, as in the tracker.
   @Transform(trim)
   @IsString()

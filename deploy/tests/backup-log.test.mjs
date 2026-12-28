@@ -1,0 +1,54 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { chmodSync, copyFileSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const kit = name => fileURLToPath(new URL(`../production-server/${name}`, import.meta.url));
+const row = 'ama@example.com';
+
+// A throwaway stack whose database refuses to restore and names the row.
+function stack(use) {
+  const dir = mkdtempSync(join(tmpdir(), 'backup-log-'));
+  const command = (name, body) => {
+    writeFileSync(join(dir, name), `#!/bin/bash\n${body}\n`);
+    chmodSync(join(dir, name), 0o755);
+  };
+  try {
+    writeFileSync(join(dir, '.env'), 'POSTGRES_USER=u\nPOSTGRES_DB=d\nBACKUP_REMOTE=r:\nBACKUP_PASSPHRASE_FILE=pass\n');
+    writeFileSync(join(dir, 'pass'), 'x');
+    command('docker', `case "$*" in *pg_restore*) echo "pg_restore: error: ${row}" >&2; exit 3;; esac`);
+    command('rclone', '[ "$1" != lsf ] || echo tooltrack-20260101T000000Z.dump.enc');
+    command('sha256sum', ':');
+    command('openssl', 'while [ $# -gt 1 ]; do [ "$1" != -out ] || : >"$2"; shift; done');
+    return use(dir, { ...process.env, STACK: dir, PATH: `${dir}:${process.env.PATH}` });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+for (const name of ['backup.sh', 'check-offsite.sh']) {
+  test(`${name} fails on a refused row without repeating it`, () => stack((dir, env) => {
+    const { status, stdout, stderr } = spawnSync('bash', [kit(name)], { env, encoding: 'utf8' });
+    assert.equal(status, 1);
+    assert.match(stderr, /doesn't restore \(pg_restore ended with 3\)/);
+    assert.ok(!(stdout + stderr).includes(row));
+  }));
+}
+
+for (const [when, existing] of [['a new', false], ['an existing', true]]) {
+  test(`the nightly backup leaves ${when} log readable for its owner only`, () => stack((dir, env) => {
+    const log = join(dir, 'backup.log');
+    copyFileSync(kit('backup.sh'), join(dir, 'backup.sh'));
+    chmodSync(join(dir, 'backup.sh'), 0o755);
+    if (existing) { writeFileSync(log, ''); chmodSync(log, 0o644); }
+    const line = readFileSync(kit('backup.cron'), 'utf8').split('\n').find(text => /^\d/.test(text));
+    const command = line.replace(/^(\S+\s+){5}root /, '')
+      .replaceAll('/opt/tooltrack-v03-production', dir).replaceAll('/opt/tooltrack-watch/watch.sh', 'true');
+    spawnSync('bash', ['-c', `umask 022; ${command}`], { env, encoding: 'utf8' });
+    assert.match(readFileSync(log, 'utf8'), /doesn't restore/);
+    assert.equal(statSync(log).mode & 0o777, 0o600);
+  }));
+}

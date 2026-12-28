@@ -5,6 +5,7 @@ import { AuthModule } from '@thallesp/nestjs-better-auth';
 
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
+import { ErrorFilter } from './errors/index.js';
 
 import { AccountsModule } from './accounts/index.js';
 import { auth } from './auth/auth.js';
@@ -46,6 +47,11 @@ import { mail } from './mail.js';
     // Compose the public module services here without circular module imports.
     LinksController,
   ],
-  providers: [AppService, { provide: APP_FILTER, useClass: ApiErrorFilter }],
+  providers: [
+    AppService,
+    // The one for everything comes first; Nest asks the later ones before it.
+    { provide: APP_FILTER, useClass: ErrorFilter },
+    { provide: APP_FILTER, useClass: ApiErrorFilter },
+  ],
 })
 export class AppModule {}

@@ -19,8 +19,10 @@ This is a public page. Open gaps are described only by effect; the owner has the
 | Invitation links | One use; only a hash is stored | `members.service.ts` |
 | Files | Always sent as downloads, never opened as a page. Scanned for viruses only where DonLoft's scanner is on | [Attachments](../ATTACHMENTS.md) |
 | Pages | Run only the scripts of our own build, load only our own files, cannot be framed; no content-type guessing; camera, microphone and location refused. On an HTTPS address, browsers keep to HTTPS for 30 days | [`serve.mjs`](../../apps/tracker/scripts/serve.mjs) |
+| Search engines | Every page asks not to be listed until the owner turns that on for the two [public pages](../PUBLIC-PAGES.md) | [`serve.mjs`](../../apps/tracker/scripts/serve.mjs), `publicPages.test.mjs` |
 | AI | Off. Sends only pasted text, stores and logs none of it, a person confirms | [`drafts.ts`](../../apps/api/src/workspaces/drafts.ts) |
 | Secrets | In `.env` on the server, mode 600. Scanned for on every pull request | [Operations](../operations/OPERATIONS.md) |
+| Error log | Keeps the kind and place of a failure, never its message, the address asked for, the person or the workspace | [`errors.ts`](../../apps/api/src/errors/errors.ts), `errors.e2e-spec.ts` |
 | Supply chain | Frozen lockfile, pinned Actions and images, vulnerability checks required to merge | [Development guide](../engineering/DEVELOPMENT.md#dependencies) |
 | History | Payments are added or reversed, approvals are kept, activity is only added | [Database](../architecture/DATABASE.md) |
 
@@ -34,7 +36,7 @@ The tracker's server counts `/api/v2` requests for a minute at a time:
 | Not signed in, or a session the API has not accepted yet | Internet address, or the household's network for IPv6 | 600 |
 | `/api/v2/health` | The same, with a count of its own | 600 |
 
-- **Why so high:** opening a workspace asks for the payments of every subscription, so one page can need hundreds of requests, and returning to the tab asks again.
+- **Why so high:** saving a large import or a restored backup sends one request for each item. Opening a workspace no longer needs many.
 - **Not counted here:** pages and their files, and sign-in (`/api/auth`), which has the API's own limits.
 - **When it is reached:** the answer is 429 with `Retry-After`. The page says so and keeps what was typed.
 - The counts live in memory. A restart starts them again. Addresses are used only for counting and are not written down. `TRUST_PROXY` must match the proxies in front.

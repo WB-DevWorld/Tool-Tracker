@@ -6,8 +6,8 @@ import { randomUUID } from 'node:crypto'
 import { after, before, test } from 'node:test'
 import { button, close, desk, dialog, main, open, phone, sound, view, visitor } from './app.mjs'
 
-const origin = 'http://localhost:3450'
-before(() => open(3450))
+const origin = 'http://localhost:3460'
+before(() => open(3460))
 after(close)
 
 async function register(page, name) {

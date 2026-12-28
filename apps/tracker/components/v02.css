@@ -81,12 +81,21 @@
 .start-panel {
   margin-bottom: 18px;
 }
-.start-panel .icon-btn {
-  float: right;
+.start-panel form .row {
+  margin: 14px 0 18px;
 }
-.start-panel p {
-  margin: 8px 0 15px;
+.start-panel .input {
+  flex: 1 1 220px;
+  max-width: 420px;
+  min-height: 44px;
+  font-size: 1rem;
+}
+.start-panel form .btn {
+  min-height: 44px;
+}
+.start-other {
   color: var(--muted);
+  font-size: 0.88rem;
 }
 .insight-toolbar,
 .insight-toolbar label,

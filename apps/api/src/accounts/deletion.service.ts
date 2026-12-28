@@ -7,7 +7,8 @@ import {
 
 import { removeUser, profiles } from '../auth/public.js';
 import { CollectionsService } from '../collections/index.js';
-import { Prisma } from '../generated/prisma/client.js';
+import { errorKind } from '../errors/index.js';
+import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/index.js';
 import { ToolsService } from '../tools/index.js';
 import { DeparturesService, Problem } from '../workspaces/index.js';
@@ -41,7 +42,7 @@ export class DeletionService
     const tick = () => {
       this.running ??= this.run()
         .catch((error: unknown) => {
-          this.logger.error(`Removing accounts failed: ${kind(error)}`);
+          this.logger.error(`Removing accounts failed: ${errorKind(error)}`);
         })
         .finally(() => (this.running = undefined));
     };
@@ -122,7 +123,7 @@ export class DeletionService
         if (done) removed++;
         else if (done === false) held++;
       } catch (error) {
-        this.logger.error(`An account was not removed: ${kind(error)}`);
+        this.logger.error(`An account was not removed: ${errorKind(error)}`);
       }
     if (removed) this.logger.log(`Accounts removed: ${removed}`);
     if (held)
@@ -175,11 +176,3 @@ export class DeletionService
         });
   }
 }
-
-// The kind of failure, never whose account it was.
-const kind = (error: unknown) =>
-  error instanceof Prisma.PrismaClientKnownRequestError
-    ? error.code
-    : error instanceof Error
-      ? error.name
-      : 'unknown';

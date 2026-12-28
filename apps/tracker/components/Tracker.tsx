@@ -10,7 +10,6 @@ import {
   ChartNoAxesCombined,
   FileUp,
   SlidersHorizontal,
-  Layers3,
   Link2,
   FileSpreadsheet,
   Boxes,
@@ -144,6 +143,7 @@ type Dialog = {
   template?: Template
   parent?: Entry
   currency?: Money
+  name?: string
 }
 // A category left blank is kept as Other, as the server does.
 const filed = <T extends Entry>(x: T): T =>
@@ -192,6 +192,9 @@ function csv(rows: Entry[], title: string) {
       'Record form',
       'Fields (JSON)',
       'Notes',
+      'Last day to cancel',
+      'Trial ends',
+      'Renews automatically',
     ],
     ...rows.map((x) => [
       x.name,
@@ -205,6 +208,13 @@ function csv(rows: Entry[], title: string) {
         : Array(6).fill('')),
       ...(x.kind === 'record' ? [x.template.name, JSON.stringify(x.values)] : ['', '']),
       x.description,
+      ...(x.kind === 'subscription'
+        ? [
+            x.cancelBy ?? '',
+            x.trialEnds ?? '',
+            x.autoRenew === undefined ? '' : x.autoRenew ? 'Yes' : 'No',
+          ]
+        : ['', '', '']),
     ]),
   ]
   const blob = new Blob(['\uFEFF' + lines.map((r) => r.map(cell).join(',')).join('\r\n')], {
@@ -347,7 +357,8 @@ export default function Tracker({
   const place = useRef<{ hash: string; note?: ReturnType<typeof noteHere> }>({ hash: '' }),
     returning = useRef(false),
     // The address whose list is on the page.
-    shown = useRef('')
+    shown = useRef(''),
+    step = useRef(() => {})
   const popup = useRef<HTMLDivElement>(null),
     input = useRef<HTMLInputElement>(null)
   const isSearch = !!q.trim(),
@@ -363,6 +374,8 @@ export default function Tracker({
     explore: 'Discover shared tools in your workspace',
   }
   const special = !isSearch && !!specials[view]
+  // Someone with nothing yet gets one question instead of an empty overview.
+  const starting = home && !rows.length && activeStart && !readOnly
   const title = isSearch
     ? 'Search results'
     : inTrash
@@ -371,7 +384,11 @@ export default function Tracker({
         ? collection?.name || 'Collection'
         : ren
           ? 'Renewals'
-          : nav.find(([k]) => k === view)?.[1] || 'Overview'
+          : starting
+            ? workspace === 'team'
+              ? 'Start your team’s tracker'
+              : 'Start your personal tracker'
+            : nav.find(([k]) => k === view)?.[1] || 'Overview'
   const kind =
     view === 'tools'
       ? 'tool'
@@ -580,7 +597,7 @@ export default function Tracker({
   // Back and Forward between a list and an item opened from it. Moving to
   // another page changes the address and is handled above.
   useEffect(() => {
-    function step() {
+    step.current = () => {
       const { hash, note: before } = place.current
       if (location.hash !== hash) return
       const note = noteHere(workspace)
@@ -600,9 +617,14 @@ export default function Tracker({
       }
       place.current = { hash, note }
     }
-    window.addEventListener('popstate', step)
-    return () => window.removeEventListener('popstate', step)
   })
+  // Attached once: the page can be drawn again while the browser is still
+  // telling its listeners about a step, and one replaced then isn't told.
+  useEffect(() => {
+    const stepped = () => step.current()
+    window.addEventListener('popstate', stepped)
+    return () => window.removeEventListener('popstate', stepped)
+  }, [])
   useEffect(() => {
     const dismiss = (e: Event) => {
       if (!popup.current?.contains(e.target as Node)) setMenu(undefined)
@@ -1073,7 +1095,7 @@ export default function Tracker({
       <a href="#/overview" onClick={() => go('overview')}>
         <Brand />
       </a>
-      <button className="workspace-switch" onClick={(e) => context(e, 'workspace', 154, true)}>
+      <button className="workspace-switch" onClick={(e) => context(e, 'workspace', 154 + 44 * (team?.api.teams().length ?? 0), true)}>
         <span className={'space-mark ' + workspace}>
           {workspace === 'team' ? <Building2 /> : <UserRound />}
         </span>
@@ -1279,6 +1301,7 @@ export default function Tracker({
               )}
               {!readOnly &&
                 !inTrash &&
+                !starting &&
                 (!special || view === 'calendar') &&
                 ((kind && !isSearch) || ren ? (
                   <button className="btn primary" onClick={() => add(kind || 'subscription')}>
@@ -1396,25 +1419,48 @@ export default function Tracker({
               open={open}
             />
           )}
-          {home && rows.length === 0 && activeStart && !readOnly && (
+          {starting && (
             <section className="panel start-panel">
-              <Icon label="Dismiss welcome" onClick={() => showStart(false)}>
-                <X />
-              </Icon>
-              <h2>{workspace === 'team' ? 'Start your team’s tracker' : 'Start your personal tracker'}</h2>
-              <p>{workspace === 'team' ? 'Use a template or add something your team already pays for.' : 'Use a template or add something you already pay for.'}</p>
-              <div className="row">
-                <button className="btn primary" onClick={() => go('templates')}>
-                  <Layers3 />
-                  Choose a template
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  const name = String(new FormData(e.currentTarget).get('first') ?? '').trim()
+                  modal('editor', undefined, { create: 'subscription', name })
+                }}
+              >
+                <h2>
+                  <label htmlFor="start-first">What do you pay for that renews next?</label>
+                </h2>
+                <div className="row">
+                  <input
+                    className="input"
+                    id="start-first"
+                    name="first"
+                    maxLength={160}
+                    autoComplete="off"
+                    placeholder="e.g. Canva, internet, insurance"
+                  />
+                  <button className="btn primary">Continue</button>
+                </div>
+              </form>
+              <div className="row start-other">
+                <span>Something else?</span>
+                <button className="text-btn" onClick={() => createExpense()}>
+                  Add an expense
                 </button>
-                <button className="btn" onClick={() => add('subscription')}>
-                  Add subscription
+                <button className="text-btn" onClick={() => add('tool')}>
+                  Add a tool
+                </button>
+                <button className="text-btn" onClick={() => go('templates')}>
+                  Use a template
+                </button>
+                <button className="text-btn" onClick={() => showStart(false)}>
+                  Skip to the overview
                 </button>
               </div>
             </section>
           )}
-          {home && (
+          {home && !starting && (
             <Overview
               rows={rows}
               ledger={ledger}
@@ -1458,7 +1504,7 @@ export default function Tracker({
               ))}
             </div>
           )}
-          {!special && (
+          {!special && !starting && (
             <section className={'inventory ' + (!mode ? 'panel' : '')}>
               {home ? (
                 <div className="panel-head">
@@ -1687,7 +1733,17 @@ export default function Tracker({
           {menu.key === 'workspace' && (
             <>
               <small>Switch workspace</small>
-              {(['team', 'personal'] as const).filter((w) => enabled.teamWorkspace || w === 'personal').map((w) =>
+              {team?.api.teams().map((t) =>
+                menuButton(
+                  t.name,
+                  workspace === 'team' && t.id === team.api.current() ? <Check /> : <Building2 />,
+                  () => {
+                    slide(false)
+                    team.open(t.id)
+                  },
+                ),
+              )}
+              {(['team', 'personal'] as const).filter((w) => w === 'personal' || (enabled.teamWorkspace && !team?.api.teams().length)).map((w) =>
                 menuButton(
                   !enabled.demo && w === 'team' && !data.catalog?.team
                     ? 'Set up or join a team'
@@ -1698,6 +1754,15 @@ export default function Tracker({
                     switchSpace(w)
                   },
                 ),
+              )}
+              {!!team?.api.teams().length && (
+                <>
+                  <hr />
+                  {menuButton('Start or join another team', <Plus />, () => {
+                    slide(false)
+                    team.add()
+                  })}
+                </>
               )}
             </>
           )}
@@ -1775,6 +1840,7 @@ export default function Tracker({
           initialCategory={view === 'tools' ? query.category : undefined}
           useTemplate={dlg.template}
           currency={dlg.currency ?? currency}
+          initialName={dlg.name}
           parent={dlg.parent}
           {...{ workspace, files, save, close }}
           entry={opened}
@@ -2237,9 +2303,16 @@ export default function Tracker({
                   </button>
                 ))}
                 <p>Due now and inside your reminder windows</p>
-                {soon.map(({ entry: x, date }) => (
-                  <button className="metric wide" key={x.id} onClick={() => open(x)}>
-                    {x.name}
+                {soon.map(({ entry: x, date, detail, event }) => (
+                  <button className="metric wide" key={x.id + (event ?? '')} onClick={() => open(x)}>
+                    {event ? (
+                      <span>
+                        {x.name}
+                        <small>{detail}</small>
+                      </span>
+                    ) : (
+                      x.name
+                    )}
                     <b>{relative(date)}</b>
                   </button>
                 ))}

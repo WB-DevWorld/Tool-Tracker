@@ -4278,6 +4278,16 @@ describe('compiled API against disposable PostgreSQL', () => {
       after: [1],
       sending: true,
     });
+    // None for this one, chosen before the emails are on: they go out every
+    // second here, so it would be sent before it is switched off.
+    expect(
+      (
+        await call(`${at}/reminder-emails/subscription/${kumasi}`, lead, {
+          method: 'PUT',
+          body: { mode: 'off', before: [], after: [] },
+        })
+      ).body,
+    ).toEqual({ target: { kind: 'subscription', id: kumasi }, mode: 'off' });
     for (const bad of [
       { enabled: true, before: [1, 2, 3, 4, 5, 6], after: [] },
       { enabled: true, before: [], after: [0] },
@@ -4297,16 +4307,8 @@ describe('compiled API against disposable PostgreSQL', () => {
       ).body,
     ).toMatchObject({ enabled: true, before: [7, 0], after: [1] });
 
-    // One reminder: none for the lead; staff can't see the other branch's,
-    // and choose days for one they can see.
-    expect(
-      (
-        await call(`${at}/reminder-emails/subscription/${kumasi}`, lead, {
-          method: 'PUT',
-          body: { mode: 'off', before: [], after: [] },
-        })
-      ).body,
-    ).toEqual({ target: { kind: 'subscription', id: kumasi }, mode: 'off' });
+    // Staff can't see the other branch's reminder, and choose days for one they
+    // can see.
     expect(
       (
         await call(`${at}/reminder-emails/subscription/${kumasi}`, staff, {
@@ -4364,6 +4366,194 @@ describe('compiled API against disposable PostgreSQL', () => {
     expect((await call(`${at}/reminder-emails`, staff)).body).toEqual({
       entries: [],
     });
+  }, 30_000);
+
+  it('reminds of the last day to cancel and keeps up with changed records', async () => {
+    cookie = '';
+    const address = `deadlines-${crypto.randomUUID()}@example.com`;
+    await post(
+      'sign-up/email',
+      { email: address, password, name: 'Deadlines' },
+      '192.0.2.123',
+    );
+    const actor = cookie;
+    const call = async (
+      path: string,
+      init: { method?: string; body?: object; revision?: number } = {},
+    ) => {
+      const response = await fetch(`${base}/api/v2${path}`, {
+        method: init.method ?? 'GET',
+        headers: {
+          origin: base,
+          cookie: actor,
+          ...(init.body ? { 'content-type': 'application/json' } : {}),
+          ...(init.method === 'POST'
+            ? { 'idempotency-key': crypto.randomUUID() }
+            : {}),
+          ...(init.revision ? { 'if-match': `"${init.revision}"` } : {}),
+        },
+        body: init.body ? JSON.stringify(init.body) : undefined,
+      });
+      const text = await response.text();
+      return {
+        status: response.status,
+        body: (text ? JSON.parse(text) : {}) as Record<string, unknown>,
+      };
+    };
+    const day = (n: number, from = new Date().toISOString().slice(0, 10)) => {
+      const d = new Date(`${from}T00:00:00Z`);
+      d.setUTCDate(d.getUTCDate() + n);
+      return d.toISOString().slice(0, 10);
+    };
+    const workspace = await call('/workspaces', {
+      method: 'POST',
+      body: { name: 'Deadlines Ltd' },
+    });
+    const at = `/workspaces/${String(workspace.body.id)}`;
+    const plan = {
+      name: 'Notice suite',
+      category: 'Utilities',
+      toolId: null,
+      status: 'Active',
+      cost: { amount: '10.00', currency: 'USD' },
+      cycle: 'Monthly',
+      renewal: day(37),
+      plan: 'Team',
+      seats: 1,
+    };
+    const add = (body: object) =>
+      call(`${at}/subscriptions`, { method: 'POST', body });
+
+    for (const [bad, pointer, code] of [
+      [{ cancelBy: day(38) }, '/cancelBy', 'afterRenewal'],
+      [{ cancelBy: '2027-02-30' }, '/cancelBy', 'invalidDate'],
+      [{ trialEnds: '2027-02-30' }, '/trialEnds', 'invalidDate'],
+    ] as const) {
+      const refused = await add({ ...plan, ...bad });
+      expect(refused.status).toBe(422);
+      expect(refused.body.errors).toEqual([{ pointer, code }]);
+    }
+    expect((await add({ ...plan, name: 'Plain' })).body).toMatchObject({
+      cancelBy: null,
+      trialEnds: null,
+      autoRenew: null,
+    });
+    const created = await add({ ...plan, cancelBy: day(7), autoRenew: true });
+    expect(created.body).toMatchObject({
+      cancelBy: day(7),
+      trialEnds: null,
+      autoRenew: true,
+    });
+    const path = `${at}/subscriptions/${String(created.body.id)}`;
+
+    // An app that doesn't know the fields moves the renewal: they stay, with
+    // the same notice. Null clears.
+    const later = await call(path, {
+      method: 'PUT',
+      revision: 1,
+      body: { ...plan, renewal: day(38) },
+    });
+    expect(later.body).toMatchObject({ cancelBy: day(8), autoRenew: true });
+    const cleared = await call(path, {
+      method: 'PUT',
+      revision: 2,
+      body: { ...plan, cancelBy: null, autoRenew: null },
+    });
+    expect(cleared.body).toMatchObject({ cancelBy: null, autoRenew: null });
+    await call(path, {
+      method: 'PUT',
+      revision: 3,
+      body: { ...plan, cancelBy: day(7), autoRenew: true },
+    });
+
+    // Paying the period moves both dates on; reversing it moves them back.
+    const paid = await call(`${path}/settlements`, {
+      method: 'POST',
+      revision: 4,
+      body: { date: day(0), amount: '10.00' },
+    });
+    expect(paid.status).toBe(201);
+    const next = (await call(path)).body as {
+      renewal: string;
+      cancelBy: string;
+    };
+    expect(next.renewal > day(37)).toBe(true);
+    expect(next.cancelBy).toBe(day(-30, next.renewal));
+    expect(
+      (
+        await call(`${path}/payments/${String(paid.body.id)}/reversals`, {
+          method: 'POST',
+          revision: 5,
+          body: { date: day(0), reason: 'Wrong plan' },
+        })
+      ).status,
+    ).toBe(201);
+    expect((await call(path)).body).toMatchObject({
+      renewal: day(37),
+      cancelBy: day(7),
+    });
+
+    // A record whose date is found through its form.
+    const form = await call(`${at}/templates`, {
+      method: 'POST',
+      body: {
+        name: 'Licence',
+        fields: [
+          { id: 'expires', label: 'Expires', kind: 'date', required: true },
+        ],
+      },
+    });
+    const licence = {
+      name: 'Shop licence',
+      category: 'Licence',
+      templateId: form.body.id,
+      templateVersion: form.body.version,
+      values: { expires: day(60) },
+      status: 'Complete',
+    };
+    const record = await call(`${at}/records`, {
+      method: 'POST',
+      body: licence,
+    });
+    expect(record.status).toBe(201);
+
+    // Only a trial that ends in 7 days, not the renewal long after it.
+    await add({ ...plan, name: 'Trial suite', trialEnds: day(7) });
+    await call('/me/reminder-emails', {
+      method: 'PUT',
+      body: { enabled: true, before: [7], after: [] },
+    });
+    const ours = () => mails.filter((raw) => raw.includes(address));
+    const arrived = async (subject: string) => {
+      for (let i = 0; i < 50; i++) {
+        if (ours().some((raw) => raw.includes(`Subject: ${subject}`))) return;
+        await new Promise((resolve) => setTimeout(resolve, 200));
+      }
+      throw new Error(`No email: ${subject}`);
+    };
+    await arrived('Notice suite: last day to cancel is in 7 days');
+    await arrived('Trial suite: trial ends in 7 days');
+    // Working out the date is not an edit.
+    const path2 = `${at}/records/${String(record.body.id)}`;
+    expect((await call(path2)).body).toMatchObject({
+      revision: 1,
+      updatedAt: record.body.updatedAt,
+    });
+    expect(ours()).toHaveLength(2);
+
+    // The date kept for the record follows an edit.
+    expect(
+      (
+        await call(path2, {
+          method: 'PUT',
+          revision: 1,
+          body: { ...licence, values: { expires: day(7) } },
+        })
+      ).status,
+    ).toBe(200);
+    await arrived('Shop licence: follow-up is due in 7 days');
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    expect(ours()).toHaveLength(3);
   });
 
   it('limits staff to their branch and to work that is theirs', async () => {

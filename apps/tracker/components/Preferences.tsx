@@ -20,6 +20,7 @@ import { Modal } from './Kit'
 import { type DeletionControl, DeletionSettings } from './AccountDeletion'
 import { SignInSettings } from './SignInSettings'
 import { EmailDefaultsForm } from './ReminderEmails'
+import { type Theme, applyTheme, read, savedAppearance } from '../lib/appearance'
 import { enabled } from '../lib/features'
 import { spaces } from '../lib/seed'
 import type { Workspace } from '../lib/types'
@@ -27,7 +28,6 @@ import type { Entry } from '../lib/tracker'
 import type { Member } from '../lib/team'
 import './public.css'
 
-type Theme = 'light' | 'dark' | 'system'
 type Page = 'Profile' | 'Reminders' | 'Connections' | 'Help'
 type Prefs = {
   // Who is signed in, in real-user builds.
@@ -52,41 +52,6 @@ const appearances = [
   ['dark', Moon, 'Dark'],
   ['system', Monitor, 'System'],
 ] as const
-
-function read(key: string) {
-  try {
-    return localStorage.getItem(key)
-  } catch {
-    return null
-  }
-}
-function savedAppearance(): Theme {
-  const value = read('tt03-theme')
-  return value === 'light' || value === 'dark' ? value : 'system'
-}
-export function applyTheme(theme: Theme = savedAppearance()) {
-  if (typeof window === 'undefined') return
-  const dark =
-    theme === 'dark' ||
-    (theme === 'system' && !!window.matchMedia?.('(prefers-color-scheme: dark)').matches)
-  document.documentElement.dataset.theme = dark ? 'dark' : 'light'
-}
-export function useAppearance() {
-  useEffect(() => {
-    const query = window.matchMedia?.('(prefers-color-scheme: dark)')
-    const apply = () => applyTheme()
-    const onSave = (event: StorageEvent) => {
-      if (!event.key || event.key === 'tt03-theme') apply()
-    }
-    apply()
-    query?.addEventListener?.('change', apply)
-    window.addEventListener('storage', onSave)
-    return () => {
-      query?.removeEventListener?.('change', apply)
-      window.removeEventListener('storage', onSave)
-    }
-  }, [])
-}
 
 export function Preferences({ workspace, close, notify, person, deletion, section = 'Profile', rows = [], go }: Prefs) {
   const [page, setPage] = useState<Page>(section)

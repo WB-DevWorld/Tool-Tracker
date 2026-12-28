@@ -4,7 +4,7 @@ The order in which we expect to work, and what each step waits for. Single tasks
 
 | Stage | What | Waits for | Done when |
 | --- | --- | --- | --- |
-| **1. Launch** (target 26 December 2026) | Production install of what is on `main` | The owner: address, backup storage, go for a commit. Others: their turn on the shared server | A person signs up on the production address, and a backup has left the server |
+| **1. Launch** (planned for 26 December 2026, no new date yet) | Production install of what is on `main` | The owner: address, backup storage, go for a commit. Others: their turn on the shared server | A person signs up on the production address, and a backup has left the server |
 | **2. Switch on what is built** | AccessLobby, then email, then attachments, then Fill from text. Each on staging first | The owner: registration, accounts, key and spending limit. DonLoft has no production yet | Each has worked against the real service (R-02) |
 | **3. Learn from real use** | Watch newcomers; alarms; monthly test restore; speed measured | Launch | We know where people stop, and hear of a failure before they tell us (R-03, R-16) |
 | **4. Make mistakes harder** | Second-workspace tests on every route, shared rules, more browser journeys, contract from code | Nothing | R-04, R-05, R-07 and R-17 are closed |

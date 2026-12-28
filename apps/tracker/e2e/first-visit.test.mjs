@@ -28,6 +28,7 @@ test('a newcomer on a phone saves a first tool and expense and finds them again'
   await sound(page, 'Welcome')
   await register(page, 'Ama First')
   await page.getByRole('heading', { name: 'Start your personal tracker' }).waitFor()
+  assert.equal(await page.title(), 'Overview · Tool Tracker')
   await sound(page, 'Overview')
 
   // Only what a newcomer would fill in: a name, and a website as people say it.
@@ -45,6 +46,7 @@ test('a newcomer on a phone saves a first tool and expense and finds them again'
   await dialog(page).getByRole('button', { name: 'Add tool' }).click()
   await page.getByRole('heading', { name: 'Tool details' }).waitFor()
   await sound(page, 'Tool details')
+  assert.equal(await page.title(), 'Tools · Tool Tracker')
   await page.reload()
   await main(page).getByRole('button', { name: /^Canva/ }).first().waitFor()
   await sound(page, 'Tools')
@@ -52,11 +54,20 @@ test('a newcomer on a phone saves a first tool and expense and finds them again'
   await view(page, 'expenses')
   await button(page, 'New expense').click()
   await page.getByLabel('Expense name').fill('Office rent')
+  await page.getByLabel(/^Amount \*/).fill('900')
   await button(page, 'Save expense').click()
   await page.getByRole('heading', { name: 'Record details' }).waitFor()
   await page.reload()
   await main(page).getByRole('button', { name: /Office rent/ }).waitFor()
   await sound(page, 'Expenses')
+
+  // Coming back to the page asks the server little (at most 10 requests).
+  const asked = []
+  page.on('request', (r) => r.url().includes('/api/') && asked.push(new URL(r.url()).pathname))
+  const answer = page.waitForResponse((r) => r.url().endsWith('/snapshot'))
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  assert.equal((await answer).status(), 304)
+  assert.ok(asked.length <= 10, 'Returning to the page sends ' + asked.join(', '))
   for (const name of ['subscriptions', 'records', 'calendar', 'templates', 'insights']) {
     await view(page, name)
     await page.getByRole('heading', { level: 1, name: new RegExp(name, 'i') }).waitFor()
@@ -102,6 +113,78 @@ test('a team starts, invites a viewer and the viewer stays in it', async () => {
   await main(guest).getByRole('button', { name: /^Trello/ }).first().waitFor()
   assert.equal(await main(guest).getByRole('button', { name: /Add|New|Start/ }).count(), 0)
   await sound(guest, 'Team overview')
+})
+
+test('someone in two teams reaches both, and each keeps its own items', async () => {
+  const other = await visitor(desk)
+  await other.goto(origin)
+  await register(other, 'Abena Client')
+  await other.getByRole('heading', { name: 'Start your personal tracker' }).waitFor()
+  await other.locator('.workspace-switch').click()
+  await button(other, 'Set up or join a team').click()
+  await other.getByLabel('Or start a team').fill('Client Two')
+  await button(other, 'Create team').click()
+  await view(other, 'team')
+  await button(other, 'Invite member').click()
+  await other.getByLabel('Full name').fill('Kojo Books')
+  await button(other, 'Create invitation').click()
+  const link = await other.getByLabel('Link to share').inputValue()
+
+  const page = await visitor(phone)
+  const menu = async () => {
+    await button(page, 'Open navigation').click()
+    await page.locator('.workspace-switch').click()
+  }
+  const add = async (name) => {
+    await view(page, 'tools')
+    await main(page).getByRole('button', { name: 'Add tool' }).click()
+    await page.getByLabel('Tool name').fill(name)
+    await dialog(page).getByRole('button', { name: 'Add tool' }).click()
+    await page.getByRole('heading', { name: 'Tool details' }).waitFor()
+    await button(page, 'Close').click()
+  }
+  const lists = async (shown, hidden) => {
+    await view(page, 'tools')
+    await main(page).getByRole('button', { name: new RegExp('^' + shown) }).first().waitFor()
+    assert.equal(await main(page).getByRole('button', { name: new RegExp('^' + hidden) }).count(), 0)
+  }
+  await page.goto(origin)
+  await register(page, 'Kojo Books')
+  await page.getByRole('heading', { name: 'Start your personal tracker' }).waitFor()
+  await menu()
+  await button(page, 'Set up or join a team').click()
+  await page.getByLabel('Or start a team').fill('Client One')
+  await button(page, 'Create team').click()
+  await view(page, 'team')
+  await page.getByRole('heading', { name: 'Members' }).waitFor()
+  await add('Trello')
+
+  // An invitation to a second team is offered, though there is a team already.
+  await page.goto(link)
+  await page.getByRole('heading', { name: 'Another team' }).waitFor()
+  await sound(page, 'Another team')
+  await button(page, 'Join team').click()
+  await page.getByText('Abena Client').first().waitFor()
+  await add('Slack')
+  await lists('Slack', 'Trello')
+
+  await menu()
+  await button(page, 'Client One').click()
+  await page.getByText('Client One workspace').waitFor()
+  await lists('Trello', 'Slack')
+  // The choice stays after a refresh.
+  await page.reload()
+  await lists('Trello', 'Slack')
+  await menu()
+  await button(page, 'Client Two').click()
+  await lists('Slack', 'Trello')
+
+  // Starting one more can be called off.
+  await menu()
+  await button(page, 'Start or join another team').click()
+  await page.getByRole('heading', { name: 'Another team' }).waitFor()
+  await button(page, 'Back to Client Two').click()
+  await page.getByRole('heading', { name: 'Members' }).waitFor()
 })
 
 test('opening the welcome address keeps a sign-in; signing out ends it', async () => {

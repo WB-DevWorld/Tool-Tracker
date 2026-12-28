@@ -34,6 +34,8 @@ Take the first unfinished item after confirming it still applies. One PR at a ti
 - [x] Backup and restore in real-user builds (2026-12-22). Restoring on the server moves items missing from the backup to Trash and keeps payment and approval history, which can't be undone.
 - [x] Calendar, in-app reminders and reporting in real-user builds (2026-12-22): they read follow-ups that the server keeps (date, repeat, lead time, snooze), so nothing stays only in the browser.
 - [x] Email reminders (2026-12-22): each person turns them on and picks days (at most 5 before the due date and 3 after) for everything they are responsible for, and can choose no emails or other days for any one reminder. Sent over SMTP once `SMTP_HOST` and `MAIL_FROM` are set; off until then.
+- [x] Last day to cancel, trial end and automatic renewal on subscriptions, with reminders that count from the last day to cancel, and a reminder job that reads only what is due (2026-12-28).
+- [x] One question on the first screen, short forms for subscriptions, expenses and tools, and new expenses that start as Complete (2026-12-28).
 - [x] Fill from text (2026-12-23): paste a receipt, invoice or email and AI fills in the add form for tools and subscriptions. Off until `ANTHROPIC_API_KEY` is set.
 - [ ] Turn Fill from text on in staging: the owner agreed on 24 December. Staging takes the key through `set-ai-key.sh`; then try it with real receipts. **owner** (create the key with a spend limit and add it)
 - [ ] Fill from text on production. **owner** (separate approval, after it has worked on staging)

@@ -151,7 +151,7 @@ DonLoft, the file service, added a way for other apps to store files that evenin
 ## 16. An outage we caused, and nine teams' rules (24 December)
 
 - At 20:01 UTC a command of ours crashed Docker on the shared staging server. All 71 containers were running again by 20:37 ([L-040](LESSONS_LEARNED.md#l-040-in-full-a-command-that-only-looks-stopped-everyone)).
-- The teams were already discussing the nearly full disk. They ended with [16 agreed lines](../operations/SHARED-SERVERS.md). Our part: a [report that removes nothing](../../deploy/storage-report/README.md) ([PR 81](https://github.com/WB-DevWorld/Tool-Tracker/pull/81)), a smaller image ([PR 77](https://github.com/WB-DevWorld/Tool-Tracker/pull/77)), and a deployment script that leaves other teams' cache alone (merged, not yet installed there).
+- The teams were already discussing the nearly full disk. They ended with [16 agreed lines](../operations/SHARED-SERVERS.md). Our part: a [report that removes nothing](../../deploy/storage-report/README.md) ([PR 81](https://github.com/WB-DevWorld/Tool-Tracker/pull/81)), a smaller image ([PR 77](https://github.com/WB-DevWorld/Tool-Tracker/pull/77)), and a deployment script that leaves other teams' cache alone (merged that day, installed there on 27 December, [L-047](LESSONS_LEARNED.md#l-047-a-script-installed-by-hand-is-not-live-when-it-is-merged)).
 
 ## 17. Working with the other teams (24 and 25 December)
 
@@ -167,3 +167,9 @@ DonLoft, the file service, added a way for other apps to store files that evenin
 
 - **On staging and `main`** ([PR 107](https://github.com/WB-DevWorld/Tool-Tracker/pull/107), [PR 108](https://github.com/WB-DevWorld/Tool-Tracker/pull/108)): an [address that says whether tracker, API and database work](https://github.com/WB-DevWorld/Tool-Tracker/pull/106), notices when a record is returned or approved, and lists that keep their place. The lessons of the days before went in with the same build.
 - **State at 20:00 UTC:** the live site is not installed. It waits for two answers from the owner: which production server, and where backups go. The shops' opening, which shares that server, also moved, so nobody has to rush.
+
+## 20. Safer updates and a wait (27 December)
+
+- **On staging since 02:18 UTC** ([PR 110](https://github.com/WB-DevWorld/Tool-Tracker/pull/110), with [PR 111](https://github.com/WB-DevWorld/Tool-Tracker/pull/111)): a release's database migration runs before anything is replaced, and each visitor has a request limit. The current deploy script was installed on the staging server just before.
+- **A fault found by a test that failed once** ([PR 113](https://github.com/WB-DevWorld/Tool-Tracker/pull/113)): a list could lose its filter on a slow device. Repaired, on staging, and with everything else on `main` since 04:00 UTC ([PR 112](https://github.com/WB-DevWorld/Tool-Tracker/pull/112)).
+- **State at 20:30 UTC:** the live site is still not installed, and has no new date. It waits for the same two answers from the owner as the day before.

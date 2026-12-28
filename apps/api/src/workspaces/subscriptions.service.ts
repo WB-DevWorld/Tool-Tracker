@@ -34,6 +34,7 @@ import {
   checkChange,
   seen,
 } from './access.js';
+import { moveCancelBy } from './schedule.js';
 import { WorkspacesService } from './workspaces.service.js';
 
 const statusToDb: Record<SubscriptionStatusName, SubscriptionStatus> = {
@@ -114,6 +115,9 @@ export function subscriptionBody(row: SubscriptionRow) {
     },
     cycle: cycleFromDb[row.cycle],
     renewal: row.renewal.toISOString().slice(0, 10),
+    cancelBy: row.cancelBy?.toISOString().slice(0, 10) ?? null,
+    trialEnds: row.trialEnds?.toISOString().slice(0, 10) ?? null,
+    autoRenew: row.autoRenew,
     plan: row.plan,
     seats: row.seats,
     anchorDay: row.anchorDay,
@@ -234,6 +238,49 @@ export class SubscriptionsService {
       renewal,
       plan: input.plan,
       seats: input.seats,
+    };
+  }
+
+  // The dates to decide by. What the request leaves out stays as it is, so
+  // an app that does not know these fields cannot clear them.
+  private decision(
+    input: SubscriptionInput,
+    renewal: Date,
+    current?: SubscriptionRow,
+  ) {
+    const errors: ProblemField[] = [];
+    const read = (
+      key: 'cancelBy' | 'trialEnds',
+      kept: Date | null,
+    ): Date | null => {
+      const value = input[key];
+      if (value === undefined) return kept;
+      if (value === null) return null;
+      const date = calendarDate(value);
+      if (!date) errors.push({ pointer: `/${key}`, code: 'invalidDate' });
+      return date ?? null;
+    };
+    const cancelBy = read(
+      'cancelBy',
+      current ? moveCancelBy(current.cancelBy, current.renewal, renewal) : null,
+    );
+    const trialEnds = read('trialEnds', current?.trialEnds ?? null);
+    if (cancelBy && cancelBy > renewal)
+      errors.push({ pointer: '/cancelBy', code: 'afterRenewal' });
+    if (errors.length)
+      throw new Problem(
+        422,
+        'VALIDATION_FAILED',
+        'Some fields need attention.',
+        errors,
+      );
+    return {
+      cancelBy,
+      trialEnds,
+      autoRenew:
+        input.autoRenew === undefined
+          ? (current?.autoRenew ?? null)
+          : input.autoRenew,
     };
   }
 
@@ -360,8 +407,10 @@ export class SubscriptionsService {
   ) {
     const member = await this.workspaces.member(workspaceId, userId);
     checkChange(member, { assigneeId: null });
+    const fields = await this.fields(workspaceId, member, input);
     const data = {
-      ...(await this.fields(workspaceId, member, input)),
+      ...fields,
+      ...this.decision(input, fields.renewal),
       branch: input.branch ?? null,
       assigneeId: input.assigneeId ?? null,
     };
@@ -440,8 +489,15 @@ export class SubscriptionsService {
     const branch = input.branch === undefined ? current.branch : input.branch;
     const assigneeId =
       input.assigneeId === undefined ? current.assigneeId : input.assigneeId;
+    const fields = await this.fields(
+      workspaceId,
+      member,
+      input,
+      current.toolId,
+    );
     const data = {
-      ...(await this.fields(workspaceId, member, input, current.toolId)),
+      ...fields,
+      ...this.decision(input, fields.renewal, current),
       branch,
       assigneeId,
     };

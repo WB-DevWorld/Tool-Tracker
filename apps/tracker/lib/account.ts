@@ -1,6 +1,7 @@
 // Real accounts for the tracker, through the API's Better Auth endpoints on
 // the same origin (see scripts/serve.mjs). Browser-only builds keep the
 // sample sign-in; accounts turn on with NEXT_PUBLIC_TRACKER_STORE=server.
+import { wentWrong } from './api.ts'
 import type { Member } from './team.ts'
 
 export type Account = { id: string; name: string; email: string }
@@ -49,10 +50,7 @@ async function call(path: string, body?: object, fetcher: typeof fetch = fetch) 
   if (!response.ok) {
     if (response.status === 429)
       throw new AccountError('Too many attempts. Wait a minute and try again.', 429)
-    throw new AccountError(
-      (data?.code && messages[data.code]) || 'Something went wrong. Please try again.',
-      response.status,
-    )
+    throw new AccountError((data?.code && messages[data.code]) || wentWrong(response), response.status)
   }
   return data
 }

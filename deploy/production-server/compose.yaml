@@ -110,6 +110,9 @@ services:
       # Proxies in front that record the visitor's address: 1 for Traefik
       # alone, 2 when a CDN proxies the domain as well.
       TRUST_PROXY: ${TRUST_PROXY:-1}
+      # Optional: "on" lets search engines list the public pages, once their
+      # wording is approved. See docs/PUBLIC-PAGES.md.
+      SEARCH_ENGINES: ${SEARCH_ENGINES:-}
     expose: ["3000"]
     depends_on:
       api:

@@ -15,14 +15,7 @@ import {
 } from 'lucide-react'
 import { current, type Item, type Tint } from '../lib/types'
 import { colors } from '../lib/seed'
-export function Brand() {
-  return (
-    <span className="brand">
-      <img src="/mark.svg" width="38" height="38" alt="" />
-      Tool Tracker
-    </span>
-  )
-}
+export { Brand } from './Brand'
 export function Icon({
   label,
   children,

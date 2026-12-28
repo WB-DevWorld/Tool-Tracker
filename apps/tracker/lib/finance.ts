@@ -1,4 +1,5 @@
 import { day, advance, money, type Subscription, type Payment } from './tracker.ts'
+import { moveCancelBy } from './deadlines.ts'
 import { id } from './types.ts'
 
 export const amountTypes = ['Exact', 'Estimate', 'Variable', 'Range', 'Unknown', 'Percentage'] as const
@@ -176,6 +177,7 @@ export function settle(s: Subscription, entry: Settlement): Subscription {
     anchorDay: anchor,
     modified: now,
     renewal: next ?? s.renewal,
+    ...(s.cancelBy && next ? { cancelBy: moveCancelBy(s.cancelBy, s.renewal, next) } : {}),
     payments: [...s.payments, p],
   }
 }
@@ -209,6 +211,7 @@ export function reverseEntry(s: Subscription, key: string, reason: string): Subs
     modified: now,
     payments: [...s.payments, line],
     renewal: p.dueOn ?? s.renewal,
+    ...(s.cancelBy && p.dueOn ? { cancelBy: moveCancelBy(s.cancelBy, s.renewal, p.dueOn) } : {}),
     anchorDay: p.originalAnchor ?? s.anchorDay,
   }
 }
