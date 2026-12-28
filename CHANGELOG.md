@@ -45,6 +45,7 @@ Everything since v0.1.4, on `staging` and not yet released under a version numbe
 
 ### Fixed
 
+- Saving a new item no longer asks now and then whether to discard it.
 - Every line in a subscription's ledger has its own place, and payments in another currency are refused.
 - Text that the database cannot store is refused with a clear answer instead of failing.
 - Pickers and links offer only items, categories and departments that the person can see.
