@@ -93,8 +93,8 @@ Rows older than 90 days are removed when a new error arrives. The log says nothi
 | Each merge | Confirm that staging took it |
 | Each week | Dependency updates; disk space on the shared server |
 | Before a migration that changes data | Backup, and a test restore |
-| Daily, once in production | The backup job ends with "copied to" |
-| Monthly, once in production | Restore a backup somewhere else and sign in to it |
+| Daily, once in production | The nightly restore in `backup.log` ends with "restored" |
+| Every three months, once in production | Restore a backup somewhere else, with the passphrase from the password manager, and sign in to it |
 | Before touching a shared server | See what else runs there and who plans to deploy ([L-039](../knowledge/LESSONS_LEARNED.md#l-039-shared-servers-need-shared-manners)) |
 
 ## When something is wrong
@@ -123,12 +123,12 @@ Rows older than 90 days are removed when a new error arrives. The log says nothi
 
 ## Backup and disaster recovery
 
-The method is in [backup and restore](../BACKUP-RESTORE.md); the script is [`backup.sh`](../../deploy/production-server/backup.sh), which dumps, proves that the dump restores, encrypts it and copies it off the server.
+The method is in [backup and restore](../BACKUP-RESTORE.md); the script is [`backup.sh`](../../deploy/production-server/backup.sh), which dumps, proves that the dump restores, encrypts it and copies it off the server. It runs every hour, and every night the newest copy is fetched and restored ([schedule](../../deploy/production-server/README.md)).
 
 | Loss | What brings it back | State |
 | --- | --- | --- |
 | A bad release | Previous images | Rehearsed 23 December |
-| The production database | Last daily backup. Up to a day of work is lost | Rehearsed on a throwaway machine. **Storage off the server does not exist yet** |
+| The production database | Last hourly backup. Up to an hour of work is lost | Rehearsed on a throwaway machine |
 | The whole production server | A new server, the kit, `.env` from safe keeping, the last backup | UNKNOWN: never rehearsed. No target time agreed |
 | Staging | Built again from `staging`. Its data is not backed up | Accepted: test data only |
 | Attached files | DonLoft keeps them. Our backup holds only their identity | Depends on DonLoft |
