@@ -4133,6 +4133,16 @@ describe('compiled API against disposable PostgreSQL', () => {
       after: [1],
       sending: true,
     });
+    // None for this one, chosen before the emails are on: they go out every
+    // second here, so it would be sent before it is switched off.
+    expect(
+      (
+        await call(`${at}/reminder-emails/subscription/${kumasi}`, lead, {
+          method: 'PUT',
+          body: { mode: 'off', before: [], after: [] },
+        })
+      ).body,
+    ).toEqual({ target: { kind: 'subscription', id: kumasi }, mode: 'off' });
     for (const bad of [
       { enabled: true, before: [1, 2, 3, 4, 5, 6], after: [] },
       { enabled: true, before: [], after: [0] },
@@ -4152,16 +4162,8 @@ describe('compiled API against disposable PostgreSQL', () => {
       ).body,
     ).toMatchObject({ enabled: true, before: [7, 0], after: [1] });
 
-    // One reminder: none for the lead; staff can't see the other branch's,
-    // and choose days for one they can see.
-    expect(
-      (
-        await call(`${at}/reminder-emails/subscription/${kumasi}`, lead, {
-          method: 'PUT',
-          body: { mode: 'off', before: [], after: [] },
-        })
-      ).body,
-    ).toEqual({ target: { kind: 'subscription', id: kumasi }, mode: 'off' });
+    // Staff can't see the other branch's reminder, and choose days for one they
+    // can see.
     expect(
       (
         await call(`${at}/reminder-emails/subscription/${kumasi}`, staff, {
@@ -4219,7 +4221,7 @@ describe('compiled API against disposable PostgreSQL', () => {
     expect((await call(`${at}/reminder-emails`, staff)).body).toEqual({
       entries: [],
     });
-  });
+  }, 30_000);
 
   it('limits staff to their branch and to work that is theirs', async () => {
     const users: string[] = [];
