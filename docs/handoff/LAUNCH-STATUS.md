@@ -1,6 +1,6 @@
 # Tool Tracker launch status
 
-**Target:** January 2027 (owner, 28 December); no exact day yet · **Last updated:** 2026-12-28 10:25 UTC
+**Target:** January 2027 (owner, 28 December); no exact day yet · **Last updated:** 2026-12-28 10:42 UTC
 
 > The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). A scheduled check refreshes it once an hour until the live site is installed, which is the most often the scheduler allows. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
 
@@ -39,8 +39,8 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 ## In progress
 
-- PR 115, the next staging build, joins eight pull requests in one: the repairs and library updates of 28 December, the lessons of 27 December (PR 114), public pages that stay off until their wording is approved (PR 116), last day to cancel and trial dates (PR 117), an error log (PR 118), faster opening and a team switcher (PR 119), an easier first item (PR 120), log limits and smaller releases on staging (PR 122), and stricter payments, permissions, text and pages (PR 121). It is merged when its checks pass and the shared server's teams give us our turn
-- Account deletion from inside the app, on its own branch
+- PR 115, the next staging build, joins nine pull requests in one: the repairs and library updates of 28 December, the lessons of 27 December (PR 114), public pages that stay off until their wording is approved (PR 116), last day to cancel and trial dates (PR 117), an error log (PR 118), faster opening and a team switcher (PR 119), an easier first item (PR 120), log limits and smaller releases on staging (PR 122), asking for an account to be deleted (PR 123), and stricter payments, permissions, text and pages (PR 121). It is merged when its checks pass and the shared server's teams give us our turn
+- Removing accounts for good is built and switched off, until the owner confirms the rule
 
 ## Outstanding
 
@@ -83,6 +83,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 | Time (UTC) | Update |
 | --- | --- |
+| 2026-12-28 10:42 | PRs 122 and 123 joined PR 115. Together 125 API, 221 tracker, 89 deployment, 69 database and 19 browser tests pass on our own machine. GitHub has not started its checks: many jobs are waiting there. Staging answers and still runs the version of 27 December. No answer yet on the server and the backup storage |
 | 2026-12-28 10:14 | PR 115 now joins PRs 114 and 116 to 121 in one build. Tested together on our own machine: 122 API, 218 tracker, 75 deployment, 65 database and 17 browser tests pass; 2 browser tests for the public pages are skipped until their wording is approved. The three database changes ran over data written by the version now on staging, every payment and total stayed, and that version still passes its 53 database tests on the changed database. Nothing of this is on staging yet |
 | 2026-12-28 09:41 | The owner set January 2027 as the firm deadline for the launch. The server and the backup storage are still to be chosen. PR 115 now also holds the lessons of 27 December and three library updates. On our own machine all 109 API, 201 tracker, 75 deployment, 53 database and 12 browser tests pass with them. It is not on staging yet |
 | 2026-12-28 05:10 | A browser test failed once at 04:40 on PR 115 and led to a real fault: on a slow device, Back right after a refresh sometimes did nothing until it was pressed again (6 of 192 tries). Repaired in PR 115 with a test that fails without the repair. All 12 browser tests and 201 tracker unit tests pass locally. The fault is on `staging` and `main` until PR 115 is merged |
