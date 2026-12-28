@@ -1,6 +1,6 @@
 # Tool Tracker launch status
 
-**Target:** January 2027 (owner, 28 December); no exact day yet · **Last updated:** 2026-12-28 16:34 UTC
+**Target:** January 2027 (owner, 28 December); no exact day yet · **Last updated:** 2026-12-28 17:02 UTC
 
 > The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). A scheduled check refreshes it once an hour until the live site is installed, which is the most often the scheduler allows. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
 
@@ -84,6 +84,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 | Time (UTC) | Update |
 | --- | --- |
+| 2026-12-28 17:02 | PR 124 with the repair passed all required checks in GitHub. It now also joins PR 126, an error number for crashes of the page, and a daily backup schedule beside the hourly one. Tested together on our own machine with Node 24, the version in our images: 125 API, 225 tracker, 93 deployment, 70 database and 21 browser tests pass; 2 for the public pages, which are off, are skipped. Next turn on the shared staging server: Tuesday morning |
 | 2026-12-28 16:34 | A browser test in GitHub found a real fault in the version on staging: the page server could stop when someone left or reloaded a page just before the answer arrived. Docker starts it again by itself. Repaired in PR 124, with a test that fails without the repair. PR 125 to `main` waits until the repair has been on staging. PR 124 also keeps one backup a day for 35 days |
 | 2026-12-28 16:04 | The new version (bc340bd, PR 115) is live on staging since about 16:02. Checked there in a browser: a new account, a first subscription still there after a reload and in a second browser, asking for an account to be deleted and changing one's mind, and AccessLobby's sign-in page opening for our app. No page rule was broken. Not checked: signing in with a real AccessLobby account. Two invented accounts stay there until removing is switched on |
 | 2026-12-28 15:37 | PR 115 merged into `staging` at 15:30 (bc340bd), with PRs 114 and 116 to 123 in it. GitHub is testing the merged version; the server builds it after that. Not live on staging yet. 20 GB were free there before the build |
