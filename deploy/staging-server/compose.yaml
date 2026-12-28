@@ -2,10 +2,16 @@
 # Secrets and IMAGE_TAG come from .env next to it (mode 600, generated on
 # the server, never committed). HOST in .env sets the public address.
 name: tooltrack-v03-staging
+# At most 30 MB for each container, so that logs can't fill the shared disk.
+x-logs: &logs
+  driver: json-file
+  options: { max-size: 10m, max-file: "3" }
 services:
   postgres:
     image: postgres:17-alpine
-    restart: unless-stopped
+    # After Docker itself crashes, "unless-stopped" can leave this stopped.
+    restart: always
+    logging: *logs
     environment:
       POSTGRES_USER: ${POSTGRES_USER:?required}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?required}
@@ -21,6 +27,7 @@ services:
   migrate:
     image: tooltrack-v03-api:${IMAGE_TAG:?required}
     restart: "no"
+    logging: *logs
     command:
       - sh
       - -ec
@@ -35,7 +42,8 @@ services:
     networks: [database]
   api:
     image: tooltrack-v03-api:${IMAGE_TAG:?required}
-    restart: unless-stopped
+    restart: always
+    logging: *logs
     environment:
       NODE_ENV: production
       PORT: "3001"
@@ -88,7 +96,8 @@ services:
       start_period: 20s
   tracker:
     image: tooltrack-v03-tracker:${IMAGE_TAG:?required}
-    restart: unless-stopped
+    restart: always
+    logging: *logs
     environment:
       PORT: "3000"
       API_ORIGIN: http://tooltrack-v03-staging-api:3001

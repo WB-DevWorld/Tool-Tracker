@@ -20,11 +20,11 @@ Each step needs the owner's yes where it changes a server. Results are posted in
 
 | Step | By | Done when |
 | --- | --- | --- |
-| Log limits on the staging containers (A7) | 31 December 2026 | Every container has a limit |
-| The rest of the shared tests for the [storage report](../../deploy/storage-report/README.md), which Tool Tracker maintains for all teams (A4) | 5 January 2027 | Every test in parts A to C passes or is named as open |
+| Log limits on the staging containers (A7) | 31 December 2026 | Every container has a limit. In the code since 28 December, live with the next staging release |
+| The rest of the shared tests for the [storage report](../../deploy/storage-report/README.md), which Tool Tracker maintains for all teams (A4) | 5 January 2027 | Every test in parts A to C passes or is named as open. [Done in the code on 28 December](../../deploy/storage-report/README.md#the-teams-shared-test-list), with number 15 open |
 | Decide with all teams on moving Docker's images to the new disk and on a newer Docker (A15c, A16f) | 5 January 2027 | One decision, and one stop if it is yes |
-| Packages in an image layer of their own (A5) | 9 January 2027 | New data per release measured before and after |
-| Build in GitHub, not on the server; only the main branches write the build cache (A6) | 9 January 2027 | No Tool Tracker build on a server |
+| Packages in an image layer of their own (A5) | 9 January 2027 | New data per release measured before and after. In a local test the API's part fell from 928 MB to 10 MB, unpacked; still to be measured on staging |
+| Build in GitHub, not on the server; only the main branches write the build cache (A6) | 9 January 2027 | No Tool Tracker build on a server. Ready in the code, [three steps](../../deploy/staging-server/README.md#download-the-images-instead-of-building-them) switch it on |
 | One staging backup copied off the server and restored (A8) | 9 January 2027 | The restore works |
 | Go back once, from a copy off the server and a fresh backup (A14) | 9 January 2027 | Proven, or recorded as failed |
 | Install the [staging deploy script](../../deploy/staging-server/README.md) that no longer clears the shared build cache | 9 January 2027 | The script on the server matches the repository |
