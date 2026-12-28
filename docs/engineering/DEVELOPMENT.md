@@ -113,10 +113,12 @@ All settings come from the environment. Locally the API reads `.env` at the root
 | Setting | When | Meaning |
 | --- | --- | --- |
 | `NEXT_PUBLIC_TRACKER_STORE` | Build | `server` for real accounts. Empty makes the demonstration |
+| `PUBLIC_PAGES_FILE` | Build | Another wording file for the [public pages](../PUBLIC-PAGES.md), for a preview or a test. The build passes the wording on as `NEXT_PUBLIC_PAGE_WORDING`; never set that yourself |
 | `API_ORIGIN` | Run | Address of the API. `http://127.0.0.1:3001` |
 | `WEB_ORIGIN` | Run | Public address |
 | `PORT`, `HOST` | Run | 3000, all interfaces |
 | `TRUST_PROXY` | Run | Number of proxies in front. Wrong means all visitors share one sign-in limit and one limit for requests without a session |
+| `SEARCH_ENGINES` | Run | `on` lets search engines list the [public pages](../PUBLIC-PAGES.md). Live server only |
 
 `apps/web` uses `API_ORIGIN`, `WEB_ORIGIN` and `NODE_ENV` in the same way.
 

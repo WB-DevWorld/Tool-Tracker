@@ -28,6 +28,7 @@ test('a newcomer on a phone saves a first tool and expense and finds them again'
   await sound(page, 'Welcome')
   await register(page, 'Ama First')
   await page.getByRole('heading', { name: 'Start your personal tracker' }).waitFor()
+  assert.equal(await page.title(), 'Overview · Tool Tracker')
   await sound(page, 'Overview')
 
   // Only what a newcomer would fill in: a name, and a website as people say it.
@@ -45,6 +46,7 @@ test('a newcomer on a phone saves a first tool and expense and finds them again'
   await dialog(page).getByRole('button', { name: 'Add tool' }).click()
   await page.getByRole('heading', { name: 'Tool details' }).waitFor()
   await sound(page, 'Tool details')
+  assert.equal(await page.title(), 'Tools · Tool Tracker')
   await page.reload()
   await main(page).getByRole('button', { name: /^Canva/ }).first().waitFor()
   await sound(page, 'Tools')

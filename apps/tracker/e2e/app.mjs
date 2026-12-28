@@ -58,8 +58,8 @@ export async function close() {
   for (const child of running) child.kill()
 }
 
-export async function visitor(viewport) {
-  const context = await browser.newContext({ viewport })
+export async function visitor(viewport, options = {}) {
+  const context = await browser.newContext({ viewport, ...options })
   // A distant server: the workspace arrives a moment after the page does.
   await context.route('**/api/v2/**', async (route) => {
     await new Promise((done) => setTimeout(done, 300))

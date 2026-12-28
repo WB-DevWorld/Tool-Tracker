@@ -1,0 +1,38 @@
+{
+  "home": {
+    "title": "Sample home title",
+    "description": "Sample home description.",
+    "heading": ["Sample first line.", "Sample second line."],
+    "intro": "Sample introduction.",
+    "action": "Create an account",
+    "jobs": [
+      { "title": "Sample job one", "text": "Sample text one." },
+      { "title": "Sample job two", "text": "Sample text two." },
+      { "title": "Sample job three", "text": "Sample text three." }
+    ],
+    "steps": {
+      "title": "Sample steps",
+      "items": [
+        { "title": "Sample step one", "text": "Sample text." },
+        { "title": "Sample step two", "text": "Sample text." }
+      ]
+    },
+    "questions": {
+      "title": "Sample questions",
+      "items": [
+        { "title": "Sample question one?", "text": "Sample answer." },
+        { "title": "Sample question two?", "text": "Sample answer." }
+      ]
+    }
+  },
+  "security": {
+    "title": "Sample security title",
+    "description": "Sample security description.",
+    "heading": "Sample security heading",
+    "intro": "Sample security introduction.",
+    "sections": [
+      { "title": "Sample section one", "points": ["Sample point one."] },
+      { "title": "Sample section two", "points": ["Sample point two."] }
+    ]
+  }
+}

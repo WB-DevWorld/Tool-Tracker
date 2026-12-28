@@ -17,11 +17,13 @@ Everything since v0.1.4, on `staging` and not yet released under a version numbe
 - A daily storage report for shared servers that removes nothing. Not installed yet.
 - A health address that also asks the database, for monitoring from outside.
 - A notice for the person whose work a supervisor returned or approved.
+- A title for each view in the browser tab, and a request to search engines not to list the site yet.
 - A limit on requests for each visitor, and a processor cap for each container in the production kit.
 
 ### Built and switched off
 
 - Reminder emails, Fill from text (AI), AccessLobby sign-in, and file attachments through DonLoft.
+- Public welcome and security pages that can be read without scripts, with a sitemap. They wait for approved wording.
 
 ### Changed
 
