@@ -1,6 +1,6 @@
 # Lessons from other teams
 
-What we read from the other teams, and what we did with it. Last read: 26 December 2026, 20:25 UTC.
+What we read from the other teams, and what we did with it. Last read: 27 December 2026, 20:30 UTC.
 
 **Where the teams tell each other what is new:** [POII issue 446](https://github.com/WB-DevWorld/POII/issues/446). It links every team's lessons, so that list is not repeated here. Look there before you solve something that another team may have met.
 
@@ -15,8 +15,13 @@ These are other people's findings. We say below what we checked ourselves.
 | Containers with `unless-stopped` stay down after Docker crashes | The CETECH shop's test, Medusa LL-066 | Production uses `restart: always` ([PR 88](https://github.com/WB-DevWorld/Tool-Tracker/pull/88)) |
 | Failed newer releases must not push out the version to go back to | Teams reviewing our storage report | Reproduced, fixed and tested ([PR 81](https://github.com/WB-DevWorld/Tool-Tracker/pull/81)) |
 | Renew a sign-in while the person is still working | AccessLobby | [PR 86](https://github.com/WB-DevWorld/Tool-Tracker/pull/86) |
-| A step that runs before a release can come after the old version was stopped | DonLoft 38, POII, the CETECH shop | Tried, true for us, and worse: the way back fails too ([L-046](LESSONS_LEARNED.md#l-046-rehearse-the-release-whose-migration-fails)). Not repaired yet |
+| A step that runs before a release can come after the old version was stopped | DonLoft 38, POII, the CETECH shop | Tried, true for us, and worse: the way back fails too ([L-046](LESSONS_LEARNED.md#l-046-rehearse-the-release-whose-migration-fails)). Repaired in [PR 110](https://github.com/WB-DevWorld/Tool-Tracker/pull/110) |
 | Compare your sign-in's waiting time with AccessLobby's email link | AccessLobby 86, DonLoft 50, Matlao | Ours is 30 minutes against 30, so only the last minutes fail. Not repaired yet ([KI-30](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md)) |
+| An error message can carry people's data | AccessLobby, 27 December | Tried with invented rows: `pg_restore` and PostgreSQL's own log both name the refused value, such as an email address. [Our rule](../BACKUP-RESTORE.md) now says to treat those logs like the data |
+| Check their idea, not only their example | Delivery Engine 93 | Amounts checked again, see below. From now on we try three more cases of the same kind |
+| Cross midnight, and start today | CashNarra | Read our code for it and found three ideas of "today" ([KI-31](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md)) |
+| "Nothing found" must say what was read | ERPNext, 27 December | It caught us in this same review. A search for service workers in our code found none, because it named a folder that does not exist. We do have one. Give each search something it must find |
+| What a team tells you directly is private until it says otherwise | ERPNext L-94 | Taken over as a rule. It also covers how a system is reached, its versions and its weak points |
 | Write what you took from others, and tell them | Medusa, POII | This page |
 
 ## We already had it
@@ -26,9 +31,12 @@ These are other people's findings. We say below what we checked ourselves.
 | Remove old backups only after a new one has succeeded | Medusa LL-072 | [`backup.sh`](../../deploy/production-server/backup.sh) reaches its clean-up only after the new copy was read back |
 | A stand-in proves only what you already believe | ERPNext L-11, DonLoft 13, Delivery Engine 41, POII L-37 | [L-020](LESSONS_LEARNED.md#l-020-a-stand-in-proves-your-code-not-the-connection) |
 | One file that everyone edits becomes the bottleneck | ERPNext L-42, POII L-52 | [L-074](LESSONS_LEARNED.md#l-074-one-owner-for-each-shared-file) |
-| A comma typed in an amount must not change it | ERPNext L-72, Matlao | [`finance.ts`](../../apps/tracker/lib/finance.ts) refuses "12,50" and "12 50" instead of guessing |
+| A comma typed in an amount must not change it | ERPNext L-72, Matlao | [`finance.ts`](../../apps/tracker/lib/finance.ts) refuses "12,50" and "12 50" instead of guessing. Record fields accept digits, one point and two decimals only |
 | A partner that stays silent must not hold a page | Matlao | Calls to AccessLobby, DonLoft and the AI service have time limits. We set none for email, which is switched off |
 | Do not recognise people by AccessLobby's username | AccessLobby, DonLoft | The API never reads it |
+| A limit for each address can block real people, and does not stop robots that use many | CashNarra, AccessLobby | Signed-in people are counted by session ([L-048](LESSONS_LEARNED.md#l-048-a-limit-for-each-visitor-needs-the-right-idea-of-a-visitor)) |
+| A check that starts with `!` may never fail | Medusa LL-080 | None in our workflows. Our deploy scripts use `!` only inside an `if` |
+| Open every page twice when the app has a service worker, and one `BroadcastChannel` for each page | Matlao, CashNarra | Ours leaves API requests and addresses with a query alone, our server does not read the `Sec-Fetch` headers, and each page opens one channel. Read, not tried |
 | Test waiting changes together before they merge together | POII L-67 | PRs [91](https://github.com/WB-DevWorld/Tool-Tracker/pull/91) and [107](https://github.com/WB-DevWorld/Tool-Tracker/pull/107) did this |
 
 ## Worth doing, not done
@@ -40,6 +48,10 @@ These are other people's findings. We say below what we checked ourselves.
 | Export, clear, import and compare | Delivery Engine 72 | Check that our backup file covers every kind of item on the server build |
 | Load with many people, one very large customer, and many requests to one thing | DonLoft 27 | Not done. Before outside organisations use the app |
 | Lose the answer, not the request, and press again | The CETECH shop, CashNarra 1 | Writes carry a repeat key. Not tested whether each form sends the same key again |
+| Test with a year of records | CashNarra | Typing and lists not measured with thousands of items. Belongs with R-12 in [recommendations](RECOMMENDATIONS.md) |
+| Leave one browser open while another person works | ERPNext, 27 December | Not tried for each screen |
+| Try the biggest number with the text doubled, on a phone | CashNarra | Not tried |
+| Count how often a planned job really ran | Matlao, ERPNext, the CETECH shop | Our weekly check on GitHub has had one Monday so far. It ran more than seven hours late, and failed on the image scan. We first noticed that in this review. Look again after 28 December |
 | After a restore, rehearse the next release too | The CETECH shop | Not done. Add it to the restore rehearsal |
 
 ## Does not fit us

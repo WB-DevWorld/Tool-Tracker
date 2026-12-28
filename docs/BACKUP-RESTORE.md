@@ -16,6 +16,8 @@ Document backup ID, database/environment, timestamp, migration state, source rel
 
 Obtain explicit authorization for a new isolated recovery database/server and the intended cutover. Keep the existing database intact. Restore using `pg_restore --exit-on-error --no-owner` into a new empty database, **never with `--clean` over an existing one**: with a damaged file that empties the tables first and then fails ([tried on 25 December 2026](knowledge/LESSONS_LEARNED.md#l-045-never-restore-over-the-database-you-still-have)). Check schema, migration history, constraints, representative row counts and application auth using an isolated configuration. Compare archive checksum and data freshness to recovery objectives. Reconcile writes made since the backup using a reviewed synchronization/cutover plan; do not copy staging data into production. Stop writes only under the approved maintenance plan, switch the API's DATABASE_URL through the protected environment, and validate health/auth before reopening traffic. Retain the old database until the recovery is accepted and retention policy permits disposal.
 
+**Treat the messages of a restore like the data.** When a row is refused, `pg_restore` and PostgreSQL's own log name the refused value, for example an email address (tried with invented rows on 27 December 2026). Keep those logs readable only by the administrator, and don't paste them into a chat, an issue or a build log. Say only which step failed, with its exit code.
+
 ### What a restore brings back
 
 A backup is true for its own moment. Everything people ended after it is open again, and the restore still reports success. Before reopening:
