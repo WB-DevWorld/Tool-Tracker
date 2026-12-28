@@ -19,6 +19,8 @@ Everything since v0.1.4, on `staging` and not yet released under a version numbe
 - A notice for the person whose work a supervisor returned or approved.
 - A title for each view in the browser tab, and a request to search engines not to list the site yet.
 - A limit on requests for each visitor, and a processor cap for each container in the production kit.
+- Pages run only the scripts of our own build, and browsers keep to HTTPS.
+- A test that tries every route as each kind of person who must be refused.
 
 ### Built and switched off
 
@@ -34,6 +36,9 @@ Everything since v0.1.4, on `staging` and not yet released under a version numbe
 
 ### Fixed
 
+- Every line in a subscription's ledger has its own place, and payments in another currency are refused.
+- Text that the database cannot store is refused with a clear answer instead of failing.
+- Pickers and links offer only items, categories and departments that the person can see.
 - Going back at once on a slow device no longer clears a list's filter.
 - An update whose database migration fails leaves the older version running.
 - Lists keep their filter, order and place after saving, Back and a refresh, and Back closes an open item.

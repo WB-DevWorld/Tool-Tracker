@@ -43,7 +43,7 @@ erDiagram
 | --- | --- | --- |
 | WorkspaceTool | `workspace_tools` | A tool: category, departments, website, access type, status, assignee, branch |
 | WorkspaceSubscription | `workspace_subscriptions` | An agreement: cost, how certain the cost is, cycle, next renewal, seats |
-| SubscriptionPayment | `subscription_payments` | Ledger lines: payment, waiver or reversal |
+| SubscriptionPayment | `subscription_payments` | Ledger lines: payment, waiver or reversal. `sequence` is a line's place, used once in each subscription |
 | SubscriptionRenewal | `subscription_renewals` | One row per confirmed billing period |
 
 ### Templates and records
@@ -109,7 +109,7 @@ Used only by `/api/v1` and `apps/web`. Nothing copies them to the tables above (
 
 ## Migrations
 
-27 migrations, all in [`apps/api/prisma/migrations`](../../apps/api/prisma/migrations). They run before the API starts, followed by a seed that adds the 8 categories and 18 department tags of the first app and can run repeatedly.
+28 migrations, all in [`apps/api/prisma/migrations`](../../apps/api/prisma/migrations). They run before the API starts, followed by a seed that adds the 8 categories and 18 department tags of the first app and can run repeatedly.
 
 | Period | Migrations | Added |
 | --- | --- | --- |
@@ -117,6 +117,7 @@ Used only by `/api/v1` and `apps/web`. Nothing copies them to the tables above (
 | 17 to 18 December | 8 | Workspaces, subscriptions, payments, activity, invitations |
 | 21 to 22 December | 11 | Templates, records, approvals, expense payments, branches, collections, reminders |
 | 23 to 24 December | 3 | AccessLobby, attachments, collection settings |
+| 28 December | 1 | One place per line in a subscription's ledger |
 
 To add one: change `schema.prisma`, run `pnpm --dir apps/api exec prisma migrate dev --name what_it_adds` against a local database, read the SQL, assign the new table an owner in `architecture-check.mjs`, and add it to this page. Then:
 

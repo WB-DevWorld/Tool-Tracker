@@ -1,10 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
 import { mkdtemp, mkdir, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { clientIp, config, household, limiter, origin, start } from '../scripts/serve.mjs'
+import { clientIp, config, household, limiter, origin, pagePolicy, start } from '../scripts/serve.mjs'
 
 async function listen(server) {
   await new Promise((done) => server.listen(0, '127.0.0.1', done))
@@ -313,4 +314,55 @@ test('tells two visitors behind one proxy apart, and leaves pages and sign-in al
   assert.equal((await ask(link, '203.0.113.8')).status, 200)
   for (const path of ['/', '/healthz', '/api/v2/health', '/api/auth/get-session', '/api/auth/callback'])
     assert.equal((await ask(path, '203.0.113.7')).status, 200, path)
+})
+
+test('tells the browser to run only the scripts that the build wrote', async (t) => {
+  const inline = 'self.__next_f.push([1,"a > b"])'
+  const html =
+    '<!doctype html><script src="/a.js" async></script><script id="x">' +
+    inline +
+    '</script><script></script>'
+  const hash = (code) => "'sha256-" + createHash('sha256').update(code).digest('base64') + "'"
+  const scripts = pagePolicy(html)
+    .split('; ')
+    .find((part) => part.startsWith('script-src'))
+  assert.equal(scripts, ['script-src', "'self'", hash(inline), hash('')].join(' '))
+
+  const api = createServer((req, res) => {
+    res.writeHead(200, {
+      'content-security-policy': "default-src 'none'; sandbox",
+    })
+    res.end('file')
+  })
+  const apiPort = await listen(api)
+  const root = await mkdtemp(join(tmpdir(), 'tracker-serve-'))
+  await writeFile(join(root, 'index.html'), html)
+  await writeFile(join(root, 'app.js'), '1')
+  const run = async (address) => {
+    const server = await start(
+      {
+        port: 0,
+        host: '127.0.0.1',
+        api: 'http://127.0.0.1:' + apiPort,
+        public: address,
+      },
+      root,
+    )
+    t.after(() => server.close())
+    return 'http://127.0.0.1:' + server.address().port
+  }
+  t.after(() => api.close())
+  const base = await run('https://tracker.example')
+  const page = await fetch(base + '/')
+  assert.equal(page.headers.get('content-security-policy'), pagePolicy(html))
+  assert.equal((await fetch(base + '/app.js')).headers.get('content-security-policy'), null)
+  // The API sets its own, stricter, rule on the files that people attach.
+  const file = await fetch(base + '/api/v2/workspaces/w/attachments/a/content')
+  assert.equal(file.headers.get('content-security-policy'), "default-src 'none'; sandbox")
+
+  // HTTPS only where the site itself is on HTTPS, on every kind of answer.
+  for (const path of ['/', '/missing.js', '/healthz', '/api/v2/health'])
+    assert.equal((await fetch(base + path)).headers.get('strict-transport-security'), 'max-age=2592000')
+  const local = await run('http://127.0.0.1')
+  assert.equal((await fetch(local + '/')).headers.get('strict-transport-security'), null)
 })

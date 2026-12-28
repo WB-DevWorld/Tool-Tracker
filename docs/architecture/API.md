@@ -16,7 +16,8 @@ There are two versions. `/api/v2` serves the tracker and is where new work goes.
 | Changing | Send `If-Match` with the quoted revision you read, such as `"5"`. The response carries the new one in `ETag` |
 | Lists | `limit` (40 by default, 100 at most) and `cursor`. Take `nextCursor` from the answer and send it back unchanged. It belongs to one list with one set of filters |
 | Unknown fields | Refused, not ignored |
-| Money | Decimal text with a three-letter currency, never a floating-point number |
+| Money | Decimal text with a three-letter currency, never a floating-point number. A payment uses the currency of its subscription |
+| Text | The zero character and half of a two-part character are refused: 422 in a body, 400 in an address |
 | Size | 64 KB for JSON, 10 MB for a file |
 | Time | The tracker's server gives up after 30 seconds, or 5 minutes for files |
 
@@ -75,7 +76,7 @@ A collection adds its own rule: the supervisor who created it owns it ([decision
 | GET | `/api/v2/workspaces/{workspaceId}/members` | Members |
 | DELETE | `/api/v2/workspaces/{workspaceId}/members/{userId}` | Remove a member or leave. `handTo` names who takes the open work |
 | PATCH | `/api/v2/workspaces/{workspaceId}/members/{userId}` | Change role, branch or department. Supervisors |
-| GET | `/api/v2/workspaces/{workspaceId}/options` | Category and department names in use |
+| GET | `/api/v2/workspaces/{workspaceId}/options` | Category and department names on the items you can see |
 | GET | `/api/v2/workspaces/{workspaceId}/overview` | Totals by currency, upcoming and overdue |
 
 ### Tools

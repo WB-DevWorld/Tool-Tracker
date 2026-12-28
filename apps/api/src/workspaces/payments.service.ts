@@ -156,10 +156,14 @@ function checkMoney(value: MoneyInput, pointer: string): ProblemField[] {
   return [];
 }
 
-function paymentData(input: PaymentInput, pointer = '') {
+// A ledger holds one currency, the subscription's: its lines are added up.
+function paymentData(input: PaymentInput, currency: string, pointer = '') {
   const date = calendarDate(input.date);
   const errors = [
     ...checkMoney(input.amount, `${pointer}/amount`),
+    ...(input.amount.currency === currency
+      ? []
+      : [{ pointer: `${pointer}/amount/currency`, code: 'otherCurrency' }]),
     ...(date ? [] : [{ pointer: `${pointer}/date`, code: 'invalidDate' }]),
   ];
   if (errors.length || !date) throw invalid(errors);
@@ -318,8 +322,8 @@ export class PaymentsService {
     input: PaymentInput,
   ) {
     await this.treasurer(workspaceId, userId);
-    await this.subscription(workspaceId, subscriptionId);
-    const data = paymentData(input);
+    const { currency } = await this.subscription(workspaceId, subscriptionId);
+    const data = paymentData(input, currency);
     const requestHash = digest([
       'payment',
       { ...data, amount: data.amount.toString() },
@@ -476,7 +480,7 @@ export class PaymentsService {
     if (!expectedDue)
       throw invalid([{ pointer: '/expectedDue', code: 'invalidDate' }]);
     const payment = input.payment
-      ? paymentData(input.payment, '/payment')
+      ? paymentData(input.payment, subscription.currency, '/payment')
       : undefined;
     const requestHash = digest([
       'renewal',
@@ -531,6 +535,7 @@ export class PaymentsService {
               subscriptionId,
               actorId: userId,
               requestHash,
+              sequence: await nextSequence(tx, subscriptionId),
             },
           });
           paymentId = created.id;
@@ -546,7 +551,8 @@ export class PaymentsService {
             !existing ||
             existing.reversesId ||
             existing.reversedBy ||
-            existing.renewal
+            existing.renewal ||
+            existing.currency !== subscription.currency
           )
             throw invalid([
               { pointer: '/existingPaymentId', code: 'unavailablePayment' },

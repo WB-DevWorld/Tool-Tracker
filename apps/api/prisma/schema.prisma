@@ -425,6 +425,8 @@ model SubscriptionPayment {
   createdAt      DateTime              @default(now())
 
   @@unique([subscriptionId, actorId, idempotencyKey])
+  // The index leaves out 0, which versions before 28 December 2026 may write.
+  @@unique([subscriptionId, sequence])
   @@index([subscriptionId, createdAt, id])
   @@map("subscription_payments")
 }

@@ -3,13 +3,14 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright-core'
 
 export const phone = { width: 390, height: 844 }
 export const desk = { width: 1366, height: 800 }
-const axe = createRequire(import.meta.url).resolve('axe-core/axe.min.js')
+const axe = await readFile(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8')
 const running = []
 let browser
 
@@ -69,6 +70,10 @@ export async function visitor(viewport, options = {}) {
   page.setDefaultTimeout(10_000)
   page.faults = []
   page.on('pageerror', (e) => page.faults.push(String(e)))
+  // Something our own page needs, refused by the rules in serve.mjs.
+  page.on('console', (message) => {
+    if (message.text().includes('Content Security Policy')) page.faults.push(message.text())
+  })
   return page
 }
 export const button = (page, name) => page.getByRole('button', { name, exact: true })
@@ -80,7 +85,8 @@ export const view = (page, name) => page.evaluate((path) => (location.hash = '/'
 export async function sound(page, where) {
   const spill = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
   assert.ok(spill <= 0, where + ' scrolls sideways by ' + spill + ' px')
-  await page.addScriptTag({ path: axe })
+  // Not as a script tag, which the page rightly refuses to run.
+  await page.evaluate(axe)
   const found = await page.evaluate(async () =>
     (await window.axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'] })).violations
       .filter((v) => ['serious', 'critical'].includes(v.impact))

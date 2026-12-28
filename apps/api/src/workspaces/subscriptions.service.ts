@@ -27,6 +27,7 @@ import {
 import { dropAttachments, recordActivity } from './activity.js';
 import { Problem, type ProblemField } from './problem.js';
 import {
+  type Member,
   canSee,
   checkAssignee,
   checkBranch,
@@ -137,8 +138,14 @@ export class SubscriptionsService {
   ) {}
 
   // Checks the parts class-validator cannot: currency precision, real
-  // calendar dates and that a linked tool is in the same workspace.
-  private async fields(workspaceId: string, input: SubscriptionInput) {
+  // calendar dates and that a linked tool is one the member can see. The tool
+  // it was linked to already (linkedId) may have moved out of their sight.
+  private async fields(
+    workspaceId: string,
+    member: Member,
+    input: SubscriptionInput,
+    linkedId?: string | null,
+  ) {
     const errors: ProblemField[] = [];
     const digits = currencyDigits(input.cost.currency);
     if (digits === undefined)
@@ -189,11 +196,15 @@ export class SubscriptionsService {
         input.departments ?? (input.department ? [input.department] : []),
       ),
     ];
-    const toolId = input.toolId ?? null;
+    const toolId = input.toolId?.toLowerCase() ?? null;
     if (
       toolId &&
       !(await this.prisma.workspaceTool.findFirst({
-        where: { id: toolId, workspaceId },
+        where: {
+          id: toolId,
+          workspaceId,
+          ...(toolId === linkedId ? {} : seen(member)),
+        },
         select: { id: true },
       }))
     )
@@ -350,7 +361,7 @@ export class SubscriptionsService {
     const member = await this.workspaces.member(workspaceId, userId);
     checkChange(member, { assigneeId: null });
     const data = {
-      ...(await this.fields(workspaceId, input)),
+      ...(await this.fields(workspaceId, member, input)),
       branch: input.branch ?? null,
       assigneeId: input.assigneeId ?? null,
     };
@@ -430,7 +441,7 @@ export class SubscriptionsService {
     const assigneeId =
       input.assigneeId === undefined ? current.assigneeId : input.assigneeId;
     const data = {
-      ...(await this.fields(workspaceId, input)),
+      ...(await this.fields(workspaceId, member, input, current.toolId)),
       branch,
       assigneeId,
     };
