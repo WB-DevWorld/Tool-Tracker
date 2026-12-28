@@ -27,6 +27,7 @@ Everything since v0.1.4, on `staging` and not yet released under a version numbe
 
 - Staging deploys itself after each merge that passes CI, and returns to the previous version when unhealthy.
 - Every pull request answers ten quality questions.
+- One press of Back passes an item that was closed, also on a slow device right after a refresh.
 - The production kit's backup log is readable for root only and never repeats a row that a restore refused.
 
 ### Fixed

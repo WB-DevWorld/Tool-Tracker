@@ -1,6 +1,6 @@
 # Tool Tracker launch status
 
-**Target:** was 26 December 2026; no new date yet · **Last updated:** 2026-12-28 04:37 UTC
+**Target:** was 26 December 2026; no new date yet · **Last updated:** 2026-12-28 05:10 UTC
 
 > The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). A scheduled check refreshes it once an hour until the live site is installed, which is the most often the scheduler allows. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
 
@@ -84,6 +84,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 | Time (UTC) | Update |
 | --- | --- |
+| 2026-12-28 05:10 | A browser test failed once at 04:40 on PR 115 and led to a real fault: on a slow device, Back right after a refresh sometimes did nothing until it was pressed again (6 of 192 tries). Repaired in PR 115 with a test that fails without the repair. All 12 browser tests and 201 tracker unit tests pass locally. The fault is on `staging` and `main` until PR 115 is merged |
 | 2026-12-28 02:37 | A test of the reminder emails failed once at 01:39 on PR 115. Cause found and repaired in the test: it switched a reminder off after an email could already have gone out. The app is unchanged. All checks of PR 115 passed again at 01:52 |
 | 2026-12-27 20:37 | PR 115 tightens the production kit before its first use: the backup log is readable for root only and doesn't repeat a refused row. PR 114 holds the lessons of 27 December. Both wait, because all teams agreed to start no build on the shared staging server until Monday 28 December, 12:00 UTC, moved at 23:54 to 16:00 UTC. ERPNext read 18 GB free at 18:56 |
 | 2026-12-27 17:38 | The CETECH storefront team wrote at 17:28 that its new shop opens in January 2028, by its owner's decision; nothing was said about the other shops or ERPNext's update. That sets no date for Tool Tracker: the live install still waits only for the owner's two answers. Staging answers; 12 GB free there by ERPNext's reading of 16:19, so we start no build before there is more room |
