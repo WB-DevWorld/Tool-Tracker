@@ -57,6 +57,14 @@ test('a newcomer on a phone saves a first tool and expense and finds them again'
   await page.reload()
   await main(page).getByRole('button', { name: /Office rent/ }).waitFor()
   await sound(page, 'Expenses')
+
+  // Coming back to the page asks the server little (at most 10 requests).
+  const asked = []
+  page.on('request', (r) => r.url().includes('/api/') && asked.push(new URL(r.url()).pathname))
+  const answer = page.waitForResponse((r) => r.url().endsWith('/snapshot'))
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  assert.equal((await answer).status(), 304)
+  assert.ok(asked.length <= 10, 'Returning to the page sends ' + asked.join(', '))
   for (const name of ['subscriptions', 'records', 'calendar', 'templates', 'insights']) {
     await view(page, name)
     await page.getByRole('heading', { level: 1, name: new RegExp(name, 'i') }).waitFor()

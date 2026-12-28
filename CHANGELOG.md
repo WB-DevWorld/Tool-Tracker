@@ -18,6 +18,7 @@ Everything since v0.1.4, on `staging` and not yet released under a version numbe
 - A health address that also asks the database, for monitoring from outside.
 - A notice for the person whose work a supervisor returned or approved.
 - A limit on requests for each visitor, and a processor cap for each container in the production kit.
+- One request that reads a whole workspace, and answers "nothing changed" when that is so.
 
 ### Built and switched off
 
@@ -27,6 +28,8 @@ Everything since v0.1.4, on `staging` and not yet released under a version numbe
 
 - Staging deploys itself after each merge that passes CI, and returns to the previous version when unhealthy.
 - Every pull request answers ten quality questions.
+- Opening a workspace takes a handful of requests instead of one for each subscription, and returning to the page sends nothing again unless something changed.
+- People with real accounts no longer download the demonstration's sample pictures and film.
 
 ### Fixed
 

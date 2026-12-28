@@ -5,16 +5,19 @@ import { createHash, randomUUID } from 'node:crypto'
 import { createServer } from 'node:http'
 import { isIP } from 'node:net'
 import { createReadStream } from 'node:fs'
-import { brotliCompressSync, gzipSync, constants as zlib } from 'node:zlib'
+import { brotliCompressSync, createBrotliCompress, createGzip, gzipSync, constants as zlib } from 'node:zlib'
 import { readFile, realpath, stat } from 'node:fs/promises'
 import { extname, join, resolve, sep } from 'node:path'
-import { Readable } from 'node:stream'
+import { Readable, pipeline } from 'node:stream'
 import { fileURLToPath } from 'node:url'
 import { contentType, parseRange } from './preview.mjs'
 
 const API_PATH = /^\/api\/(auth|v2)(\/|$)/
 // Files take longer than other requests on a slow connection.
 const FILES = /^\/api\/v2\/workspaces\/[^/]+\/attachments(\/|$)/
+// A whole workspace in one answer. It is the one large answer the API gives,
+// and a phone on a slow connection feels its size.
+const SNAPSHOT = /^\/api\/v2\/workspaces\/[^/]+\/snapshot$/
 const HOP = new Set([
   'connection',
   'keep-alive',
@@ -89,9 +92,9 @@ export function clientIp(req, proxies = 0) {
   return found && isIP(found) ? found : direct
 }
 
-// How many /api/v2 requests one visitor may send in a minute. Opening a full
-// workspace asks for every subscription's payments, so one page can need
-// hundreds of requests. /api/auth has the API's own limits.
+// How many /api/v2 requests one visitor may send in a minute. Saving a large
+// import or a restored backup sends one request for each item. /api/auth has
+// the API's own limits.
 export const LIMITS = { guest: 600, member: 6000 }
 const MINUTE = 60_000
 // Beyond this many visitors in a minute, the oldest are forgotten.
@@ -152,7 +155,7 @@ export function limiter(limits = LIMITS, clock = Date.now) {
         answered(status) {
           if (!session) return
           if (status === 401) accepted.delete(session)
-          else if (status < 300 && PRIVATE.test(path)) remember(accepted, session, clock())
+          else if ((status < 300 || status === 304) && PRIVATE.test(path)) remember(accepted, session, clock())
         },
       }
     },
@@ -229,11 +232,23 @@ async function proxy(req, res, settings, path, limit) {
       out.location = settings.public + moved.pathname + moved.search + moved.hash
   }
   out['cache-control'] = 'private, no-store'
+  const kind =
+    SNAPSHOT.test(path) && response.status === 200 ? encoding(req.headers['accept-encoding']) : undefined
+  if (kind) {
+    out['content-encoding'] = kind
+    out.vary = [out.vary, 'Accept-Encoding'].filter(Boolean).join(', ')
+  }
   res.writeHead(response.status, { ...out, ...SECURITY })
   if (req.method === 'HEAD' || !response.body) return res.end()
-  Readable.fromWeb(response.body)
-    .on('error', () => res.destroy())
-    .pipe(res)
+  const body = Readable.fromWeb(response.body)
+  // The quick levels: this runs for every answer, unlike the build's files.
+  const steps =
+    kind === 'br'
+      ? [createBrotliCompress({ params: { [zlib.BROTLI_PARAM_QUALITY]: 4 } })]
+      : kind
+        ? [createGzip()]
+        : []
+  pipeline([body, ...steps, res], () => {})
 }
 
 const COMPRESSIBLE = new Set([

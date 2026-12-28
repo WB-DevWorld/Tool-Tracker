@@ -68,7 +68,7 @@ One build setting makes two products:
 
 Always say which build you tested. A feature can work in one and be missing in the other.
 
-**Loading.** The server store reads every item in the person's personal workspace and in one team workspace, 100 per request, before the first screen. This is simple and slows down with size ([KI-04](../knowledge/KNOWN_ISSUES_AND_TECHNICAL_DEBT.md)). A person in several organizations sees only the first as "team".
+**Loading.** The server store reads the person's personal workspace and one team workspace before the first screen, each in one answer (`snapshot`). When the page comes back to the front it asks again, and the server sends nothing unless something changed ([TD-16](../knowledge/TECHNICAL_DECISIONS.md#td-16-one-answer-for-a-whole-workspace)). The answer still grows with size ([KI-04](../knowledge/KNOWN_ISSUES_AND_TECHNICAL_DEBT.md)). A person in several organizations sees only the first as "team".
 
 **Offline.** `scripts/precache.mjs` writes a service worker that keeps the app's own files. API answers are never cached. A real-user build without a connection shows "Tool Tracker is unreachable".
 

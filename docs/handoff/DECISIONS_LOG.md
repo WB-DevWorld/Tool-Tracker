@@ -1,5 +1,9 @@
 # Decision log
 
+## 2026-12-28
+
+- **January 2027 launch.** The owner set January 2027 as the firm launch target for all projects and asked for everything that does not need the owner to be built, tested, merged and deployed to staging, in parallel. This is owner-directed work, so `PAUSED` does not stop it. Production keeps its own release steps.
+
 ## 2026-12-25
 
 - **Learning together.** The owner asked every team to record what it learns continuously, technical or not, and not only at milestones; to invite the other teams, read their lessons and use them; and to tell them about important new ones instead of only filing them. This replaces the three-day rhythm of 23 December with a daily review. It is documentation work, so `PAUSED` does not stop it. Nothing of it is merged before the launch without the launch work's agreement.

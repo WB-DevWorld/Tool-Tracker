@@ -57,11 +57,11 @@ function ask(path, mode = 'navigate', headers = {}) {
   return run
 }
 assert.equal(await (await ask('/')).text(), readFileSync('out/index.html', 'utf8'))
-const clip = await ask('/samples/flow.mp4', 'no-cors', { Range: 'bytes=10-41' })
+const clip = await ask('/icon-512.png', 'no-cors', { Range: 'bytes=10-41' })
 assert.equal(clip.status, 206)
 assert.deepEqual(
   Buffer.from(await clip.arrayBuffer()),
-  readFileSync('out/samples/flow.mp4').subarray(10, 42),
+  readFileSync('out/icon-512.png').subarray(10, 42),
 )
 assert.equal(ask('/api/v2/workspaces'), undefined)
 assert.equal(ask('/?credential=example'), undefined)
@@ -70,5 +70,5 @@ assert.equal(ask('/', 'navigate', { Authorization: 'example' }), undefined)
 console.log(
   'Offline model passed with ' +
     files.size +
-    ' static resources, exact shell, media range and request exclusions.',
+    ' static resources, exact shell, file range and request exclusions.',
 )

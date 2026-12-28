@@ -76,6 +76,7 @@ A collection adds its own rule: the supervisor who created it owns it ([decision
 | DELETE | `/api/v2/workspaces/{workspaceId}/members/{userId}` | Remove a member or leave. `handTo` names who takes the open work |
 | PATCH | `/api/v2/workspaces/{workspaceId}/members/{userId}` | Change role, branch or department. Supervisors |
 | GET | `/api/v2/workspaces/{workspaceId}/options` | Category and department names in use |
+| GET | `/api/v2/workspaces/{workspaceId}/snapshot` | Everything you may see in the workspace, in one answer without pages. Send its `ETag` back in `If-None-Match` and you get an empty 304 while nothing changed |
 | GET | `/api/v2/workspaces/{workspaceId}/overview` | Totals by currency, upcoming and overdue |
 
 ### Tools

@@ -27,6 +27,8 @@ import {
 import { ReminderEmailsService } from './reminder-emails.service.js';
 import { RecordsController } from './records.controller.js';
 import { RecordsService } from './records.service.js';
+import { SnapshotController } from './snapshot.controller.js';
+import { SnapshotService } from './snapshot.service.js';
 import { SubscriptionsController } from './subscriptions.controller.js';
 import { SubscriptionsService } from './subscriptions.service.js';
 import { WorkspacesController } from './workspaces.controller.js';
@@ -48,6 +50,7 @@ import { WorkspacesService } from './workspaces.service.js';
     ReminderSettingsController,
     DraftsController,
     AttachmentsController,
+    SnapshotController,
   ],
   providers: [
     WorkspacesService,
@@ -62,6 +65,7 @@ import { WorkspacesService } from './workspaces.service.js';
     ReminderEmailsService,
     DraftsService,
     AttachmentsService,
+    SnapshotService,
   ],
   exports: [WorkspacesService],
 })
