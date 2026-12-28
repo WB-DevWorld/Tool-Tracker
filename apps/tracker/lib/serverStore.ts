@@ -49,6 +49,9 @@ type ServerSubscription = Row & {
   cost: Money
   cycle: Subscription['cycle']
   renewal: string
+  cancelBy?: string | null
+  trialEnds?: string | null
+  autoRenew?: boolean | null
   plan: string
   seats: number
   anchorDay: number
@@ -216,6 +219,9 @@ export function subscriptionInput(x: Subscription, toolId: string | null) {
     cost: { amount: num(basis === 'Percentage' ? (x.baseAmount ?? 0) : x.cost), currency: x.currency },
     cycle: x.cycle,
     renewal: x.renewal,
+    cancelBy: x.cancelBy ?? null,
+    trialEnds: x.trialEnds ?? null,
+    autoRenew: x.autoRenew ?? null,
     plan: (x.plan ?? '').trim(),
     seats: x.seats,
     basis,
@@ -274,6 +280,9 @@ export function subscriptionEntry(
     currency: s.cost.currency as Subscription['currency'],
     cycle: s.cycle,
     renewal: s.renewal,
+    ...(s.cancelBy ? { cancelBy: s.cancelBy } : {}),
+    ...(s.trialEnds ? { trialEnds: s.trialEnds } : {}),
+    ...(typeof s.autoRenew === 'boolean' ? { autoRenew: s.autoRenew } : {}),
     anchorDay: s.anchorDay,
     plan: s.plan,
     seats: s.seats,

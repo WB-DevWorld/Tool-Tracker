@@ -191,6 +191,9 @@ function csv(rows: Entry[], title: string) {
       'Record form',
       'Fields (JSON)',
       'Notes',
+      'Last day to cancel',
+      'Trial ends',
+      'Renews automatically',
     ],
     ...rows.map((x) => [
       x.name,
@@ -204,6 +207,13 @@ function csv(rows: Entry[], title: string) {
         : Array(6).fill('')),
       ...(x.kind === 'record' ? [x.template.name, JSON.stringify(x.values)] : ['', '']),
       x.description,
+      ...(x.kind === 'subscription'
+        ? [
+            x.cancelBy ?? '',
+            x.trialEnds ?? '',
+            x.autoRenew === undefined ? '' : x.autoRenew ? 'Yes' : 'No',
+          ]
+        : ['', '', '']),
     ]),
   ]
   const blob = new Blob(['\uFEFF' + lines.map((r) => r.map(cell).join(',')).join('\r\n')], {
@@ -2239,9 +2249,16 @@ export default function Tracker({
                   </button>
                 ))}
                 <p>Due now and inside your reminder windows</p>
-                {soon.map(({ entry: x, date }) => (
-                  <button className="metric wide" key={x.id} onClick={() => open(x)}>
-                    {x.name}
+                {soon.map(({ entry: x, date, detail, event }) => (
+                  <button className="metric wide" key={x.id + (event ?? '')} onClick={() => open(x)}>
+                    {event ? (
+                      <span>
+                        {x.name}
+                        <small>{detail}</small>
+                      </span>
+                    ) : (
+                      x.name
+                    )}
                     <b>{relative(date)}</b>
                   </button>
                 ))}

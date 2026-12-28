@@ -10,6 +10,7 @@ Everything since v0.1.4, on `staging` and not yet released under a version numbe
 - Personal and team workspaces with roles, branches, invitations and handover of open work.
 - Tools, subscriptions, part payments, waivers, reversals and renewals.
 - Templates, records with earlier versions, approvals, expenses and expense import.
+- A last day to cancel, the end of a trial and automatic renewal on subscriptions. Reminders count from the last day to cancel.
 - Calendar, reminders in the app, insights, favourites, Trash, backup and restore.
 - Collections with separate switches for adding and comments, and read-only links.
 - A production kit, not yet used.
@@ -39,6 +40,7 @@ Everything since v0.1.4, on `staging` and not yet released under a version numbe
 - Every line in a subscription's ledger has its own place, and payments in another currency are refused.
 - Text that the database cannot store is refused with a clear answer instead of failing.
 - Pickers and links offer only items, categories and departments that the person can see.
+- The reminder job reads only what is due instead of every record and subscription.
 - Going back at once on a slow device no longer clears a list's filter.
 - An update whose database migration fails leaves the older version running.
 - Lists keep their filter, order and place after saving, Back and a refresh, and Back closes an open item.

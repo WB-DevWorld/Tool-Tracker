@@ -53,6 +53,8 @@ const fieldNames: Record<string, string> = {
   cost: 'amount',
   amount: 'amount',
   renewal: 'renewal date',
+  cancelBy: 'last day to cancel',
+  trialEnds: 'end of the trial',
   date: 'date',
   plan: 'plan',
   seats: 'number of seats',

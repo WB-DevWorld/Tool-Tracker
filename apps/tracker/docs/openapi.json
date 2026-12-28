@@ -5891,6 +5891,29 @@
             "type": "string",
             "format": "date"
           },
+          "cancelBy": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "The last day to cancel, on or before the renewal. It moves with the renewal date and keeps the same notice. Reminders count from it."
+          },
+          "trialEnds": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "The last day of a trial."
+          },
+          "autoRenew": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Whether it renews by itself. Null: not known."
+          },
           "plan": {
             "type": "string",
             "minLength": 1,
@@ -5927,7 +5950,7 @@
           "seats"
         ],
         "additionalProperties": false,
-        "description": "Omit toolId or submit null for an independent subscription. Cost is the total expected amount per billing cycle. Never multiply it by seat count.",
+        "description": "Omit toolId or submit null for an independent subscription. Cost is the total expected amount per billing cycle. Never multiply it by seat count. Omit cancelBy, trialEnds or autoRenew to keep the current value; null clears it.",
         "example": {
           "name": "Dispatch phone service",
           "description": "Branch line",
@@ -6024,6 +6047,29 @@
           "renewal": {
             "type": "string",
             "format": "date"
+          },
+          "cancelBy": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "The last day to cancel, on or before the renewal. It moves with the renewal date and keeps the same notice. Reminders count from it."
+          },
+          "trialEnds": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "The last day of a trial."
+          },
+          "autoRenew": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Whether it renews by itself. Null: not known."
           },
           "plan": {
             "type": "string",

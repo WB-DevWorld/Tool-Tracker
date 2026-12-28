@@ -393,6 +393,7 @@ type Props = {
 }
 function eventText(x: DueItem) {
   const row = x.entry
+  if (x.event) return x.detail
   if (row.kind === 'record') {
     if (!isExpense(row)) return x.detail
     const plan = expensePlan(row)
@@ -490,6 +491,7 @@ export function Calendar({ workspace, rows, open, pay, save, readOnly, canAct }:
     lines.sort((a, b) => b.date.localeCompare(a.date))
   } else
     for (const x of visible) {
+      if (x.event) continue
       const e =
         x.entry.kind === 'subscription' ? x.entry : isExpense(x.entry) ? expensePlan(x.entry) : undefined
       if (!e) continue
@@ -635,7 +637,12 @@ export function Calendar({ workspace, rows, open, pay, save, readOnly, canAct }:
                       aria-label={[
                         label(date),
                         items.length + ' scheduled',
-                        ...items.slice(0, 2).map((x) => (x.projected ? 'Projected ' : '') + x.title),
+                        ...items
+                          .slice(0, 2)
+                          .map(
+                            (x) =>
+                              (x.projected ? 'Projected ' : '') + x.title + (x.event ? ', ' + x.detail : ''),
+                          ),
                       ].join(' · ')}
                       onClick={() => {
                         move(date)
@@ -646,7 +653,7 @@ export function Calendar({ workspace, rows, open, pay, save, readOnly, canAct }:
                       <span className="sc-chips">
                         {items.slice(0, 2).map((x) => (
                           <span
-                            key={x.entry.id}
+                            key={x.entry.id + (x.event ?? '')}
                             className={
                               'sc-chip ' +
                               x.entry.kind +
@@ -725,7 +732,7 @@ export function Calendar({ workspace, rows, open, pay, save, readOnly, canAct }:
               const e = x.entry
               const s = e.kind === 'record' ? scheduleOf(e) : undefined
               return (
-                <div className="sc-line" key={e.id + x.date}>
+                <div className="sc-line" key={e.id + x.date + (x.event ?? '')}>
                   <button className="sc-info" onClick={() => open(e)}>
                     <time dateTime={x.date} className={x.date < today && !x.projected ? 'danger' : ''}>
                       {label(x.date)}
@@ -753,6 +760,7 @@ export function Calendar({ workspace, rows, open, pay, save, readOnly, canAct }:
                     </span>
                   </button>
                   {!x.projected &&
+                    !x.event &&
                     canEdit(e) &&
                     (e.kind === 'record' ? (
                       isExpense(e) ? (

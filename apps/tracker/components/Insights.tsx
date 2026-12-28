@@ -95,7 +95,7 @@ export function Insights({ rows, ledger, currency, setCurrency, drill, open }: P
   const plans = activeSubs(rows).filter((p) => p.currency === currency)
   const monthlyCost = plans.reduce((n, p) => n + monthly(p), 0)
   const latest = pastMonths(ledger, 1, currency)[0]
-  const upcoming = dueItems(rows).filter((d) => d.date <= shift(30))
+  const upcoming = dueItems(rows).filter((d) => !d.event && d.date <= shift(30))
   const categories = new Map<string, number>(),
     depts = new Map<string, number>()
   for (const t of tools) {

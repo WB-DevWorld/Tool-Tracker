@@ -27,7 +27,7 @@ import {
 import { canSee, checkChange } from './access.js';
 import { recordActivity } from './activity.js';
 import { Problem, type ProblemField } from './problem.js';
-import { nextDue } from './schedule.js';
+import { moveCancelBy, nextDue } from './schedule.js';
 import { calendarDate, currencyDigits } from './subscriptions.service.js';
 import { WorkspacesService } from './workspaces.service.js';
 
@@ -415,7 +415,15 @@ export class PaymentsService {
           );
           await tx.workspaceSubscription.update({
             where: { id: subscriptionId },
-            data: { renewal: restore.renewal, anchorDay: restore.anchorDay },
+            data: {
+              renewal: restore.renewal,
+              anchorDay: restore.anchorDay,
+              cancelBy: moveCancelBy(
+                plan.cancelBy,
+                plan.renewal,
+                restore.renewal,
+              ),
+            },
           });
         }
         await recordActivity(tx, workspaceId, userId, 'payment.reversed', {
@@ -522,6 +530,7 @@ export class PaymentsService {
       return await this.prisma.$transaction(async (tx) => {
         await this.claim(tx, workspaceId, subscriptionId, revision, {
           renewal: next,
+          cancelBy: moveCancelBy(subscription.cancelBy, due, next),
         });
         await recordActivity(tx, workspaceId, userId, 'renewal.confirmed', {
           kind: 'subscription',
@@ -657,7 +666,10 @@ export class PaymentsService {
       if (nextRenewal.getTime() !== plan.renewal.getTime())
         await tx.workspaceSubscription.update({
           where: { id: subscriptionId },
-          data: { renewal: nextRenewal },
+          data: {
+            renewal: nextRenewal,
+            cancelBy: moveCancelBy(plan.cancelBy, plan.renewal, nextRenewal),
+          },
         });
       await recordActivity(
         tx,

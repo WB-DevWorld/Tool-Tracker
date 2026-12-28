@@ -366,6 +366,12 @@ model WorkspaceSubscription {
   renewal        DateTime              @db.Date
   // Day of month the schedule keeps after a short month.
   anchorDay      Int
+  // The last day to cancel before the next renewal. It moves with the renewal
+  // date and keeps the same notice.
+  cancelBy       DateTime?             @db.Date
+  trialEnds      DateTime?             @db.Date
+  // Whether the vendor renews it without asking. Null: not known.
+  autoRenew      Boolean?
   plan           String                @db.VarChar(160)
   seats          Int
   // Who is responsible, and which branch it belongs to (null: none).
@@ -384,6 +390,9 @@ model WorkspaceSubscription {
   @@index([workspaceId, updatedAt, id])
   @@index([workspaceId, name, id])
   @@index([workspaceId, renewal])
+  @@index([renewal])
+  @@index([cancelBy])
+  @@index([trialEnds])
   @@index([toolId])
   @@map("workspace_subscriptions")
 }
@@ -628,6 +637,10 @@ model WorkspaceRecord {
   followUp        Json?
   // Follow-up progress kept beside an approved record's signed content.
   progress        Json?
+  // When it is next due, worked out by the reminder job so that it reads only
+  // what is due. True for revision dueRevision; any later edit makes it stale.
+  dueOn           DateTime?         @db.Date
+  dueRevision     Int?
   // Completed rounds of a repeating record, oldest first.
   occurrences     Json              @default("[]")
   // The tool, subscription or record this one was logged against.
@@ -656,6 +669,7 @@ model WorkspaceRecord {
   @@index([workspaceId, updatedAt, id])
   @@index([workspaceId, assigneeId])
   @@index([workspaceId, review])
+  @@index([dueOn])
   @@map("workspace_records")
 }
 

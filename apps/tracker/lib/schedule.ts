@@ -7,6 +7,7 @@ import {
   type Subscription,
 } from './tracker.ts'
 
+import { deadlineLabels, deadlines, type DeadlineEvent } from './deadlines.ts'
 import { visibleField } from './fields.ts'
 import { reviewState } from './team.ts'
 export const intervals = [
@@ -45,6 +46,8 @@ export type DueItem = {
   title: string
   detail: string
   projected?: boolean
+  // A date to decide by rather than a bill: nothing to pay or record.
+  event?: DeadlineEvent
 }
 export const asDate = (value: string) => new Date(value + 'T12:00:00')
 export const isDate = (value: string) => /^\d{4}-\d\d-\d\d$/.test(value) && day(asDate(value)) === value
@@ -146,12 +149,14 @@ export function readSchedule(
 export function activeRecord(r: RecordItem) {
   return !r.deleted && r.status === 'Complete' && !['Submitted', 'Returned'].includes(reviewState(r))
 }
-export function dueItems(rows: Entry[]): DueItem[] {
+export function dueItems(rows: Entry[], today = day()): DueItem[] {
   const due: DueItem[] = []
   for (const row of rows) {
     if (row.deleted) continue
     if (row.kind === 'subscription' && row.status === 'Active' && isDate(row.renewal)) {
       due.push({ entry: row, title: row.name, date: row.renewal, detail: row.plan || 'Renewal' })
+      for (const { event, date } of deadlines(row, today))
+        due.push({ entry: row, title: row.name, date, detail: deadlineLabels[event], event })
     } else if (row.kind === 'record' && activeRecord(row)) {
       const s = scheduleOf(row)
       if (['off', 'event'].includes(s.source) || s.closed || !isDate(s.date)) continue
@@ -169,7 +174,7 @@ function compare(a: DueItem, b: DueItem) {
   return a.date.localeCompare(b.date) || a.title.localeCompare(b.title)
 }
 export function reminderItems(rows: Entry[], today = day()) {
-  return dueItems(rows).filter(({ entry, date }) => {
+  return dueItems(rows, today).filter(({ entry, date }) => {
     const s = entry.kind === 'record' ? scheduleOf(entry) : undefined
     return (!s?.snooze || s.snooze <= today) && date <= plusDays(today, s?.lead ?? 7)
   })
@@ -224,7 +229,7 @@ export function occurrencesInRange(due: DueItem[], from: string, to: string, for
   for (const item of due) {
     const { entry, date } = item
     if (date >= from && date <= to) out.push(item)
-    if (!forecast || date >= to) continue
+    if (!forecast || item.event || date >= to) continue
     const freq = entry.kind === 'subscription' ? entry.cycle : scheduleOf(entry).repeat
     if (freq === 'Once') continue
     const anchor =

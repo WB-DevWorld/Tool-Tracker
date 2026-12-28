@@ -57,6 +57,41 @@ export function emailToday(days: Days, due: string, on: string) {
   return undefined;
 }
 
+// The due dates that get an email around now, given every offset anyone chose.
+// Workspaces can be a day ahead of or behind UTC.
+export function dueDates(offsets: number[], now: Date) {
+  const utc = today(now, 'UTC');
+  return [
+    ...new Set(
+      offsets.flatMap((offset) =>
+        [-1, 0, 1].map((zone) => addDays(utc, zone - offset)),
+      ),
+    ),
+  ];
+}
+
+export type DueEvent = 'renewal' | 'cancel' | 'trial';
+
+// The one date a subscription's emails count from, so a period never gets
+// more than the chosen days: the last day to cancel if there is one, else the
+// renewal. A trial that ends before that comes first, until it is over.
+export function subscriptionDue(
+  plan: { renewal: string; cancelBy?: string; trialEnds?: string },
+  on: string,
+): { date: string; event: DueEvent } {
+  const next: { date: string; event: DueEvent } = plan.cancelBy
+    ? { date: plan.cancelBy, event: 'cancel' }
+    : { date: plan.renewal, event: 'renewal' };
+  const { trialEnds } = plan;
+  if (
+    trialEnds &&
+    trialEnds >= on &&
+    (next.event === 'cancel' ? trialEnds < next.date : trialEnds <= next.date)
+  )
+    return { date: trialEnds, event: 'trial' };
+  return next;
+}
+
 const DUE_ID = /^(next|due|expiry|expires|renewal)$/i;
 const DUE_LABEL =
   /\b(next|due|expiration|expiry|expires|renewal|renew|deadline|follow.up)\b/i;
