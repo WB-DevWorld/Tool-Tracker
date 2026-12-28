@@ -101,6 +101,39 @@ function invitationBody(row: {
   };
 }
 
+// Takes a member out of a workspace. Their open work goes to `handTo` when
+// given, otherwise to the supervisor queue.
+export async function leave(
+  tx: Prisma.TransactionClient,
+  workspaceId: string,
+  memberId: string,
+  byUserId: string,
+  handTo?: string,
+) {
+  const { count } = await tx.workspaceMember.deleteMany({
+    where: { workspaceId, userId: memberId },
+  });
+  if (!count) throw unavailable();
+  await releaseAssignments(
+    tx,
+    workspaceId,
+    memberId,
+    byUserId,
+    memberId === byUserId ? 'Member left' : 'Member removed',
+    handTo,
+  );
+  // Favorites are personal and leave with the member.
+  await tx.workspaceFavorite.deleteMany({
+    where: { workspaceId, userId: memberId },
+  });
+  await recordActivity(
+    tx,
+    workspaceId,
+    byUserId,
+    memberId === byUserId ? 'member.left' : 'member.removed',
+  );
+}
+
 const lastSupervisor = () =>
   new Problem(
     409,
@@ -337,28 +370,7 @@ export class MembersService {
           'Choose a member who can take over this work.',
           [{ pointer: '/handTo', code: 'notAssignable' }],
         );
-      const { count } = await tx.workspaceMember.deleteMany({
-        where: { workspaceId, userId: memberId },
-      });
-      if (!count) throw unavailable();
-      await releaseAssignments(
-        tx,
-        workspaceId,
-        memberId,
-        userId,
-        memberId === userId ? 'Member left' : 'Member removed',
-        handTo,
-      );
-      // Favorites are personal and leave with the member.
-      await tx.workspaceFavorite.deleteMany({
-        where: { workspaceId, userId: memberId },
-      });
-      await recordActivity(
-        tx,
-        workspaceId,
-        userId,
-        memberId === userId ? 'member.left' : 'member.removed',
-      );
+      await leave(tx, workspaceId, memberId, userId, handTo);
     });
   }
 

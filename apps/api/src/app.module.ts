@@ -7,6 +7,7 @@ import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { ErrorFilter } from './errors/index.js';
 
+import { AccountsModule } from './accounts/index.js';
 import { auth } from './auth/auth.js';
 import { ApiErrorFilter } from './auth/api-error.filter.js';
 import { SessionController } from './auth/session.controller.js';
@@ -36,6 +37,7 @@ import { mail } from './mail.js';
     CollectionsModule,
     LinksModule,
     WorkspacesModule,
+    AccountsModule,
   ],
   controllers: [
     AppController,

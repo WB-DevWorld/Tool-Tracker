@@ -79,6 +79,7 @@ One NestJS application divided into modules, inspired by Medusa. Each module own
 | Module | Owns | May be used by others through |
 | --- | --- | --- |
 | `auth` | Accounts, sessions, AccessLobby links | `auth/public.ts` |
+| `accounts` | Requests to delete an account, and the removal, which asks each module to let go of its part | None |
 | `tools`, `collections` | The first app's catalogue | their `index.ts` |
 | `links` | Which tool is in which collection (first app) | nothing |
 | `workspaces` | Everything under `/api/v2` | `index.ts` |

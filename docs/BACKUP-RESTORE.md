@@ -28,6 +28,7 @@ A backup is true for its own moment. Everything people ended after it is open ag
 | Members who had been removed, and earlier roles | Compare `workspace_members` with the old database |
 | Withdrawn invitations and closed collection links | Compare `workspace_invitations` and `shareToken` in `workspace_collections`; close them again |
 | Deleted items, comments and personal data | Compare, and delete again |
+| Accounts deleted since | One whose request is in the backup is removed again by itself, where removing is on. For the others, compare `account_deletions` with the old database |
 | Reminder emails already sent | Keep email off until `reminder_email_deliveries` has been compared, or people get them twice |
 | Files removed in DonLoft since | Their rows return without a file; expect "not found" |
 

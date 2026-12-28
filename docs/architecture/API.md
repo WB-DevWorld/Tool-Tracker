@@ -150,6 +150,9 @@ A subscription also takes `cancelBy` (on or before `renewal`), `trialEnds` and `
 
 | Method | Path | What it does |
 | --- | --- | --- |
+| GET | `/api/v2/me/deletion` | Your request to delete your account, if any, and teams to hand over first |
+| PUT | `/api/v2/me/deletion` | Ask. Asking again keeps the first date. 409 `LAST_SUPERVISOR` while a team with other members has no other supervisor |
+| DELETE | `/api/v2/me/deletion` | Change your mind |
 | GET | `/api/v2/me/drafts` | Whether Fill from text is on |
 | GET | `/api/v2/me/reminder-emails` | Your default reminder days |
 | PUT | `/api/v2/me/reminder-emails` | Change them |

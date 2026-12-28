@@ -39,6 +39,7 @@ const ownership = {
   ReminderEmailSetting: 'workspaces',
   ReminderEmailDelivery: 'workspaces',
   WorkspaceAttachment: 'workspaces',
+  AccountDeletion: 'accounts',
   User: 'auth',
   Session: 'auth',
   Account: 'auth',
