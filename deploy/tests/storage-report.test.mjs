@@ -508,7 +508,7 @@ sys.exit(storage_report.main())`, folder, '--policy', policy, '--state', join(he
       while (!docker('exec', name, 'ls', '/data')) { /* the file is being written */ }
       const before = [state(), data()];
       // Shared list 24: the report itself changes nothing.
-      const everything = () => [docker('image', 'ls', '-a', '--no-trunc'), docker('ps', '-a', '--no-trunc', '--format', '{{.ID}} {{.Image}} {{.State}}'), docker('volume', 'ls')]
+      const everything = () => [docker('image', 'ls', '-a', '--no-trunc', '--format', '{{.ID}} {{.Repository}}:{{.Tag}}'), docker('ps', '-a', '--no-trunc', '--format', '{{.ID}} {{.Image}} {{.State}}'), docker('volume', 'ls')]
         .map(list => list.split('\n').sort());  // Docker lists images of the same second in any order
       const whole = everything();
       run(0);
