@@ -68,6 +68,8 @@ The walk was repeated on 24 December on `c237ee7`, with `PASSWORD_SIGN_IN=off` a
 
 `apps/tracker/e2e/first-item.test.mjs` covers the first question, the short forms and an expense that counts at once.
 
+`apps/tracker/e2e/crash.test.mjs` covers a page that crashes: the message, its error number, what is sent, and the way back.
+
 `apps/tracker/e2e/places.test.mjs` covers returned and approved work reaching the person who sent it, and lists that keep their filter, place and open item.
 
 `apps/tracker/e2e/first-visit.test.mjs` repeats the main journey in CI: a newcomer on a phone saves a first tool and expense and finds them after a reload; a team is started, a viewer is invited, joins and stays in it. It also checks sideways scrolling, script errors and serious accessibility faults. Both journeys fail on `8286d87`.

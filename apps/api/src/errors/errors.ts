@@ -22,7 +22,11 @@ type Failure = {
   code?: string;
   // Written down although the status is below 500.
   keep?: boolean;
+  // A crash in the browser that this request reports.
+  page?: PageError;
 };
+
+type PageError = { kind: string; view: string; places: string[] };
 
 const current = new AsyncLocalStorage<Failure>();
 
@@ -40,6 +44,12 @@ export const requestNumber = () => current.getStore()?.number ?? errorNumber();
 export function noteError(error: unknown, code?: string, keep = false) {
   const failure = current.getStore();
   if (failure) Object.assign(failure, { error, code, keep });
+}
+
+// Records a crash in the browser under this request's number.
+export function notePageError(page: PageError) {
+  const failure = current.getStore();
+  if (failure) Object.assign(failure, { page, keep: true });
 }
 
 const word = (value: unknown) =>
@@ -149,9 +159,25 @@ export function errorLog(
     }) as typeof response.writeHead;
     response.once('close', () => {
       if (!failure.keep) return;
+      const { number, page } = failure;
+      const at = new Date();
+      if (page) {
+        const { kind, view, places } = page;
+        void save({
+          number,
+          at,
+          status: 0,
+          code: 'BROWSER',
+          method: 'PAGE',
+          route: `#/${view}`,
+          kind,
+          places,
+        });
+        return;
+      }
       void save({
-        number: failure.number,
-        at: new Date(),
+        number,
+        at,
         status: response.statusCode,
         code: failure.code ?? '',
         method: request.method.slice(0, 10),

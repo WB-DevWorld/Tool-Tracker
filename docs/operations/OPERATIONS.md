@@ -66,7 +66,7 @@ What to know about them:
 
 ## Find an error by its number
 
-Someone who sees "Something went wrong" gets a number such as `482-109-375`. In the stack's folder on the server:
+Someone who sees "Something went wrong" or "This page stopped working" gets a number such as `482-109-375`. In the stack's folder on the server:
 
 ```sh
 echo "select * from error_logs where number = '482-109-375'" |
@@ -81,6 +81,8 @@ For the latest ones, use `select * from error_logs order by at desc limit 20`. T
 | `method`, `route` | What was asked, as a pattern: `:workspaceId` instead of the real one |
 | `kind` | The kind of error and what caused it, such as `PrismaClientKnownRequestError P2002` |
 | `places` | Where in the code, innermost first |
+
+A crash of the page in someone's browser has status `0`, code `BROWSER` and method `PAGE`. Its `route` is the part of the app that was open, such as `#/tools`, and its `places` are lines in the built files of the version that ran. To find the source, build that version and look at the same place. Anyone can send such a report, so treat it as a hint. At most ten a minute are kept, from everyone together: some crashes show no number then.
 
 **Not in the table?** Look in the log: `docker compose logs api tracker | grep 482-109-375`. It is only there when the database was the fault, when the API gave no answer (`API_UNAVAILABLE`, from the tracker's server), or when more than 30 errors came in one minute. A deploy clears that log.
 

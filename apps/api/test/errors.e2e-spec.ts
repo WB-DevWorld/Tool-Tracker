@@ -180,4 +180,46 @@ describe('the error log', () => {
     expect(output).not.toContain(secret);
     expect(output).not.toContain(password);
   });
+
+  it('gives a crash in the browser a number, and nothing else a way in', async () => {
+    const crash = {
+      kind: 'TypeError',
+      view: 'tools',
+      places: ['Tracker _next/static/chunks/app-1a2b.js:1:234'],
+    };
+    const signedIn = cookie;
+    cookie = '';
+    const report = (body: object) => send('/api/v2/browser-errors', body);
+    const { response, number } = await report(crash);
+    expect(response.status).toBe(204);
+    expect(await row(number)).toMatchObject({
+      status: 0,
+      code: 'BROWSER',
+      method: 'PAGE',
+      route: '#/tools',
+      kind: crash.kind,
+      places: crash.places,
+    });
+
+    for (const wrong of [
+      { ...crash, message: secret },
+      { ...crash, kind: `Error: ${refused}` },
+      { ...crash, view: 's/AbC123' },
+      { ...crash, places: [`https://example.com/${secret}`] },
+      { ...crash, places: Array<string>(6).fill(crash.places[0]) },
+    ]) {
+      const { response, number } = await report(wrong);
+      expect(response.status).toBe(422);
+      expect(number).toBeNull();
+    }
+
+    // Past its share, a crash gets no number and leaves no line.
+    const answers = [];
+    for (let i = 0; i < 12; i++) answers.push(await report(crash));
+    cookie = signedIn;
+    expect(answers.filter((a) => a.response.status === 204)).toHaveLength(9);
+    expect(answers.at(-1)).toMatchObject({ number: null });
+    expect(answers.at(-1)!.response.status).toBe(429);
+    expect(output).not.toContain(secret);
+  });
 });

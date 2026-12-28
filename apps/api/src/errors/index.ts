@@ -3,6 +3,7 @@ export {
   errorKind,
   errorLog,
   noteError,
+  notePageError,
   requestNumber,
   safeLog,
 } from './errors.js';
