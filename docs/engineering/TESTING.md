@@ -11,6 +11,7 @@ What is tested, how to run it, and what no test covers.
 | Tracker | `pnpm --dir apps/tracker test` | Nothing | Billing, forms, imports, backup, server store, the small server |
 | Tracker build | `pnpm --dir apps/tracker verify` | Nothing | Types, tests, static build, offline files |
 | First visit | `pnpm --dir apps/tracker test:e2e` | Real-user build, built API, PostgreSQL, Chrome | A newcomer's journey in a browser on phone and desktop sizes, with axe accessibility checks ([details](../quality/FIRST-VISIT-CHECK.md)) |
+| Public pages | Part of `test:e2e`, in a build that has them ([how](../PUBLIC-PAGES.md#looking-at-wording-before-it-is-approved)) | The same | The welcome and security pages with and without scripts, on phone and desktop sizes. Skipped in CI until their wording is approved |
 | First app | `pnpm --dir apps/web test` | Nothing | Its proxy |
 | Delivery | `node --test deploy/tests/*.test.mjs` | Nothing | Deploy scripts, release rules, architecture check, quality gate, documentation check, [storage report](../../deploy/storage-report/README.md#tests) |
 | Containers | `node deploy/scripts/verify-containers.mjs` and the other `verify-*` scripts | Docker | Images, migrations, restart, backup and restore of the first app's stack |

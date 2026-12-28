@@ -19,6 +19,7 @@ This is a public page. Open gaps are described only by effect; the owner has the
 | Invitation links | One use; only a hash is stored | `members.service.ts` |
 | Files | Always sent as downloads, never opened as a page. Scanned for viruses only where DonLoft's scanner is on | [Attachments](../ATTACHMENTS.md) |
 | Pages | Cannot be framed; no content-type guessing; camera, microphone and location refused | [`serve.mjs`](../../apps/tracker/scripts/serve.mjs) |
+| Search engines | Every page asks not to be listed until the owner turns that on for the two [public pages](../PUBLIC-PAGES.md) | [`serve.mjs`](../../apps/tracker/scripts/serve.mjs), `publicPages.test.mjs` |
 | AI | Off. Sends only pasted text, stores and logs none of it, a person confirms | [`drafts.ts`](../../apps/api/src/workspaces/drafts.ts) |
 | Secrets | In `.env` on the server, mode 600. Scanned for on every pull request | [Operations](../operations/OPERATIONS.md) |
 | Supply chain | Frozen lockfile, pinned Actions and images, vulnerability checks required to merge | [Development guide](../engineering/DEVELOPMENT.md#dependencies) |

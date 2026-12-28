@@ -30,12 +30,12 @@
 .tt-public-head nav {
   gap: 30px;
 }
-.tt-public-head nav button {
+.tt-public-head nav :is(button, a:not(.btn)) {
   font-size: 0.95rem;
   min-height: 42px;
   font-weight: 530;
 }
-.tt-public-head nav button:hover {
+.tt-public-head nav :is(button, a:not(.btn)):hover {
   color: var(--welcome-blue);
 }
 .tt-public-head nav .btn {
@@ -58,7 +58,11 @@
   line-height: 1.08;
   text-wrap: balance;
 }
-.tt-public-copy h1 span {
+/* Each line of the heading on its own row. */
+.tt-public-copy h1 .tt-line {
+  display: block;
+}
+.tt-public-copy h1 .tt-accent {
   color: var(--welcome-accent);
 }
 .tt-public-copy > p {
@@ -719,4 +723,122 @@
 .tt-account-error {
   margin: 0;
   color: var(--warn);
+}
+
+/* The public pages, shown once their wording is approved. */
+.tt-public-head nav a:not(.btn) {
+  display: inline-flex;
+  align-items: center;
+  color: inherit;
+  line-height: 1;
+  text-decoration: none;
+}
+.tt-home-link,
+.tt-public-foot a {
+  text-decoration: none;
+}
+.tt-public-foot a {
+  display: inline-block;
+}
+.tt-public-alone {
+  max-width: 860px;
+  padding-block: clamp(32px, 5vw, 72px);
+}
+.tt-public-alone > p {
+  max-width: 62ch;
+  margin-bottom: 0;
+}
+.tt-public-copy > .tt-scripts-note {
+  color: var(--ink);
+  font-size: 1rem;
+}
+.tt-story {
+  border-top: 1px solid var(--line);
+  padding-block: 40px 48px;
+}
+.tt-story > h2,
+.tt-security h2 {
+  font-size: 1.5rem;
+  letter-spacing: -0.03em;
+}
+.tt-story > h2 {
+  scroll-margin-top: 24px;
+  outline: none;
+}
+.tt-story ol,
+.tt-story dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
+  gap: 28px clamp(22px, 5vw, 72px);
+  margin: 24px 0 0;
+  padding: 0;
+}
+.tt-story dl {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+}
+.tt-story ol {
+  counter-reset: step;
+  list-style: none;
+}
+.tt-story li {
+  counter-increment: step;
+}
+.tt-story li::before {
+  content: counter(step);
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: var(--paper-tint);
+  color: var(--welcome-blue);
+  font-weight: 650;
+}
+.tt-story h3,
+.tt-story dt {
+  margin: 12px 0 6px;
+  font-size: 1.06rem;
+  font-weight: 620;
+}
+.tt-story dt {
+  margin-top: 0;
+}
+.tt-story :is(p, dd) {
+  margin: 0;
+  max-width: 60ch;
+  color: var(--muted);
+  line-height: 1.55;
+}
+.tt-security section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 16px clamp(22px, 5vw, 72px);
+  border-top: 1px solid var(--line);
+  padding-block: 32px;
+}
+.tt-security ul {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding-left: 1.2em;
+  list-style: disc;
+  max-width: 68ch;
+  line-height: 1.6;
+}
+@media (max-width: 760px) {
+  .tt-security section {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* Without scripts the page itself is the welcome page. */
+.tt-no-scripts {
+  display: none;
+}
+@media (scripting: none) {
+  .tt-no-scripts {
+    display: block;
+  }
+  .tt-scripts {
+    display: none;
+  }
 }

@@ -19,13 +19,15 @@ import {
 import { Entry, Recipient } from '../components/Entry'
 import Tracker, { CollectionPreview } from '../components/Tracker'
 import { demoCatalog, resetStudio } from '../lib/demo'
-import { useAppearance } from '../components/Preferences'
+import { useAppearance } from '../lib/appearance'
 import { roleOf } from '../lib/team'
 import { starterTemplates } from '../components/RecordFields'
 import { JOIN_KEY } from '../components/Team'
 import { forgetPlaces, resumePlace } from '../lib/place'
 import type { Catalog } from '../lib/tracker'
 import WorkspaceApp from '../components/WorkspaceApp'
+import { StaticHome } from '../components/PublicPages'
+import { viewTitle, wording } from '../lib/publicPages'
 import { X, WifiOff, RefreshCw } from 'lucide-react'
 
 const SCOPE = 'tt03-workspace'
@@ -227,6 +229,9 @@ export default function Home() {
       channel.current?.close()
     }
   }, [])
+  useEffect(() => {
+    if (data) document.title = viewTitle(parts[0] || 'overview')
+  }, [data, parts])
   async function commit(items: Item[], action: string, catalog?: Catalog) {
     if (!data || busy.current) throw Error('Another change is saving. Try again in a moment.')
     if (workspace === 'team' && data.catalog && roleOf(data.catalog) === 'Viewer' && !catalog)
@@ -311,12 +316,19 @@ export default function Home() {
     )
   if (!data)
     return (
-      <div className="skeleton" role="status" aria-label="Loading your workspace">
-        <i />
-        {Array.from({ length: 8 }, (_, i) => (
-          <b key={i} />
-        ))}
-      </div>
+      <>
+        {wording && <StaticHome home={wording.home} />}
+        <div
+          className={wording ? 'skeleton tt-scripts' : 'skeleton'}
+          role="status"
+          aria-label="Loading your workspace"
+        >
+          <i />
+          {Array.from({ length: 8 }, (_, i) => (
+            <b key={i} />
+          ))}
+        </div>
+      </>
     )
   // Views name the team workspace from here; a real team has its own name.
   if (accounts) spaces.team = data.catalog?.team?.name ?? 'Team'

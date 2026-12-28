@@ -62,6 +62,8 @@ export function config(env = process.env) {
     api: origin(env.API_ORIGIN || 'http://127.0.0.1:3001'),
     public: origin(env.WEB_ORIGIN || 'http://127.0.0.1:' + port),
     proxies,
+    // Search engines are asked to stay away unless the operator says "on".
+    listed: env.SEARCH_ENGINES === 'on',
   }
 }
 
@@ -282,11 +284,71 @@ async function packed(found, info, kind) {
   return compressed.get(key)
 }
 
-async function file(req, res, root, path) {
+// Pages for visitors, by address, with the file each one is built into. A page
+// whose wording isn't approved has no file. See docs/PUBLIC-PAGES.md.
+const PAGES = { '/': '/index.html', '/security': '/security.html' }
+
+const built = (root, path) =>
+  stat(join(root, path)).then(
+    (info) => info.isFile(),
+    () => false,
+  )
+
+async function publicPages(root) {
+  // The app's own page alone gives a search engine nothing to show.
+  if (!(await built(root, PAGES['/security']))) return []
+  return Object.keys(PAGES)
+}
+
+function plain(req, res, status, type, body, extra = {}) {
+  res.writeHead(status, {
+    'Content-Type': type + '; charset=utf-8',
+    'Cache-Control': 'no-cache',
+    ...extra,
+    ...SECURITY,
+  })
+  res.end(req.method === 'HEAD' ? undefined : body)
+}
+
+async function forRobots(req, res, root, path, settings) {
+  const pages = settings.listed ? await publicPages(root) : []
+  if (path === '/sitemap.xml') {
+    if (!pages.length) return plain(req, res, 404, 'text/plain', 'Not found')
+    const urls = pages.map((page) => '  <url><loc>' + settings.public + page + '</loc></url>\n')
+    return plain(
+      req,
+      res,
+      200,
+      'application/xml',
+      '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
+        urls.join('') +
+        '</urlset>\n',
+    )
+  }
+  // Pages stay open to robots even when unlisted: one that may not read a
+  // page never sees that the page asks not to be listed.
+  return plain(
+    req,
+    res,
+    200,
+    'text/plain',
+    'User-agent: *\nDisallow: /api/\n' +
+      (pages.length ? '\nSitemap: ' + settings.public + '/sitemap.xml\n' : ''),
+  )
+}
+
+async function file(req, res, root, path, settings) {
   if (!['GET', 'HEAD'].includes(req.method)) {
     res.writeHead(405, { Allow: 'GET, HEAD', ...SECURITY })
     return res.end()
   }
+  if (path === '/robots.txt' || path === '/sitemap.xml') return forRobots(req, res, root, path, settings)
+  // One address for each page.
+  const page = Object.keys(PAGES).find((key) => key !== '/' && [key + '/', PAGES[key]].includes(path))
+  if (page && (await built(root, PAGES[page])))
+    return plain(req, res, 308, 'text/plain', '', { Location: page })
+  const address = path === '/index.html' ? '/' : path
+  if (Object.hasOwn(PAGES, address)) path = PAGES[address]
   if (path.endsWith('/')) path += 'index.html'
   try {
     const found = await realpath(join(root, path))
@@ -301,6 +363,11 @@ async function file(req, res, root, path) {
       // Hashed build assets never change; everything else is revalidated.
       'Cache-Control': path.startsWith('/_next/static/') ? 'public, max-age=31536000, immutable' : 'no-cache',
       'Content-Type': contentType[extname(found).toLowerCase()] || 'application/octet-stream',
+    }
+    if (extname(found) === '.html') {
+      const listed = settings.listed && Object.hasOwn(PAGES, address) && (await publicPages(root)).length
+      if (listed) headers.Link = '<' + settings.public + address + '>; rel="canonical"'
+      else headers['X-Robots-Tag'] = 'noindex'
     }
     if (range === false) {
       res.writeHead(416, {
@@ -355,7 +422,7 @@ export async function start(settings = config(), root) {
     if (path === '/healthz') return send(res, 200, { status: 'ok' })
     if (API_PATH.test(path)) return proxy(req, res, settings, path, limit)
     if (path.startsWith('/api/')) return send(res, 404, { error: 'Not found' })
-    return file(req, res, root, path)
+    return file(req, res, root, path, settings)
   })
   await new Promise((done) => server.listen(settings.port, settings.host, done))
   return server
