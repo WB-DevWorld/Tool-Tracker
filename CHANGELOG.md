@@ -28,6 +28,8 @@ Everything since v0.1.4, on `staging` and not yet released under a version numbe
 
 - Staging deploys itself after each merge that passes CI, and returns to the previous version when unhealthy.
 - Every pull request answers ten quality questions.
+- Someone with nothing yet sees one question instead of an empty overview. The subscription, expense and tool forms ask for the main things and fold the rest away.
+- A new expense starts as Complete instead of Draft.
 
 ### Fixed
 

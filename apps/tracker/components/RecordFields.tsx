@@ -30,6 +30,8 @@ type Line = Record<string, Scalar>
 type Props = {
   allowPublish?: boolean
   previewOnly?: boolean
+  // Which fields to show, by id. The form can ask a few first.
+  shows?: (field: string) => boolean
   entries?: Entry[]
   files?: Item[]
   templates: Template[]
@@ -1131,6 +1133,7 @@ export function RecordFields(props: Props) {
 function ScopedRecordFields({
   allowPublish = true,
   previewOnly = false,
+  shows,
   templates,
   template: source,
   values: input,
@@ -1352,11 +1355,14 @@ function ScopedRecordFields({
               saving.
             </small>
           )}
-          {template.fields.some((f) => f.required || f.children?.some((c) => c.required)) && (
+          {!(previewOnly && shows) &&
+            template.fields.some((f) => f.required || f.children?.some((c) => c.required)) && (
             <small>* Required to mark this record complete</small>
           )}
           <div className="rf-grid">
-            {activeFields(template, values).map((field) =>
+            {activeFields(template, values)
+              .filter((field) => !shows || shows(field.id))
+              .map((field) =>
               field.kind === 'group' ? (
                 <Repeater
                   key={key(template) + field.id}

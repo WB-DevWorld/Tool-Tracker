@@ -52,6 +52,7 @@ test('a newcomer on a phone saves a first tool and expense and finds them again'
   await view(page, 'expenses')
   await button(page, 'New expense').click()
   await page.getByLabel('Expense name').fill('Office rent')
+  await page.getByLabel(/^Amount \*/).fill('900')
   await button(page, 'Save expense').click()
   await page.getByRole('heading', { name: 'Record details' }).waitFor()
   await page.reload()
