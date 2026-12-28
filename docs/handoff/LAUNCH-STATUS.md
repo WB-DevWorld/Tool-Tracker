@@ -1,6 +1,6 @@
 # Tool Tracker launch status
 
-**Target:** was 26 December 2026; no new date yet · **Last updated:** 2026-12-28 01:43 UTC
+**Target:** was 26 December 2026; no new date yet · **Last updated:** 2026-12-28 02:37 UTC
 
 > The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). A scheduled check refreshes it once an hour until the live site is installed, which is the most often the scheduler allows. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
 
@@ -84,6 +84,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 | Time (UTC) | Update |
 | --- | --- |
+| 2026-12-28 02:37 | A test of the reminder emails failed once at 01:39 on PR 115. Cause found and repaired in the test: it switched a reminder off after an email could already have gone out. The app is unchanged. All checks of PR 115 passed again at 01:52 |
 | 2026-12-27 20:37 | PR 115 tightens the production kit before its first use: the backup log is readable for root only and doesn't repeat a refused row. PR 114 holds the lessons of 27 December. Both wait, because all teams agreed to start no build on the shared staging server until Monday 28 December, 12:00 UTC, moved at 23:54 to 16:00 UTC. ERPNext read 18 GB free at 18:56 |
 | 2026-12-27 17:38 | The CETECH storefront team wrote at 17:28 that its new shop opens in January 2028, by its owner's decision; nothing was said about the other shops or ERPNext's update. That sets no date for Tool Tracker: the live install still waits only for the owner's two answers. Staging answers; 12 GB free there by ERPNext's reading of 16:19, so we start no build before there is more room |
 | 2026-12-27 04:00 | PR 113, the repair for lists on slow devices, is live on staging since 03:50 (`3d21567`): containers healthy, no errors since the start, 15 GB free (80% used). PR 112 brought it and everything of PR 110 to `main` (`f73d803`), all checks passed. That is now the version for the live install, which still waits for the owner's two answers |
