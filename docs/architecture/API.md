@@ -35,9 +35,10 @@ Errors are `application/problem+json` with `type`, `title`, `status`, `code`, `r
 | 413 | `TOO_LARGE` | Over the size limit | Say the limit |
 | 422 | `VALIDATION_FAILED` | A field is wrong | Point at the field in `errors` |
 | 428 | `PRECONDITION_REQUIRED` | `If-Match` missing | Fix the client |
+| 500 | `INTERNAL_ERROR` | A fault of ours | Say so, with the error number |
 | 429 | `RATE_LIMITED` | Too many requests in a minute ([limits](../security/SECURITY_AND_PRIVACY.md#limits-for-each-visitor)) | Wait as long as `Retry-After` says, keep what was typed |
 
-`requestId` is made for the answer only. It is not written to a log, so it cannot be used to look a fault up yet.
+**Error numbers.** When the app itself failed, the answer also has `X-Error-Number`, nine digits such as `482-109-375`, and the tracker shows it. It is the same as `requestId`, and [operations](../operations/OPERATIONS.md#find-an-error-by-its-number) says how to look it up. That covers every 5xx, the 400 and 428 answers that only a fault in the tracker can cause, and errors the sign-in library writes down. Other refusals have a `requestId` but are not kept: their `code` says it all. `/api/auth` and `/api/v1` answers have the header only.
 
 `/api/v1` uses the framework's own error format.
 

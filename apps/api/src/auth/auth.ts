@@ -8,6 +8,7 @@ import { PrismaClient } from '../generated/prisma/client.js';
 import { betterAuth } from 'better-auth';
 import { prismaAdapter } from 'better-auth/adapters/prisma';
 
+import { safeLog } from '../errors/index.js';
 import { accessLobbyConfig } from './accesslobby.js';
 import { accessLobby } from './accesslobby.plugin.js';
 
@@ -75,6 +76,8 @@ export const auth = betterAuth({
   secret: authSecret,
 
   trustedOrigins: [webOrigin],
+
+  logger: { log: safeLog },
 
   // Keep security behavior explicit, including subprocesses started by test runners.
   advanced: {

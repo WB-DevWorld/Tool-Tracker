@@ -54,14 +54,37 @@ These pages describe the second path and are HISTORICAL for the current product:
 | Which version? | `.deployed` and `IMAGE_TAG` in the stack's folder on the server |
 | Did the last deploy work? | `deploy.log` there; `build.log` for image builds |
 | What did the app say? | `docker compose logs api` or `tracker` |
+| What went wrong for this person? | [The error log](#find-an-error-by-its-number), by the number they were shown |
 | Is it up? | `GET /api/v2/health` through the site's address: tracker, API and database together. `/` for the tracker alone, `/api/v1/health` for the API's process alone |
 
 What to know about them:
 
 - **Two health checks.** `/api/v1/health` only says that the process answers. The containers use it, so a short database fault does not mark the API unhealthy. `/api/v2/health` also asks the database and is the one to give to a monitor. It does not test sign-in.
-- **Logs are only on the server.** They go to the containers' output. Production keeps five files of 10 MB for each. Nothing collects them (KI-26).
+- **Logs are only on the server.** They go to the containers' output. Production keeps five files of 10 MB for each. A deploy replaces the containers and their logs. The API's failures are also in the database, which keeps them.
 - **An alarm for the live site is prepared.** Another server checks the page, the API and the database every 2 minutes and sends a phone message: [the alarm](../../deploy/alarm/README.md). It starts with the first production install.
-- **Logs must not hold** passwords, cookies, tokens, pasted text or file contents. Failures of outside services are logged as short codes.
+- **Logs must not hold** passwords, cookies, tokens, pasted text or file contents. Failures of outside services are logged as short codes, and errors as their kind and place in the code, never their message.
+
+## Find an error by its number
+
+Someone who sees "Something went wrong" gets a number such as `482-109-375`. In the stack's folder on the server:
+
+```sh
+echo "select * from error_logs where number = '482-109-375'" |
+  docker compose exec -T postgres sh -c 'psql -xU "$POSTGRES_USER" "$POSTGRES_DB"'
+```
+
+For the latest ones, use `select * from error_logs order by at desc limit 20`. To see what repeats: `select count(*), max(at), status, code, route, kind from error_logs group by 3, 4, 5, 6 order by 1 desc`.
+
+| Column | Says |
+| --- | --- |
+| `at`, `status`, `code` | When, and what was answered. Compare the time with `deploy.log` for the version |
+| `method`, `route` | What was asked, as a pattern: `:workspaceId` instead of the real one |
+| `kind` | The kind of error and what caused it, such as `PrismaClientKnownRequestError P2002` |
+| `places` | Where in the code, innermost first |
+
+**Not in the table?** Look in the log: `docker compose logs api tracker | grep 482-109-375`. It is only there when the database was the fault, when the API gave no answer (`API_UNAVAILABLE`, from the tracker's server), or when more than 30 errors came in one minute. A deploy clears that log.
+
+Rows older than 90 days are removed when a new error arrives. The log says nothing about the person: ask them what they were doing.
 
 ## Routine
 

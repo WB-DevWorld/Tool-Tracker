@@ -21,6 +21,7 @@ This is a public page. Open gaps are described only by effect; the owner has the
 | Pages | Cannot be framed; no content-type guessing; camera, microphone and location refused | [`serve.mjs`](../../apps/tracker/scripts/serve.mjs) |
 | AI | Off. Sends only pasted text, stores and logs none of it, a person confirms | [`drafts.ts`](../../apps/api/src/workspaces/drafts.ts) |
 | Secrets | In `.env` on the server, mode 600. Scanned for on every pull request | [Operations](../operations/OPERATIONS.md) |
+| Error log | Keeps the kind and place of a failure, never its message, the address asked for, the person or the workspace | [`errors.ts`](../../apps/api/src/errors/errors.ts), `errors.e2e-spec.ts` |
 | Supply chain | Frozen lockfile, pinned Actions and images, vulnerability checks required to merge | [Development guide](../engineering/DEVELOPMENT.md#dependencies) |
 | History | Payments are added or reversed, approvals are kept, activity is only added | [Database](../architecture/DATABASE.md) |
 

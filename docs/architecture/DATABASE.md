@@ -81,6 +81,12 @@ erDiagram
 | AccessLobbyIdentity | `accesslobby_identities` | Links one account to one AccessLobby person |
 | AccessLobbySession | `accesslobby_sessions` | Encrypted receipt and renewal token for a session |
 
+## The app itself
+
+| Model | Table | Holds |
+| --- | --- | --- |
+| ErrorLog | `error_logs` | Failures of the app under the number the person was shown. No person, workspace, address or message. Kept for 90 days |
+
 ## The first app's tables
 
 Used only by `/api/v1` and `apps/web`. Nothing copies them to the tables above ([KI-18](../knowledge/KNOWN_ISSUES_AND_TECHNICAL_DEBT.md)).
@@ -109,7 +115,7 @@ Used only by `/api/v1` and `apps/web`. Nothing copies them to the tables above (
 
 ## Migrations
 
-27 migrations, all in [`apps/api/prisma/migrations`](../../apps/api/prisma/migrations). They run before the API starts, followed by a seed that adds the 8 categories and 18 department tags of the first app and can run repeatedly.
+28 migrations, all in [`apps/api/prisma/migrations`](../../apps/api/prisma/migrations). They run before the API starts, followed by a seed that adds the 8 categories and 18 department tags of the first app and can run repeatedly.
 
 | Period | Migrations | Added |
 | --- | --- | --- |
@@ -117,6 +123,7 @@ Used only by `/api/v1` and `apps/web`. Nothing copies them to the tables above (
 | 17 to 18 December | 8 | Workspaces, subscriptions, payments, activity, invitations |
 | 21 to 22 December | 11 | Templates, records, approvals, expense payments, branches, collections, reminders |
 | 23 to 24 December | 3 | AccessLobby, attachments, collection settings |
+| 28 December | 1 | Error log |
 
 To add one: change `schema.prisma`, run `pnpm --dir apps/api exec prisma migrate dev --name what_it_adds` against a local database, read the SQL, assign the new table an owner in `architecture-check.mjs`, and add it to this page. Then:
 

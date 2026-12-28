@@ -7,6 +7,8 @@ import {
 import type { ValidationError } from 'class-validator';
 import type { Response } from 'express';
 
+import { noteError, requestNumber } from '../errors/index.js';
+
 export type ProblemField = { pointer: string; code: string };
 
 const codes: Record<number, [code: string, title: string]> = {
@@ -51,6 +53,10 @@ export function fieldErrors(
   });
 }
 
+// Refusals the tracker can't explain to the person, because only a fault in the
+// tracker leads to them. They go into the error log like a failure.
+const OUR_FAULT = [400, 428];
+
 // Writes every HTTP error on /api/v2 as application/problem+json. Messages are
 // fixed per status so internal details never reach the client.
 @Catch(HttpException)
@@ -63,6 +69,8 @@ export class ProblemFilter implements ExceptionFilter {
       'The request failed.',
     ];
     const problem = exception instanceof Problem ? exception : undefined;
+    const code = problem?.code ?? fallbackCode;
+    noteError(exception, code, OUR_FAULT.includes(status));
     const errors = problem?.errors?.slice(0, 100);
     response
       .status(status)
@@ -70,11 +78,11 @@ export class ProblemFilter implements ExceptionFilter {
       .type('application/problem+json')
       .send(
         JSON.stringify({
-          type: `urn:tool-tracker:${(problem?.code ?? fallbackCode).toLowerCase().replaceAll('_', '-')}`,
+          type: `urn:tool-tracker:${code.toLowerCase().replaceAll('_', '-')}`,
           title: problem ? problem.message : fallbackTitle,
           status,
-          code: problem?.code ?? fallbackCode,
-          requestId: crypto.randomUUID(),
+          code,
+          requestId: requestNumber(),
           retryable: status === 429 || status === 503,
           ...(errors?.length ? { errors } : {}),
         }),

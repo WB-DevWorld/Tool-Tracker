@@ -9,6 +9,13 @@ export class ApiError extends Error {
   }
 }
 
+// What to say when nothing better is known. The number finds this failure in
+// the server's error log.
+export function wentWrong(response: Response) {
+  const number = /^\d{3}-\d{3}-\d{3}$/.exec(response.headers.get('x-error-number') ?? '')
+  return 'Something went wrong. Please try again.' + (number ? ' Error number: ' + number[0] + '.' : '')
+}
+
 export type Fetcher = typeof fetch
 export type Call = <T = unknown>(
   path: string,
@@ -101,7 +108,7 @@ export function client(fetcher: Fetcher = (...args) => fetch(...args)): Call {
       throw new ApiError(
         (response.status === 422 && refusedField(body)) ||
           (code && Object.hasOwn(reasons, code) && reasons[code]) ||
-          (plain[response.status] ?? 'Something went wrong. Please try again.'),
+          (plain[response.status] ?? wentWrong(response)),
         response.status,
         code,
       )
