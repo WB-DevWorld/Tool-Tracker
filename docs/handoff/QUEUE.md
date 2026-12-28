@@ -17,6 +17,7 @@ Take the first unfinished item after confirming it still applies. One PR at a ti
 - [ ] Turn attachments on in staging: register, approve and connect the service, then set its ID and key. **owner**
 - [ ] File shares, file fields in templates, and files in backups.
 - [x] [Storage report](../../deploy/storage-report/README.md) for shared servers, with tests for the owner's eight safety points (2026-12-24). It removes nothing.
+- [ ] Download staging's images from GitHub instead of building them on the server: [three steps](../../deploy/staging-server/README.md#download-the-images-instead-of-building-them). **owner** for the first two
 - [ ] Install the storage report on staging, then production. The first run is by hand, at an hour agreed with the other teams. **owner**
 - [x] `deploy/staging-server/deploy.sh` no longer clears build cache that other projects share (2026-12-24). The new script was installed on the server on 27 December.
 - [ ] Keep our promises to the other teams on the shared servers, with dates: [Shared servers](../operations/SHARED-SERVERS.md#what-tool-tracker-promised).

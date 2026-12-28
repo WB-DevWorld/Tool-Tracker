@@ -29,6 +29,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      # Only the long-lived branches write the shared build cache; pull requests read it.
       - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: .
@@ -39,7 +40,7 @@ jobs:
             org.opencontainers.image.source=https://github.com/WB-DevWorld/Tool-Tracker
             org.opencontainers.image.revision=${{ github.sha }}
           cache-from: type=gha,scope=web
-          cache-to: type=gha,mode=max,ignore-error=true,scope=web
+          cache-to: ${{ github.event_name == 'push' && 'type=gha,mode=max,ignore-error=true,scope=web' || '' }}
       - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8
         with:
           context: .
@@ -50,18 +51,21 @@ jobs:
             org.opencontainers.image.source=https://github.com/WB-DevWorld/Tool-Tracker
             org.opencontainers.image.revision=${{ github.sha }}
           cache-from: type=gha,scope=api
-          cache-to: type=gha,mode=max,ignore-error=true,scope=api
+          cache-to: ${{ github.event_name == 'push' && 'type=gha,mode=max,ignore-error=true,scope=api' || '' }}
       - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8
         with:
           context: .
           file: apps/tracker/Dockerfile
+          # The version people use, with real accounts. The default is the
+          # demo that keeps everything in the browser.
+          build-args: NEXT_PUBLIC_TRACKER_STORE=server
           load: true
           tags: tooltrack-tracker:verify
           labels: |
             org.opencontainers.image.source=https://github.com/WB-DevWorld/Tool-Tracker
             org.opencontainers.image.revision=${{ github.sha }}
           cache-from: type=gha,scope=tracker
-          cache-to: type=gha,mode=max,ignore-error=true,scope=tracker
+          cache-to: ${{ github.event_name == 'push' && 'type=gha,mode=max,ignore-error=true,scope=tracker' || '' }}
       - name: Smoke-test the tracker image
         run: |
           docker run -d --name tracker-verify -p 127.0.0.1:3300:3000 -e WEB_ORIGIN=http://127.0.0.1:3300 tooltrack-tracker:verify
@@ -115,7 +119,7 @@ jobs:
         id: publish
         if: inputs.publish && github.repository == 'WB-DevWorld/Tool-Tracker' && github.event_name == 'push' && github.ref == 'refs/heads/staging' && vars.WB_PUBLISH_ENABLED == 'true'
         run: |
-          for app in web api; do
+          for app in web api tracker; do
             image="ghcr.io/wb-devworld/tooltrack-$app"
             docker tag "tooltrack-$app:verify" "$image:sha-$GITHUB_SHA"
             docker push "$image:sha-$GITHUB_SHA"
