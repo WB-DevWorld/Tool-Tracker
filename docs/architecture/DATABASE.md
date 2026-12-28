@@ -111,7 +111,7 @@ Used only by `/api/v1` and `apps/web`. Nothing copies them to the tables above (
 
 ## Migrations
 
-28 migrations, all in [`apps/api/prisma/migrations`](../../apps/api/prisma/migrations). They run before the API starts, followed by a seed that adds the 8 categories and 18 department tags of the first app and can run repeatedly.
+29 migrations, all in [`apps/api/prisma/migrations`](../../apps/api/prisma/migrations). They run before the API starts, followed by a seed that adds the 8 categories and 18 department tags of the first app and can run repeatedly.
 
 | Period | Migrations | Added |
 | --- | --- | --- |

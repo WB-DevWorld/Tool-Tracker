@@ -89,6 +89,34 @@
   grid-template-columns: 96px minmax(0, 1fr);
   gap: 10px;
 }
+.entry-editor .ed-cost .rf-grid {
+  grid-template-columns: 96px minmax(0, 1fr);
+}
+.entry-editor .ed-due .rf-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+.entry-editor .ed-aside {
+  align-self: end;
+  margin: 0;
+  padding-bottom: 11px;
+  color: var(--muted);
+  font-size: 0.83rem;
+}
+.entry-editor .ed-more {
+  border-top: 1px solid var(--line);
+}
+.entry-editor .ed-more summary {
+  min-height: 44px;
+  display: list-item;
+  padding: 12px 2px;
+  color: var(--primary);
+  font-size: 0.9rem;
+  font-weight: 560;
+  cursor: pointer;
+}
+.entry-editor .ed-more[open] summary {
+  margin-bottom: 6px;
+}
 .ed-grid .ed-hint {
   margin-top: -9px;
 }
@@ -182,6 +210,10 @@
   }
   .entry-editor .ed-scroll {
     padding-block: 16px 20px;
+  }
+  .entry-editor .ed-aside {
+    padding: 0;
+    margin-top: -6px;
   }
   .entry-editor .ed-grid .input {
     font-size: 1rem;

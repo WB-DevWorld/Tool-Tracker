@@ -30,7 +30,7 @@ const fmt = (date: string) =>
   })
 const priceLabel: Record<AmountBasis, string> = {
   Unknown: 'Bill amount',
-  Exact: 'Total per cycle',
+  Exact: 'Total cost',
   Estimate: 'Estimated total',
   Variable: 'Typical total',
   Range: 'Minimum',
@@ -44,17 +44,43 @@ const hint: Partial<Record<AmountBasis, string>> = {
   Percentage: 'The base is a planning figure. Confirm the bill before recording a payment.',
 }
 
+export function AmountType({
+  value,
+  change,
+}: {
+  value: AmountBasis
+  change: (basis: AmountBasis) => void
+}) {
+  return (
+    <label className="label">
+      Amount type
+      <select
+        name="basis"
+        className="input"
+        value={value}
+        onChange={(e) => change(e.target.value as AmountBasis)}
+      >
+        {amountTypes.map((type) => (
+          <option key={type}>{type}</option>
+        ))}
+      </select>
+    </label>
+  )
+}
+
+// The price of a plan. What kind of amount it is comes from AmountType.
 export function PlanTerms({
+  basis,
   initial,
   amount,
   money: chosen,
 }: {
+  basis: AmountBasis
   initial?: Subscription
   // An exact price and its currency to start from, for a new subscription.
   amount?: string
   money?: Money
 }) {
-  const [basis, setBasis] = useState<AmountBasis>(initial?.basis ?? 'Exact')
   const [currency, changeCurrency] = useState<Money>(chosen ?? initial?.currency ?? 'GHS')
   const [base, setBase] = useState(String(initial?.baseAmount ?? ''))
   const [rate, setRate] = useState(String(initial?.rate ?? ''))
@@ -87,41 +113,28 @@ export function PlanTerms({
             ))}
           </select>
         </label>
-        <label className="label">
-          Amount type
-          <select
-            name="basis"
-            className="input"
-            defaultValue={initial?.basis ?? 'Exact'}
-            onChange={(e) => setBasis(e.target.value as AmountBasis)}
-          >
-            {amountTypes.map((type) => (
-              <option key={type}>{type}</option>
-            ))}
-          </select>
-        </label>
+        {basis === 'Unknown' ? (
+          <input type="hidden" name="cost" value="0" />
+        ) : (
+          <label className="label">
+            {priceLabel[basis]}
+            <input
+              key={basis === 'Percentage' ? 'base' : 'flat'}
+              type="number"
+              name="cost"
+              className="input"
+              required
+              inputMode="decimal"
+              min="0"
+              max="999999999.99"
+              step="0.01"
+              placeholder="0.00"
+              defaultValue={basis === 'Percentage' ? base : flat}
+              onChange={(e) => (basis === 'Percentage' ? setBase : setFlat)(e.target.value)}
+            />
+          </label>
+        )}
       </div>
-      {basis === 'Unknown' ? (
-        <input type="hidden" name="cost" value="0" />
-      ) : (
-        <label className="label">
-          {priceLabel[basis]}
-          <input
-            key={basis === 'Percentage' ? 'base' : 'flat'}
-            type="number"
-            name="cost"
-            className="input"
-            required
-            inputMode="decimal"
-            min="0"
-            max="999999999.99"
-            step="0.01"
-            placeholder="0.00"
-            defaultValue={basis === 'Percentage' ? base : flat}
-            onChange={(e) => (basis === 'Percentage' ? setBase : setFlat)(e.target.value)}
-          />
-        </label>
-      )}
       {basis === 'Range' && (
         <label className="label">
           Maximum

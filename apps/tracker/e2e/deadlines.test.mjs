@@ -32,6 +32,7 @@ test('a last day to cancel is saved, shown first and can be cleared', async () =
   await page.getByLabel('Subscription name').fill('Figma')
   await page.locator('input[name="cost"]').fill('120')
   await page.getByLabel('Next renewal').fill(ahead(35))
+  await page.getByText('More details').click()
   await page.getByLabel('Last day to cancel').fill(ahead(36))
   await page.getByLabel('Renews automatically').selectOption('yes')
   const save = dialog(page).getByRole('button', { name: 'Add subscription' })
