@@ -62,13 +62,27 @@ fi
 openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -pass "file:$passphrase" \
   -in "backups/$name" -out "backups/$name.enc"
 sha256sum "backups/$name.enc" | sed 's# backups/# #' >"backups/$name.enc.sha256"
-rclone copy backups "$remote" --include "$name.enc*"
-# Read it back and compare: not every storage can report a checksum.
-rclone check backups "$remote" --one-way --download --include "$name.enc*"
-# backup.cron raises the alarm when this gets old.
+# Into a folder there, then read back and compared: not every storage can
+# report a checksum.
+keep() {
+  rclone copy backups "$remote/$1" --include "$name.enc*"
+  rclone check backups "$remote/$1" --one-way --download --include "$name.enc*"
+}
+keep hourly
+# backup.cron raises the alarm when these get old.
 touch backups/.last-good
-# Keep two days here and a week there. Reached only after a good new copy, so
-# failing backups never remove the last ones.
+# The first good backup of a day is kept longer, in a folder of its own.
+today=$(date -u +%F)
+if [ "$(cat backups/.last-daily 2>/dev/null)" != "$today" ]; then
+  keep daily
+  echo "$today" >backups/.last-daily
+fi
+# Two days here; there a week of hours and 35 days of days. Reached only after
+# a good new copy, so failing backups never remove the last ones. The new copy
+# counts even when an old one can't be removed.
 find backups -name 'tooltrack-*.enc*' -mtime +1 -delete
-rclone delete "$remote" --min-age 7d --include 'tooltrack-*.dump.enc*'
+for old in hourly:7d daily:35d; do
+  rclone delete "$remote/${old%:*}" --min-age "${old#*:}" --include 'tooltrack-*.dump.enc*' ||
+    echo "old copies in $remote/${old%:*} could not be removed" >&2
+done
 echo "$(date -u +%FT%TZ) $name.enc copied to $remote"

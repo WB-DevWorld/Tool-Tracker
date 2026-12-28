@@ -66,8 +66,27 @@ test('only a backup that reached the storage counts as a good one', () => stack(
   assert.ok(existsSync(good));
 }));
 
+test('one backup a day also goes to the daily folder, and old copies that stay are no failure', () => stack((dir, env) => {
+  const calls = join(dir, 'calls');
+  const run = () => {
+    writeFileSync(calls, '');
+    const { status, stderr } = spawnSync('bash', [kit('backup.sh'), '--quick'], { env, encoding: 'utf8' });
+    return { status, stderr, kept: readFileSync(calls, 'utf8').match(/(?<=^copy backups r:\/)\w+/gm) };
+  };
+  writeFileSync(join(dir, 'docker'), '#!/bin/bash\n:\n');
+  writeFileSync(join(dir, 'rclone'), `#!/bin/bash\necho "$*" >>${calls}\n[ "$1" != delete ]\n`);
+  const first = run();
+  assert.equal(first.status, 0);
+  assert.match(first.stderr, /old copies in r:\/hourly could not be removed/);
+  assert.deepEqual(first.kept, ['hourly', 'daily']);
+  assert.deepEqual(run().kept, ['hourly']);
+  writeFileSync(join(dir, 'backups/.last-daily'), '2026-01-01\n');
+  assert.deepEqual(run().kept, ['hourly', 'daily']);
+}));
+
 test('a message goes out when no backup arrived for three hours', () => stack((dir, env) => {
   const good = join(dir, 'backups/.last-good');
+  const daily = join(dir, 'backups/.last-daily');
   const said = join(dir, 'said');
   const line = readFileSync(kit('backup.cron'), 'utf8').split('\n').find(text => text.includes('.last-good'));
   const command = line.replace(/^(\S+\s+){5}root /, '')
@@ -76,10 +95,19 @@ test('a message goes out when no backup arrived for three hours', () => stack((d
   assert.ok(alarm(), 'no backup ever');
   mkdirSync(join(dir, 'backups'));
   writeFileSync(good, '');
+  assert.ok(alarm(), 'no daily copy');
+  writeFileSync(daily, '');
   assert.ok(!alarm(), 'just now');
   for (const [hours, expected] of [[2, false], [4, true]]) {
     const then = Date.now() / 1000 - hours * 3600;
     utimesSync(good, then, then);
     assert.equal(alarm(), expected, `${hours} hours`);
+  }
+  writeFileSync(good, '');
+  utimesSync(good, new Date(), new Date());
+  for (const [hours, expected] of [[25, false], [27, true]]) {
+    const then = Date.now() / 1000 - hours * 3600;
+    utimesSync(daily, then, then);
+    assert.equal(alarm(), expected, `daily copy ${hours} hours old`);
   }
 }));

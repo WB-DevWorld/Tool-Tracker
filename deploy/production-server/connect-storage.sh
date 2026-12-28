@@ -77,7 +77,7 @@ else
     echo "secret_access_key = $password"
     echo 'no_check_bucket = true'
   } >"$work/rclone.conf"
-  remote="offsite:$bucket/tooltrack-production"
+  remote="offsite:$bucket/v0.3"
 fi
 
 # The same three things a backup needs: write, read back, delete.

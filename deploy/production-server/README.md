@@ -36,11 +36,11 @@ install -m 644 backup.cron /etc/cron.d/tooltrack-v03-backup
 | --- | --- | --- |
 | Have ready | Server name, username, password | Endpoint, region, bucket name, access key, secret key |
 | Better | A sub-account that sees only its own folder | A key for that one bucket only that can list, read and write, but can't delete versions for good |
-| Settings there | None for SFTP. "External Reachability" only if the server is outside Hetzner's network | The bucket stays private, and keeps old versions of a file for 7 days |
+| Settings there | None for SFTP. "External Reachability" only if the server is outside Hetzner's network | The bucket stays private, and keeps old versions of a file for 8 days |
 
-It must not be on the production or staging server. Backups are encrypted before they leave. The server keeps 2 days of them and the storage 7 days; old ones are removed only after a new one has arrived and been read back.
+It must not be on the production or staging server. Backups are encrypted before they leave. The server keeps 2 days of them. The storage keeps every hour for 7 days (folder `hourly`) and the first of each day for 35 days (folder `daily`), so damage noticed after more than a week can still be undone. Old ones are removed only after a new one has arrived and been read back.
 
-**Why the key shouldn't delete for good:** the script removes copies older than 7 days by name. In a bucket that keeps versions, such as Backblaze B2, that only hides them, and the bucket deletes them later by its own rule. So whoever gets into this server can hide the backups but not destroy them. In Backblaze: a key with `listBuckets`, `listFiles`, `readFiles` and `writeFiles`, without `deleteFiles`, and the lifecycle setting "Keep prior versions for this number of days": 7.
+**Why the key shouldn't delete for good:** the script removes old copies by name. In a bucket that keeps versions, such as Backblaze B2, that only hides them, and the bucket deletes them later by its own rule. So whoever gets into this server can hide the backups but not destroy them. In Backblaze: a key with `listBuckets`, `listFiles`, `readFiles` and `writeFiles`, without `deleteFiles`, and the lifecycle setting "Keep prior versions for this number of days": 8. Some tools also ask for `listAllBucketNames`; this one doesn't.
 
 Then, in a browser: sign in with AccessLobby once it is active for this address, add a tool and a subscription, record a payment, reload, sign out and sign in again.
 
@@ -50,7 +50,7 @@ Then, in a browser: sign in with AccessLobby once it is active for this address,
 | --- | --- |
 | Every hour at :41 | `backup.sh --quick`: a new backup, read through from start to end, encrypted, copied and read back |
 | Every night at 02:51 | `check-offsite.sh`: the newest copy is fetched, opened and restored into an empty database. The log compares the number of rows in every table with the live database |
-| Every hour at :56 | A message to the phone when no backup has arrived for three hours |
+| Every hour at :56 | A message to the phone when no backup has arrived for three hours, or no daily copy was kept for 26 |
 
 A single failed hour stands only in the log. A failed nightly restore sends a message at once. Both messages need [the alarm](../alarm/README.md) beside this. The jobs and their alarm run on the same server; when the whole server stops, the alarm on the other machine says so.
 
@@ -104,6 +104,6 @@ On 26 December 2026, updates with the app's own images from 24 December and smal
 - **The next release after it:** refused until the steps above were done, then deployed.
 - **A release that never becomes healthy:** went back by itself after its migration had worked. The site was away for as long as the health checks wait, up to 3 minutes; an ordinary update took about 30 seconds.
 
-On 28 December 2026, the hourly backup, against a local PostgreSQL and a local S3 server: connected, copied, read back, fetched and restored, with the rows of all 40 tables compared. A copy of 8 days was removed; one of 6 days and a file that isn't ours stayed. A second run waited for the first. With the storage gone the run failed and didn't count as a good backup.
+On 28 December 2026, the hourly backup, against a local PostgreSQL and a local S3 server: connected, copied, read back, fetched and restored, with the rows of all 40 tables compared. Hourly copies older than 7 days and daily ones older than 35 were removed; younger ones and files that aren't ours stayed. All of it went through a gate that refuses what a key without `deleteFiles` can't do. With a key that can't even hide a file, the backup still counts and the log says that old copies stay. A second run waited for the first. With the storage gone the run failed and didn't count as a good backup.
 
-Not rehearsed: a key that can't delete for good, the real server, its DNS and certificate, the real storage, and signing in with AccessLobby there.
+Not rehearsed: a real bucket with such a key, the real server, its DNS and certificate, the real storage, and signing in with AccessLobby there.

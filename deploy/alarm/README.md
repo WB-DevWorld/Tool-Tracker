@@ -23,10 +23,10 @@ For planned work on the live server, stop the timer first and start it again aft
 
 ## A failed backup
 
-Put `watch.sh` and the same `watch.env` on the live server too, without the timer. The backup jobs (`deploy/production-server/backup.cron`) then send a message when no backup arrived for three hours, or when the nightly restore fails.
+Put `watch.sh` and the same `watch.env` on the live server too, without the timer. The backup jobs (`deploy/production-server/backup.cron`) then send a message when no backup arrived for three hours, when no daily copy was kept for 26, or when the nightly restore fails.
 
 ## What it doesn't do
 
 - **Email.** ntfy.sh sends email only from an account with a verified address. Email alarms wait for that, or for our own sending account.
 - **Notice that it stopped itself.** If the watching server is down, no alarm comes.
-- **Notice a backup that never started.** It reports only one that ran and failed.
+- **Notice that the live server's backup schedule itself stopped.** The jobs and the check on their age run there side by side.

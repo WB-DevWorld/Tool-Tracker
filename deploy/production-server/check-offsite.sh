@@ -17,6 +17,7 @@ check="offsite_check_$$"
 pg() { docker compose exec -T postgres "$@"; }
 trap 'pg dropdb -U "$user" --if-exists --force "$check" >/dev/null 2>&1 || true; rm -rf "$work"' EXIT
 
+remote="$remote/hourly"
 newest=$(rclone lsf "$remote" --include 'tooltrack-*.dump.enc' | sort | tail -1)
 [ -n "$newest" ] || { echo "no backup found at $remote" >&2; exit 1; }
 rclone copy "$remote" "$work" --include "$newest*"
