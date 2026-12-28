@@ -19,6 +19,7 @@ Everything since v0.1.4, on `staging` and not yet released under a version numbe
 - A health address that also asks the database, for monitoring from outside.
 - A notice for the person whose work a supervisor returned or approved.
 - A title for each view in the browser tab, and a request to search engines not to list the site yet.
+- An error log: a failure shows a number, and the number finds it on the server. It holds nothing about people.
 - A limit on requests for each visitor, and a processor cap for each container in the production kit.
 - Pages run only the scripts of our own build, and browsers keep to HTTPS.
 - A test that tries every route as each kind of person who must be refused.

@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { Mailer } from '@nestjs/mail';
 
+import { errorKind } from '../errors/index.js';
 import { profiles } from '../auth/public.js';
 import { PrismaService } from '../prisma/index.js';
 import {
@@ -85,7 +86,7 @@ export class ReminderEmailsService
     const tick = () => {
       this.running ??= this.send()
         .catch((error: unknown) => {
-          this.logger.error(`Reminder emails failed: ${String(error)}`);
+          this.logger.error(`Reminder emails failed: ${errorKind(error)}`);
           return 0;
         })
         .finally(() => (this.running = undefined));
@@ -468,7 +469,7 @@ export class ReminderEmailsService
         await this.prisma.reminderEmailDelivery.delete({
           where: { id: delivery.id },
         });
-        this.logger.warn(`A reminder email was not sent: ${String(error)}`);
+        this.logger.warn(`A reminder email was not sent: ${errorKind(error)}`);
       }
     }
     return sent;

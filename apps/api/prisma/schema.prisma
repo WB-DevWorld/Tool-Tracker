@@ -900,3 +900,23 @@ model WorkspaceAttachment {
   @@index([removedAt])
   @@map("workspace_attachments")
 }
+
+// A failure of the app, found by the number the person was shown. It names no
+// person, workspace or address, and nothing anyone typed (src/errors/errors.ts).
+model ErrorLog {
+  id     String   @id @default(uuid()) @db.Uuid
+  number String   @db.VarChar(11)
+  at     DateTime
+  status Int
+  code   String
+  method String
+  // The route's pattern, such as /api/v2/workspaces/:workspaceId.
+  route  String
+  // The kinds of the error and its causes, never their messages.
+  kind   String
+  places String[]
+
+  @@index([number])
+  @@index([at])
+  @@map("error_logs")
+}

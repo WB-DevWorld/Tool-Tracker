@@ -5407,7 +5407,7 @@
           },
           "requestId": {
             "type": "string",
-            "format": "uuid"
+            "pattern": "^\\d{3}-\\d{3}-\\d{3}$"
           },
           "retryable": {
             "type": "boolean"
@@ -5447,7 +5447,7 @@
           "title": "The record changed. Review the newer version before saving.",
           "status": 412,
           "code": "STALE_REVISION",
-          "requestId": "63e17030-9a58-4b36-8757-f2eac45d6322",
+          "requestId": "482-109-375",
           "retryable": false
         }
       },

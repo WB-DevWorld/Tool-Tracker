@@ -107,8 +107,18 @@ test('reports a missing API as unavailable', async (t) => {
     root,
   )
   t.after(() => server.close())
-  const response = await fetch('http://127.0.0.1:' + server.address().port + '/api/auth/get-session')
+  const written = t.mock.method(console, 'error', () => {})
+  const response = await fetch(
+    'http://127.0.0.1:' + server.address().port + '/api/auth/reset/Ab3dE?email=ama@example.com',
+  )
   assert.equal(response.status, 502)
+  // The number the person can quote is in this server's log, and no address.
+  const number = response.headers.get('x-error-number')
+  assert.match(number, /^\d{3}-\d{3}-\d{3}$/)
+  const [line] = written.mock.calls[0].arguments
+  assert.partialDeepStrictEqual(JSON.parse(line), { event: 'error', number, status: 502, route: '/api/auth' })
+  assert.match(JSON.parse(line).kind, /^TypeError/)
+  assert.doesNotMatch(line, /Ab3dE|ama/)
 })
 
 test('accepts only plain origins', () => {
@@ -204,18 +214,26 @@ test('passes files through unchanged, both ways', async (t) => {
   const root = await mkdtemp(join(tmpdir(), 'tracker-files-'))
   await writeFile(join(root, 'index.html'), 'x')
   const server = await start(
-    { port: 0, host: '127.0.0.1', api: 'http://127.0.0.1:' + (await listen(api)), public: 'https://tracker.example' },
+    {
+      port: 0,
+      host: '127.0.0.1',
+      api: 'http://127.0.0.1:' + (await listen(api)),
+      public: 'https://tracker.example',
+    },
     root,
   )
   t.after(() => {
     server.close()
     api.close()
   })
-  const reply = await fetch('http://127.0.0.1:' + server.address().port + '/api/v2/workspaces/w/attachments', {
-    method: 'POST',
-    headers: { 'content-type': 'application/octet-stream' },
-    body: data,
-  })
+  const reply = await fetch(
+    'http://127.0.0.1:' + server.address().port + '/api/v2/workspaces/w/attachments',
+    {
+      method: 'POST',
+      headers: { 'content-type': 'application/octet-stream' },
+      body: data,
+    },
+  )
   assert.equal(reply.headers.get('content-disposition'), 'attachment; filename="a.pdf"')
   assert.match(reply.headers.get('content-security-policy'), /sandbox/)
   assert.ok(Buffer.from(await reply.arrayBuffer()).equals(data))

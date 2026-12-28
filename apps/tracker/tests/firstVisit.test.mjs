@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { signIn } from '../lib/account.ts'
 import { client } from '../lib/api.ts'
 import { startingValues } from '../lib/obligations.ts'
 import { toolInput } from '../lib/serverStore.ts'
@@ -55,4 +56,22 @@ test('an unreachable sign-in service is not reported as a lost session or an unk
   await assert.rejects(refuse(503, 'SIGN_IN_CHECK_UNAVAILABLE'), { message: /AccessLobby can’t be reached/ })
   await assert.rejects(refuse(503, 'constructor'), { message: /Something went wrong/ })
   await assert.rejects(refuse(401, 'UNAUTHENTICATED'), { message: /new tab/ })
+})
+
+test('an unexplained failure gives the number to quote, and only a real one', async () => {
+  const refuse = (number, status = 500) =>
+    client(async () => new Response('', { status, headers: { 'x-error-number': number } }))('workspaces')
+  await assert.rejects(refuse('482-109-375'), {
+    message: 'Something went wrong. Please try again. Error number: 482-109-375.',
+  })
+  await assert.rejects(refuse('<b>1</b>'), { message: 'Something went wrong. Please try again.' })
+  await assert.rejects(refuse('482-109-375', 404), { message: /no longer available/ })
+  await assert.rejects(
+    signIn(
+      'ama@example.com',
+      'x',
+      async () => new Response('', { status: 502, headers: { 'x-error-number': '482-109-375' } }),
+    ),
+    { message: /Error number: 482-109-375\.$/ },
+  )
 })

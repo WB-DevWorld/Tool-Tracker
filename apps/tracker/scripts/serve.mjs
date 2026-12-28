@@ -1,7 +1,7 @@
 // Production server for the tracker: serves the static export from out/ and
 // forwards /api/auth and /api/v2 to one operator-configured API origin, so
 // the browser talks to a single origin and session cookies stay first-party.
-import { createHash, randomUUID } from 'node:crypto'
+import { createHash, randomInt } from 'node:crypto'
 import { createServer } from 'node:http'
 import { isIP } from 'node:net'
 import { createReadStream } from 'node:fs'
@@ -183,6 +183,37 @@ export function limiter(limits = LIMITS, clock = Date.now) {
   }
 }
 
+// The API numbers and writes down its own failures (apps/api/src/errors/errors.ts).
+// When it gave no answer, this server does the same in its own log: no address
+// and nothing about the person.
+const errorNumber = () =>
+  String(randomInt(1e9))
+    .padStart(9, '0')
+    .replace(/(...)(...)/, '$1-$2-')
+
+function unanswered(res, method, path, error) {
+  const number = errorNumber()
+  const area = API_PATH.exec(path)[0].replace(/\/$/, '')
+  const kind = [error, error?.cause]
+    .filter(Boolean)
+    .map((e) => [e.name, e.code].filter((x) => typeof x === 'string').join(' '))
+    .join(' < ')
+  console.error(
+    JSON.stringify({
+      event: 'error',
+      number,
+      at: new Date(),
+      status: 502,
+      code: 'API_UNAVAILABLE',
+      method,
+      route: area,
+      kind,
+    }),
+  )
+  res.setHeader('X-Error-Number', number)
+  send(res, 502, { error: 'API unavailable' })
+}
+
 function tooMany(res, wait) {
   res.writeHead(429, {
     'Content-Type': 'application/problem+json',
@@ -196,7 +227,7 @@ function tooMany(res, wait) {
       title: 'Too many requests. Try again shortly.',
       status: 429,
       code: 'RATE_LIMITED',
-      requestId: randomUUID(),
+      requestId: errorNumber(),
       retryable: true,
     }),
   )
@@ -237,8 +268,10 @@ async function proxy(req, res, settings, path, limit) {
       cache: 'no-store',
       signal: AbortSignal.timeout(FILES.test(path) ? 300_000 : 30_000),
     })
-  } catch {
-    return send(res, 502, { error: 'API unavailable' })
+  } catch (error) {
+    // Nobody is waiting for an answer when the person left first.
+    if (res.destroyed) return
+    return unanswered(res, req.method, path, error)
   }
   visitor?.answered(response.status)
   const out = {}
