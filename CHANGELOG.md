@@ -18,6 +18,7 @@ Everything since v0.1.4, on `staging` and not yet released under a version numbe
 - A health address that also asks the database, for monitoring from outside.
 - A notice for the person whose work a supervisor returned or approved.
 - A limit on requests for each visitor, and a processor cap for each container in the production kit.
+- A switcher for people in several teams, who can also start or join another one. Until now only the first team could be opened.
 - One request that reads a whole workspace, and answers "nothing changed" when that is so.
 
 ### Built and switched off
@@ -33,6 +34,8 @@ Everything since v0.1.4, on `staging` and not yet released under a version numbe
 
 ### Fixed
 
+- An invitation to a second team can be accepted. Before, the page showed the first team and nothing else.
+- Editing a subscription or record keeps its link to an item in a branch the person can't see.
 - Going back at once on a slow device no longer clears a list's filter.
 - An update whose database migration fails leaves the older version running.
 - Lists keep their filter, order and place after saving, Back and a refresh, and Back closes an open item.

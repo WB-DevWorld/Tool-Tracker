@@ -112,6 +112,78 @@ test('a team starts, invites a viewer and the viewer stays in it', async () => {
   await sound(guest, 'Team overview')
 })
 
+test('someone in two teams reaches both, and each keeps its own items', async () => {
+  const other = await visitor(desk)
+  await other.goto(origin)
+  await register(other, 'Abena Client')
+  await other.getByRole('heading', { name: 'Start your personal tracker' }).waitFor()
+  await other.locator('.workspace-switch').click()
+  await button(other, 'Set up or join a team').click()
+  await other.getByLabel('Or start a team').fill('Client Two')
+  await button(other, 'Create team').click()
+  await view(other, 'team')
+  await button(other, 'Invite member').click()
+  await other.getByLabel('Full name').fill('Kojo Books')
+  await button(other, 'Create invitation').click()
+  const link = await other.getByLabel('Link to share').inputValue()
+
+  const page = await visitor(phone)
+  const menu = async () => {
+    await button(page, 'Open navigation').click()
+    await page.locator('.workspace-switch').click()
+  }
+  const add = async (name) => {
+    await view(page, 'tools')
+    await main(page).getByRole('button', { name: 'Add tool' }).click()
+    await page.getByLabel('Tool name').fill(name)
+    await dialog(page).getByRole('button', { name: 'Add tool' }).click()
+    await page.getByRole('heading', { name: 'Tool details' }).waitFor()
+    await button(page, 'Close').click()
+  }
+  const lists = async (shown, hidden) => {
+    await view(page, 'tools')
+    await main(page).getByRole('button', { name: new RegExp('^' + shown) }).first().waitFor()
+    assert.equal(await main(page).getByRole('button', { name: new RegExp('^' + hidden) }).count(), 0)
+  }
+  await page.goto(origin)
+  await register(page, 'Kojo Books')
+  await page.getByRole('heading', { name: 'Start your personal tracker' }).waitFor()
+  await menu()
+  await button(page, 'Set up or join a team').click()
+  await page.getByLabel('Or start a team').fill('Client One')
+  await button(page, 'Create team').click()
+  await view(page, 'team')
+  await page.getByRole('heading', { name: 'Members' }).waitFor()
+  await add('Trello')
+
+  // An invitation to a second team is offered, though there is a team already.
+  await page.goto(link)
+  await page.getByRole('heading', { name: 'Another team' }).waitFor()
+  await sound(page, 'Another team')
+  await button(page, 'Join team').click()
+  await page.getByText('Abena Client').first().waitFor()
+  await add('Slack')
+  await lists('Slack', 'Trello')
+
+  await menu()
+  await button(page, 'Client One').click()
+  await page.getByText('Client One workspace').waitFor()
+  await lists('Trello', 'Slack')
+  // The choice stays after a refresh.
+  await page.reload()
+  await lists('Trello', 'Slack')
+  await menu()
+  await button(page, 'Client Two').click()
+  await lists('Slack', 'Trello')
+
+  // Starting one more can be called off.
+  await menu()
+  await button(page, 'Start or join another team').click()
+  await page.getByRole('heading', { name: 'Another team' }).waitFor()
+  await button(page, 'Back to Client Two').click()
+  await page.getByRole('heading', { name: 'Members' }).waitFor()
+})
+
 test('opening the welcome address keeps a sign-in; signing out ends it', async () => {
   const page = await visitor(desk)
   await page.goto(origin)

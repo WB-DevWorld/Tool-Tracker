@@ -149,6 +149,26 @@ export class SnapshotService {
     const visible = new Set(
       [...tools, ...subscriptions, ...records].map((row) => row.id),
     );
+    // A link may lead to an item this member can't see, but one to a deleted
+    // item leads nowhere: it is left out, so that saving the record works.
+    const elsewhere = records
+      .map((row) => row.relatedId)
+      .filter((id): id is string => !!id && !visible.has(id));
+    const linked = {
+      where: { workspaceId, id: { in: elsewhere } },
+      select: { id: true },
+    };
+    const existing = new Set(
+      elsewhere.length
+        ? [
+            ...(await tx.workspaceTool.findMany(linked)),
+            ...(await tx.workspaceSubscription.findMany(linked)),
+            ...(await tx.workspaceRecord.findMany(linked)),
+          ].map((row) => row.id)
+        : [],
+    );
+    const linkOf = (id: string | null) =>
+      id && (visible.has(id) || existing.has(id)) ? id : null;
     const owners = new Set(supervisors.map((row) => row.userId));
     const ledgers = groupBy(recordPayments, (row) => row.recordId);
     return {
@@ -158,7 +178,11 @@ export class SnapshotService {
       subscriptions: subscriptions.map(subscriptionBody),
       payments: payments.map(paymentBody),
       records: records.map((row) =>
-        recordBody({ ...row, payments: ledgers.get(row.id) ?? [] }),
+        recordBody({
+          ...row,
+          relatedId: linkOf(row.relatedId),
+          payments: ledgers.get(row.id) ?? [],
+        }),
       ),
       recordPayments: recordPayments.map(recordPaymentBody),
       favorites: favorites

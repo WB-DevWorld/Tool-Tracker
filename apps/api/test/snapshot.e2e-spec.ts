@@ -356,6 +356,43 @@ describe('workspace snapshot', () => {
     await call(`${at}/members/${staffId}`, lead, { method: 'DELETE' });
     expect((await call(`${at}/snapshot`, staff, { known })).status).toBe(404);
 
+    // A link to an item of another branch is given; one to a deleted item is
+    // not, because it could not be saved again.
+    const reader = await signUp('Snap Reader', '192.0.2.204');
+    const second = await make('invitations', {
+      role: 'Staff',
+      branch: 'Kumasi',
+    });
+    await call('/invitations/accept', reader, {
+      method: 'POST',
+      body: { token: second.token },
+    });
+    const links: Row[] = [];
+    for (const target of [hidden, trashed])
+      links.push(
+        await make('records', {
+          name: 'Linked',
+          category: 'Rent',
+          templateId: template.id,
+          templateVersion: 1,
+          status: 'Draft',
+          values: {},
+          related: { kind: 'tool', id: target.id },
+        }),
+      );
+    expect(
+      (
+        await call(`${at}/tools/${trashed.id}`, lead, {
+          method: 'DELETE',
+          revision: 2,
+        })
+      ).status,
+    ).toBe(204);
+    const seen = (await call(`${at}/snapshot`, reader)).body.records as Row[];
+    expect(
+      links.map((link) => seen.find((row) => row.id === link.id)?.related),
+    ).toEqual([{ kind: 'tool', id: hidden.id }, null]);
+
     // A personal workspace has no team parts.
     const personal = (
       (await call('/workspaces', staff)).body.entries as Row[]

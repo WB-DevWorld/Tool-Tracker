@@ -421,3 +421,10 @@
 .tm-comments form .btn {
   justify-self: start;
 }
+.tm-setup {
+  display: grid;
+  gap: 16px;
+}
+.tm-setup > .btn {
+  justify-self: start;
+}

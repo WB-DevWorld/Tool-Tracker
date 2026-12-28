@@ -56,7 +56,17 @@ type Props = {
 }
 // Real-user builds: members, invitations and branches change on the server,
 // then the workspace loads again.
-export type TeamServer = { api: TeamApi; reload: () => Promise<unknown> }
+export type TeamServer = {
+  api: TeamApi
+  reload: () => Promise<unknown>
+  // Opens another of the person's teams.
+  open: (id: string) => void
+  // Asks to start or join one more team, whether the person is doing so, and
+  // the way out.
+  add: () => void
+  adding: boolean
+  added: () => void
+}
 export const JOIN_KEY = 'tt03-join'
 
 const labels = {
@@ -110,9 +120,9 @@ export function joinToken(text: string) {
   return value.match(/#\/join\/([A-Za-z0-9_-]+)/)?.[1] ?? value
 }
 
-// Shown before the person belongs to a team: start one, or join one with an
-// invitation link from a supervisor.
-function TeamSetup({ server }: { server: TeamServer }) {
+// Start a team, or join one with an invitation link from a supervisor. Shown
+// before the person belongs to a team, and when they add one more.
+function TeamSetup({ server, team }: { server: TeamServer; team?: string }) {
   const { busy, error, act } = useAction(async () => undefined)
   const [link, setLink] = useState(() =>
     typeof sessionStorage === 'undefined' ? '' : (sessionStorage.getItem(JOIN_KEY) ?? ''),
@@ -120,8 +130,12 @@ function TeamSetup({ server }: { server: TeamServer }) {
   return (
     <section className="panel tm-panel tm-setup">
       <Users size={30} />
-      <h2>Team workspace</h2>
-      <p>Track your organization's tools, subscriptions and records with your team.</p>
+      <h2>{team ? 'Another team' : 'Team workspace'}</h2>
+      <p>
+        {team
+          ? 'You stay in ' + team + '. Switch between your teams from the workspace menu.'
+          : 'Track your organization’s tools, subscriptions and records with your team.'}
+      </p>
       <form
         className="tm-form"
         onSubmit={(e) => {
@@ -129,7 +143,7 @@ function TeamSetup({ server }: { server: TeamServer }) {
           const token = joinToken(link)
           act(async () => {
             await server.api.accept(token)
-            sessionStorage.removeItem(JOIN_KEY)
+            server.added()
             await server.reload()
           })
         }}
@@ -158,6 +172,7 @@ function TeamSetup({ server }: { server: TeamServer }) {
           const name = String(new FormData(e.currentTarget).get('name') ?? '').trim()
           act(async () => {
             await server.api.create(name)
+            server.added()
             await server.reload()
           })
         }}
@@ -171,6 +186,11 @@ function TeamSetup({ server }: { server: TeamServer }) {
           Create team
         </button>
       </form>
+      {team && (
+        <button className="btn" onClick={server.added} disabled={busy}>
+          Back to {team}
+        </button>
+      )}
       {error && (
         <p role="alert" className="error">
           {error}
@@ -440,7 +460,8 @@ export function Team({
   const [link, setLink] = useState('')
   const [uncopied, setUncopied] = useState(false)
   const team = catalog.team
-  if (!team && server) return <TeamSetup server={server} />
+  if (server && (!team || server.adding))
+    return <TeamSetup key={String(server.adding)} server={server} team={team && (team.name ?? 'your team')} />
   if (!team)
     return (
       <section className="panel tm-empty">

@@ -9,8 +9,8 @@ import type { AttachmentList, Attachments, FileTarget } from './attachments.ts'
 import type { EmailChoice, EmailDefaults, EmailTarget, ReminderEmails } from './reminderEmails.ts'
 
 // A Store backed by /api/v2. It loads the signed-in person's personal
-// workspace, and their team (the first organization workspace they belong
-// to) as the tracker's team workspace, and turns each saved State into the
+// workspace, and one of their teams (organization workspaces) as the
+// tracker's team workspace, and turns each saved State into the
 // API calls for what changed. Tools, subscriptions (with their payment
 // ledger), records, approvals and templates are on the server so far;
 // lib/features.ts keeps the other parts out of server builds until their
@@ -630,7 +630,14 @@ export function serverStore(call: Call = client()) {
   let workspace = ''
   // The team workspace, when the person belongs to one.
   let team: ServerWorkspace | undefined
+  // Every team the person belongs to, and the one they want open. Without a
+  // choice, or once they left it, that is the team they joined first.
+  let teams: ServerWorkspace[] = []
+  let chosen: string | undefined
   let last: State | undefined
+  // Counts on when another account or team opens, so the page never takes an
+  // older state for a newer one, or saves it into the wrong workspace.
+  let revision = 0
   // Client id → server id and revision, and back. New entries and payments
   // keep the id the browser gave them until the next full load.
   const refs = new Map<string, Ref>()
@@ -648,6 +655,9 @@ export function serverStore(call: Call = client()) {
   const people = new Map<string, string>()
   const { entries, others, keptTemplates, otherTemplates, keptCollections, otherCollections, fingerprint } =
     scope(() => !!team)
+  // Linked items this person can't see, as another branch's tool: server id →
+  // kind. Saving sends such a link back as it was instead of dropping it.
+  const unseen = new Map<string, Entry['kind']>()
   // Tracker collection id → server collection and revision.
   const collectionRefs = new Map<string, Ref>()
   const collectionLocal = new Map<string, string>()
@@ -737,12 +747,14 @@ export function serverStore(call: Call = client()) {
   async function fetchState(seed: () => State): Promise<State> {
     // Checked on every load: after a sign-out, another person may sign in
     // on the same page, and nothing of the last account may carry over.
-    const { body } = await call<Page<ServerWorkspace>>('workspaces')
+    const { body } = await call<Page<ServerWorkspace>>('workspaces?limit=100')
     const personal = body.entries.find((x) => x.kind === 'personal')
     if (!personal) throw new Error('Your workspace is unavailable. Reload and try again.')
-    const organization = body.entries.find((x) => x.kind === 'organization')
+    const found = body.entries.filter((x) => x.kind === 'organization')
+    const organization = found.find((x) => x.id === chosen) ?? found[0]
     if (personal.id !== workspace || organization?.id !== team?.id) {
       workspace = personal.id
+      revision = Math.max(revision, last?.revision ?? 0)
       last = undefined
       for (const map of [
         refs,
@@ -754,12 +766,14 @@ export function serverStore(call: Call = client()) {
         versions,
         collectionRefs,
         collectionLocal,
+        unseen,
         snapshots,
       ])
         map.clear()
     }
     const sameTeam = same(organization, team)
     team = organization
+    teams = found
     const spaces = team ? (['personal', 'team'] as const) : (['personal'] as const)
     const answers = await Promise.all(spaces.map((w) => snapshot(w)))
     if (last && sameTeam && answers.every((x) => x.unchanged)) return last
@@ -796,6 +810,10 @@ export function serverStore(call: Call = client()) {
       ...rows.filter((x) => x.archivedAt),
     ]
     const favorites = new Set(space.favorites)
+    const seen = new Set([...space.tools, ...space.subscriptions, ...space.records].map((x) => x.id))
+    for (const s of space.subscriptions) if (s.toolId && !seen.has(s.toolId)) unseen.set(s.toolId, 'tool')
+    for (const { related } of space.records)
+      if (related && !seen.has(related.id)) unseen.set(related.id, related.kind)
     const payments = groupBy(space.payments, (p) => p.subscriptionId)
     const recordPayments = groupBy(space.recordPayments, (p) => p.recordId)
     // A template keeps the id the tracker gave it (its key), so starter
@@ -858,23 +876,35 @@ export function serverStore(call: Call = client()) {
     return { templates, entries, collections }
   }
 
+  // Loads and saves wait for each other. A load that ends after a save, or
+  // after the person moved to another team, would bring the older items back.
+  let turn: Promise<unknown> = Promise.resolve()
+  function inTurn<T>(work: () => Promise<T>): Promise<T> {
+    const result = turn.then(work)
+    turn = result.catch(() => {})
+    return result
+  }
+
   async function load(seed: () => State): Promise<State> {
     const fresh = await fetchState(seed)
     if (fresh === last) return last
     // A team change (members, branches) shows even when no item changed.
     if (last && same(fingerprint(fresh), fingerprint(last))) return last
-    last = { ...fresh, revision: (last?.revision ?? fresh.revision) + (last ? 1 : 0) }
+    last = { ...fresh, revision: last ? last.revision + 1 : Math.max(revision + 1, fresh.revision) }
     return last
   }
 
   const kindPath = (x: Kept) =>
     x.kind === 'tool' ? 'tools' : x.kind === 'subscription' ? 'subscriptions' : 'records'
+  // The server id of an item another one links to.
+  const linked = (id: string | undefined) =>
+    id === undefined ? undefined : (refs.get(id)?.id ?? (unseen.has(id) ? id : undefined))
   // What the server keeps, in a form that needs no server calls to work out.
   const basic = (x: Kept) =>
     x.kind === 'tool'
       ? toolInput(x)
       : x.kind === 'subscription'
-        ? subscriptionInput(x, (x.toolId && refs.get(x.toolId)?.id) || null)
+        ? subscriptionInput(x, linked(x.toolId) ?? null)
         : recordShape(x)
   const plain = (x: Kept) => ({ ...basic(x), ...placement(x) })
   // A team item's branch and assignee as the server takes them.
@@ -933,8 +963,9 @@ export function serverStore(call: Call = client()) {
     if (x.template.workspace !== x.workspace)
       throw new NotYetAvailable('Use a template from this workspace for the record.')
     const pin = await ensureVersion(x.template)
-    const related = x.relatedId ? refs.get(x.relatedId) : undefined
-    const relatedKind = pending?.catalog?.entries.find((e) => e.id === x.relatedId)?.kind
+    const related = linked(x.relatedId)
+    const relatedKind =
+      pending?.catalog?.entries.find((e) => e.id === x.relatedId)?.kind ?? unseen.get(x.relatedId ?? '')
     return {
       name: x.name.trim(),
       description: x.description ?? '',
@@ -947,7 +978,7 @@ export function serverStore(call: Call = client()) {
       followUp: x.schedule ?? null,
       progress: x.progress ?? null,
       occurrences: x.occurrences ?? [],
-      related: related && relatedKind ? { kind: relatedKind, id: related.id } : null,
+      related: related && relatedKind ? { kind: relatedKind, id: related } : null,
     }
   }
 
@@ -1237,9 +1268,26 @@ export function serverStore(call: Call = client()) {
     return encodeURIComponent(memberId)
   }
   const teamApi = {
+    // Teams that share a name get a number, so each can be told apart.
+    teams: () =>
+      teams.map(({ id, name }, i) => {
+        const before = teams.slice(0, i).filter((t) => t.name === name).length
+        return { id, name: before ? name + ' (' + (before + 1) + ')' : name }
+      }),
+    current: () => team?.id,
+    // The team that the next load opens.
+    choose(id: string | undefined) {
+      chosen = id
+    },
+    // A team that was just started or joined is the one to open.
     async create(name: string) {
       const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
-      await call('workspaces', { method: 'POST', key: crypto.randomUUID(), body: { name: name.trim(), timeZone } })
+      const { body } = await call<ServerWorkspace>('workspaces', {
+        method: 'POST',
+        key: crypto.randomUUID(),
+        body: { name: name.trim(), timeZone },
+      })
+      chosen = body.id
     },
     // Returns the invitation token. It is shown once: share the link privately.
     async invite(entry: Pick<Member, 'name' | 'email' | 'role' | 'branch' | 'department'>) {
@@ -1276,7 +1324,11 @@ export function serverStore(call: Call = client()) {
       await call(teamPath('branches'), { method: 'PUT', body: { branches } })
     },
     async accept(token: string) {
-      await call('invitations/accept', { method: 'POST', body: { token: token.trim() } })
+      const { body } = await call<ServerWorkspace>('invitations/accept', {
+        method: 'POST',
+        body: { token: token.trim() },
+      })
+      chosen = body.id
     },
   }
 
@@ -1369,7 +1421,17 @@ export function serverStore(call: Call = client()) {
     },
   }
   const lastingId = (id: string) => refs.get(id)?.id ?? id
-  return { mode: 'server' as const, load, save, team: teamApi, reminders, drafts, comments, attachments, lastingId }
+  return {
+    mode: 'server' as const,
+    load: (seed: () => State) => inTurn(() => load(seed)),
+    save: (next: State) => inTurn(() => save(next)),
+    team: teamApi,
+    reminders,
+    drafts,
+    comments,
+    attachments,
+    lastingId,
+  }
 }
 export type CollectionComment = {
   id: string
