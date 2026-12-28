@@ -7,6 +7,8 @@ import { startApi } from './start-api.js';
 // The database refuses one tool name and one email address, and repeats them
 // in its error: the way real failures carry what people typed.
 const secret = `private${crypto.randomUUID().slice(0, 8)}`;
+// Made up for each run.
+const password = crypto.randomUUID();
 const refused = `${secret}@example.com`;
 const trigger = `refuse_${secret}`;
 
@@ -66,7 +68,7 @@ describe('the error log', () => {
 
     const { response } = await send('/api/auth/sign-up/email', {
       email: `errors-${crypto.randomUUID()}@example.com`,
-      password: `test-${crypto.randomUUID()}-Aa1!`,
+      password,
       name: 'Error suite',
     });
     cookie = response.headers
@@ -122,6 +124,7 @@ describe('the error log', () => {
     expect(kept).not.toContain(workspace);
     expect(output).toContain(number);
     expect(output).not.toContain(secret);
+    expect(output).not.toContain(password);
     expect(output).not.toContain(workspace);
   });
 
@@ -130,7 +133,7 @@ describe('the error log', () => {
     cookie = '';
     const { response, number, text } = await send('/api/auth/sign-up/email', {
       email: refused,
-      password: `test-${secret}-Aa1!`,
+      password,
       name: secret,
     });
     cookie = signedIn;
@@ -145,6 +148,7 @@ describe('the error log', () => {
     expect(saved.kind).toMatch(/^Prisma/);
     expect(JSON.stringify(saved)).not.toContain(secret);
     expect(output).not.toContain(secret);
+    expect(output).not.toContain(password);
   });
 
   it('keeps a request only a fault of ours can send, not a refusal', async () => {
@@ -165,7 +169,7 @@ describe('the error log', () => {
     for (const [status, to, body] of [
       [404, missing, undefined],
       [400, path, `{"name": ${secret}`],
-      [401, '/api/auth/sign-in/email', { email: refused, password: secret }],
+      [401, '/api/auth/sign-in/email', { email: refused, password }],
     ] as const) {
       const { response, number } = await send(to, body);
       expect(response.status).toBe(status);
@@ -174,5 +178,6 @@ describe('the error log', () => {
     await new Promise((resolve) => setTimeout(resolve, 300));
     expect(written()).toBe(before);
     expect(output).not.toContain(secret);
+    expect(output).not.toContain(password);
   });
 });
