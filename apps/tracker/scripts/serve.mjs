@@ -36,6 +36,28 @@ const SECURITY = {
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
 }
 
+// What a page may load and run: our own files, and the small scripts that the
+// build wrote into it, known by their hash. A script that got into a page any
+// other way does not run. React sets styles on elements, so those are allowed.
+export function pagePolicy(html) {
+  const hashes = [...html.matchAll(/<script(?![^>]*\ssrc=)[^>]*>([\s\S]*?)<\/script>/g)].map(
+    ([, code]) => "'sha256-" + createHash('sha256').update(code).digest('base64') + "'",
+  )
+  return [
+    "default-src 'self'",
+    ['script-src', "'self'", ...new Set(hashes)].join(' '),
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' blob: data:",
+    "media-src 'self' blob:",
+    // The browser's own PDF viewer shows PDF attachments.
+    "object-src 'self' blob:",
+    "frame-src 'self' blob:",
+    "base-uri 'none'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join('; ')
+}
+
 export function origin(value) {
   const url = new URL(value)
   if (
@@ -282,6 +304,14 @@ async function packed(found, info, kind) {
   return compressed.get(key)
 }
 
+const policies = new Map()
+
+async function policy(found, info) {
+  const key = found + ':' + info.mtimeMs
+  if (!policies.has(key)) policies.set(key, pagePolicy(await readFile(found, 'utf8')))
+  return policies.get(key)
+}
+
 async function file(req, res, root, path) {
   if (!['GET', 'HEAD'].includes(req.method)) {
     res.writeHead(405, { Allow: 'GET, HEAD', ...SECURITY })
@@ -302,6 +332,8 @@ async function file(req, res, root, path) {
       'Cache-Control': path.startsWith('/_next/static/') ? 'public, max-age=31536000, immutable' : 'no-cache',
       'Content-Type': contentType[extname(found).toLowerCase()] || 'application/octet-stream',
     }
+    if (extname(found).toLowerCase() === '.html')
+      headers['Content-Security-Policy'] = await policy(found, info)
     if (range === false) {
       res.writeHead(416, {
         ...headers,
@@ -338,7 +370,10 @@ export async function start(settings = config(), root) {
   root = await realpath(root ?? fileURLToPath(new URL('../out/', import.meta.url)))
   await stat(join(root, 'index.html'))
   const limit = limiter(settings.limits)
+  const encrypted = settings.public.startsWith('https:')
   const server = createServer(async (req, res) => {
+    // Browsers then keep to HTTPS here for 30 days, whatever link is followed.
+    if (encrypted) res.setHeader('Strict-Transport-Security', 'max-age=2592000')
     let path
     try {
       path = decodeURIComponent(req.url.split(/[?#]/)[0])
