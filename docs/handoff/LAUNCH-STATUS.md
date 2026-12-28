@@ -1,12 +1,12 @@
 # Tool Tracker launch status
 
-**Target:** was 26 December 2026; no new date yet · **Last updated:** 2026-12-28 08:37 UTC
+**Target:** January 2027 (owner, 28 December); no exact day yet · **Last updated:** 2026-12-28 09:41 UTC
 
 > The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). A scheduled check refreshes it once an hour until the live site is installed, which is the most often the scheduler allows. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
 
 ## Readiness
 
-**Not live.** 26 December passed without the live install, which waits for two answers from the owner: which production server, and which backup storage. The app works for real accounts and its tests pass. The owner chose on 23 December to launch on the production server. Its address, `tooltrack.cetechbpa.com`, exists since 24 December. Off-server backups are still needed first. On the same day the owner decided that Tool Tracker should use AccessLobby for sign-in. That works on staging with the real AccessLobby since 13:04 UTC on 24 December, beside our own sign-in. Renewing a 15-minute sign-in, which production needs, passed there at 18:39.
+**Not live.** The owner set January 2027 as the firm deadline on 28 December. The first date, 26 December, passed without the live install, which waits for two answers from the owner: which production server, and which backup storage. The app works for real accounts and its tests pass. The owner chose on 23 December to launch on the production server. Its address, `tooltrack.cetechbpa.com`, exists since 24 December. Off-server backups are still needed first. On the same day the owner decided that Tool Tracker should use AccessLobby for sign-in. That works on staging with the real AccessLobby since 13:04 UTC on 24 December, beside our own sign-in. Renewing a 15-minute sign-in, which production needs, passed there at 18:39.
 
 | Area | State |
 | --- | --- |
@@ -39,17 +39,16 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 ## In progress
 
-- PR 78 is merged: the new staging address is the default, and staging uses the same 15-minute sign-ins as production. The staging server runs both since 14:09. The renewal test passed at 18:39
-- PR 79 is merged: signing in right after signing out everywhere. Not checked on staging yet
+- PR 115, the next staging build: refused rows stay out of the backup log, one press of Back passes a closed item, the lessons of 27 December (PR 114), and three library updates (better-auth and its database adapter 1.7.31, `@nestjs/ai` 1.1.0). It is merged when the shared server's teams give us our turn
+- Improvements from the December audit, each on its own branch and in its own pull request: an easier first item, cancel-by and trial dates, faster loading on phones, account deletion, an error log for the live site, and more tests and limits. None is merged yet. They go to staging first, and into the version for the live install only after they are checked there
 
 ## Outstanding
 
-- Merge PR 86 after the maintenance: sign-ins renew earlier, and opening the welcome address no longer signs people out
+- Install the live site, then check sign-in and sign-out with AccessLobby there
 - Start the phone alarm that watches the live site, once production is installed (`deploy/alarm`)
 - Our own password reset is not going ahead, because AccessLobby handles recovery
-- Delete an account and its data from inside the app
 - A person's keyboard and screen reader check (EA-008)
-- Dependency updates: three wait because their checks fail (TypeScript 7 and Node 26). They come after launch
+- Dependency updates: TypeScript 7 and Node 26 wait because their checks fail. `@nestjs/testing` waits to move together with the rest of NestJS
 
 ## Blocked, waiting on the owner
 
@@ -84,6 +83,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 | Time (UTC) | Update |
 | --- | --- |
+| 2026-12-28 09:41 | The owner set January 2027 as the firm deadline for the launch. The server and the backup storage are still to be chosen. PR 115 now also holds the lessons of 27 December and three library updates. On our own machine all 109 API, 201 tracker, 75 deployment, 53 database and 12 browser tests pass with them. It is not on staging yet |
 | 2026-12-28 05:10 | A browser test failed once at 04:40 on PR 115 and led to a real fault: on a slow device, Back right after a refresh sometimes did nothing until it was pressed again (6 of 192 tries). Repaired in PR 115 with a test that fails without the repair. All 12 browser tests and 201 tracker unit tests pass locally. The fault is on `staging` and `main` until PR 115 is merged |
 | 2026-12-28 02:37 | A test of the reminder emails failed once at 01:39 on PR 115. Cause found and repaired in the test: it switched a reminder off after an email could already have gone out. The app is unchanged. All checks of PR 115 passed again at 01:52 |
 | 2026-12-27 20:37 | PR 115 tightens the production kit before its first use: the backup log is readable for root only and doesn't repeat a refused row. PR 114 holds the lessons of 27 December. Both wait, because all teams agreed to start no build on the shared staging server until Monday 28 December, 12:00 UTC, moved at 23:54 to 16:00 UTC. ERPNext read 18 GB free at 18:56 |
