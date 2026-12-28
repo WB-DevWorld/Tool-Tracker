@@ -31,6 +31,8 @@ elif args[:2] == ["service", "inspect"]: print("\\n".join(json.dumps(r) for r in
 elif args[:2] == ["container", "inspect"]: print("\\n".join(json.dumps(r) for r in rows if r["id"] in args))
 elif args[:2] == ["image", "ls"]: print("\\n".join(r["id"] for r in data["images"]))
 elif args[:2] == ["image", "inspect"]: print("\\n".join(json.dumps(r) for r in data["images"] if r["id"] in args))
+elif args[:2] == ["volume", "ls"]: print("\\n".join(r["Name"] for r in data.get("volumes", [])))
+elif args[:2] == ["volume", "inspect"]: print("\\n".join(json.dumps({"name": r["Name"], "created": r.get("Created")}) for r in data["volumes"] if r["Name"] in args))
 elif args[:2] == ["system", "df"]:
     time.sleep(data.get("slow", 0))
     print(json.dumps({"Images": [{"ID": r["id"], "UniqueSize": "100MB"} for r in data["images"]],
@@ -109,7 +111,7 @@ test('the newest versions are the last to arrive, to the fraction of a second, a
 test('a second tag on an old version never takes the place of a version to go back to', () => {
   const six = tagged => [6, 5, 4, 3, 2, 1].map(n => image(`sha256:shop${n}`, `shop:v${n}`, 1000 - n * 100, n === 1 ? { tagged: stamp(tagged) } : {}));
   // The record is not what protects release 4 here: it names other releases as well.
-  const lines = ['v4', 'v1', 'v2', 'v3'];
+  const lines = ['v6', 'v4', 'v1', 'v2', 'v3'];
   for (const tagged of [401, 100]) {
     const run = setup({ images: six(tagged) });
     writeFileSync(join(run.here, 'healthy'), lines.join('\n'));
@@ -134,15 +136,17 @@ test('the last healthy releases stay, and without a record of them everything st
     assert.equal(run.run().status, 0);
     return Object.fromEntries(run.latest().images.map(row => [row.id.slice(7), row]));
   };
-  // 6 runs but never became healthy, like 5, 4 and 3: 2, 1 and 0 were the last good ones.
+  // 5, 4 and 3 never became healthy: 6, 2 and 1 are the last good ones.
   const seven = [6, 5, 4, 3, 2, 1, 0].map(n => image(`sha256:shop${n}`, `shop:v${n}`, 1000 - n * 100));
-  assert.deepEqual(proposed(with_(['x v0', 'x v1', 'x v2'], { images: seven })), ['shop3']);
+  assert.deepEqual(proposed(with_(['x v0', 'x v1', 'x v2', 'x v6'], { images: seven })), ['shop0', 'shop3']);
+  // 6 runs and never became healthy either: the record doesn't know it, so everything stays.
+  assert.deepEqual(proposed(with_(['x v0', 'x v1', 'x v2'], { images: seven })), []);
   // Going back to a release counts it once, as the newest.
-  assert.deepEqual(proposed(with_(['v1', 'v2', 'v3', 'v4', 'v3'], {})), ['shop1']);
+  assert.deepEqual(proposed(with_(['v1', 'v2', 'v6', 'v3', 'v4', 'v3'], {})), ['shop1', 'shop2']);
   // Two are not enough to know the way back, however often they are written.
   const few = with_(['v5', 'v6', 'v5', 'v6'], {});
   assert.deepEqual(proposed(few), []);
-  assert.equal(few.shop1.reason, 'fewer than 3 healthy versions of it are on record here');
+  assert.equal(few.shop1.reason, 'fewer than 3 healthy versions of it are on record here, or the running one is not');
   assert.deepEqual(proposed(with_([], {})), []);
   for (const healthy of [undefined, '/no/such/file']) assert.deepEqual(proposed(report({}, { healthy }).decisions), []);
 });
@@ -231,7 +235,7 @@ test('1. running applications remain unaffected: used images are protected and o
   assert.deepEqual(proposed(decisions), ['shop3']);
   assert.equal(decisions.shop1.reason, 'a container uses it');
   assert.equal(decisions.shop2.reason, 'a container uses it');
-  const allowed = ['ps', 'info', 'container inspect', 'image ls', 'image inspect', 'service ls', 'service inspect', 'system df'];
+  const allowed = ['ps', 'info', 'container inspect', 'image ls', 'image inspect', 'service ls', 'service inspect', 'system df', 'volume ls', 'volume inspect'];
   for (const call of calls()) assert.ok(allowed.includes(call[0]) || allowed.includes(call.slice(0, 2).join(' ')), call.join(' '));
   for (const command of [['image', 'rm', 'x'], ['volume', 'rm', 'x'], ['system', 'prune'], ['builder', 'prune'], ['buildx', 'history', 'ls'], ['stop', 'x'], ['exec', 'x']]) {
     const tried = spawnSync('python3', ['-B', '-c', 'import sys; sys.path.insert(0, sys.argv[1]); import storage_report; storage_report.docker(*sys.argv[2:])',
@@ -242,10 +246,11 @@ test('1. running applications remain unaffected: used images are protected and o
 });
 
 test('2. active application data is protected: no volume is ever proposed, attached or not', () => {
-  const volumes = ['shop_postgres_data', 'forgotten'].map(Name => ({ Name, Size: '2GB', Links: '0' }));
+  const volumes = ['shop_postgres_data', 'forgotten'].map(Name => ({ Name, Size: '2GB', Links: '0', Created: '2026-11-24T10:00:00Z' }));
   const { latest } = report({ volumes, containers: [container('db', 'sha256:shop6', { volumes: ['shop_postgres_data', null] })] });
   assert.deepEqual(latest.volumes.map(({ name, attached, decision }) => [name, attached, decision]),
     [['shop_postgres_data', true, 'protected'], ['forgotten', false, 'protected']]);
+  assert.equal(latest.volumes[1].created, '2026-11-24T10:00:00Z');
   assert.equal(latest.volume_bytes, 4e9);
 });
 
@@ -378,6 +383,93 @@ test('8. cleanup can be monitored, audited and safely interrupted', async () => 
   assert.equal(history[1].used_since_last, history[1].disk.used - history[0].disk.used);
 });
 
+// The teams' shared list has 35 tests. These close the gaps in parts A to C;
+// README.md says where each number is covered.
+test('shared list 3 and 4: versions are kept for each image name, also for one that is rarely released', () => {
+  const names = ['shop', 'ghcr.io/team/shop-mail'];
+  const daily = [6, 5, 4, 3, 2, 1].map(n => image(`sha256:shop${n}`, `${names[0]}:v${n}`, 1000 - n * 100));
+  const rare = [2, 1].map(n => image(`sha256:rare${n}`, `${names[1]}:v${n}`, 2000 - n * 100));
+  const { decisions } = report({ images: [...daily, ...rare] }, { images: [...names, 'ghcr.io/team/shop'] });
+  assert.deepEqual(proposed(decisions), ['shop1', 'shop2', 'shop3']);
+  assert.equal(decisions.rare1.decision, 'protected');
+});
+
+test('shared list 11: an image without a date stays', () => {
+  const images = [6, 5, 4, 3, 2, 1].map(n => image(`sha256:shop${n}`, `shop:v${n}`, 1000 - n * 100, n === 1 ? { created: '', tagged: '0001-01-01T00:00:00Z' } : {}));
+  const { decisions } = report({ images });
+  assert.equal(decisions.shop1.reason, 'its age is unknown');
+  assert.deepEqual(proposed(decisions), ['shop2', 'shop3']);
+});
+
+test('shared list 12: where production runs too, its rule holds for every team on the server', () => {
+  const images = ['shop', 'other'].flatMap(name => [1, 2, 3, 4, 5, 6].map(n => image(`sha256:${name}${n}`, `${name}:v${n}`, 1000 - n * 100)));
+  const { decisions } = report({ images, containers: [container('a', 'sha256:shop6'), container('b', 'sha256:other6')] }, {}, { environment: 'production' });
+  assert.deepEqual(proposed(decisions), []);
+  for (const id of ['shop1', 'other1']) assert.equal(decisions[id].decision, 'needs approval');
+});
+
+test('shared list 14: a record that does not know the running version protects everything of that name', () => {
+  const run = setup({}, { references: [] });
+  writeFileSync(join(run.here, 'healthy'), 'v1\nv2\nv3\nv4\n');
+  assert.equal(run.run().status, 0);
+  assert.equal(run.latest().totals.candidate, undefined);
+});
+
+test('shared list 16: what cannot be read ends the report as failed, never as "nothing found"', () => {
+  for (const fail of ['ps', 'info', 'container', 'image', 'system', 'volume']) {
+    const run = setup({ fail, volumes: [{ Name: 'data', Size: '1GB' }] });
+    const kept = readFileSync(join(run.here, 'state/latest.json'), 'utf8');
+    const done = run.run();
+    assert.equal(done.status, 1, fail);
+    assert.match(done.stderr, /^no report: docker/, fail);
+    assert.equal(readFileSync(join(run.here, 'state/latest.json'), 'utf8'), kept);
+    assert.equal(existsSync(join(run.here, 'state/history.jsonl')), false);
+  }
+  const run = setup();
+  const done = spawnSync('python3', [...run.args, '--disk', '/no/such/disk'], { env: run.env, encoding: 'utf8' });
+  assert.equal(done.status, 1);
+  assert.match(done.stderr, /^no report: the disk cannot be read/);
+});
+
+test('shared list 19 and 20: the 72 hours count from the first sight as unused, survive a restart, and start again when lost', () => {
+  const after_ = hours => {
+    const run = setup();
+    const state = join(run.here, 'state/latest.json');
+    const before = JSON.parse(readFileSync(state, 'utf8'));
+    for (const row of before.images) row.unused_since = (Date.now() - hours * HOUR) / 1000;
+    writeFileSync(state, JSON.stringify(before));
+    assert.equal(run.run().status, 0);
+    return run;
+  };
+  assert.equal(after_(71).latest().totals.candidate, undefined);
+  const old = after_(73);
+  assert.equal(old.latest().totals.candidate.count, 3);
+  // Each run is a new process: the first sight came from the file.
+  assert.equal(old.run().status, 0);
+  assert.equal(old.latest().totals.candidate.count, 3);
+  rmSync(join(old.here, 'state/latest.json'));
+  assert.equal(old.run().status, 0);
+  assert.equal(old.latest().totals.waiting.count, 3);
+  // A damaged file is reported, not taken for an empty one.
+  writeFileSync(join(old.here, 'state/latest.json'), '{"images": [');
+  assert.equal(old.run().status, 1);
+});
+
+test('shared list 34: an image that is being downloaded stays', () => {
+  const run = setup();
+  mkdirSync(join(run.here, 'proc/43'));
+  writeFileSync(join(run.here, 'proc/43/cmdline'), 'docker\0pull\0shop:v7\0');
+  assert.equal(run.run().status, 0);
+  assert.equal(run.latest().totals.candidate, undefined);
+  // Fetched without a command we could see: it is new to us, so it waits.
+  const quiet = setup({ images: [7, 6, 5, 4, 3, 2, 1].map(n => image(`sha256:shop${n}`, `shop:v${n}`, 1000 - n * 100)) });
+  const state = join(quiet.here, 'state/latest.json');
+  const before = JSON.parse(readFileSync(state, 'utf8'));
+  writeFileSync(state, JSON.stringify({ ...before, images: before.images.filter(row => row.id !== 'sha256:shop1') }));
+  assert.equal(quiet.run().status, 0);
+  assert.equal(quiet.latest().images.find(row => row.id === 'sha256:shop1').decision, 'waiting');
+});
+
 test('the example policy and the timer fit the script', () => {
   const run = setup();
   const example = join(folder, 'policy.example.json');
@@ -415,7 +507,11 @@ sys.exit(storage_report.main())`, folder, '--policy', policy, '--state', join(he
       docker('volume', 'create', `${name}-unattached`);
       while (!docker('exec', name, 'ls', '/data')) { /* the file is being written */ }
       const before = [state(), data()];
+      // Shared list 24: the report itself changes nothing.
+      const everything = () => [docker('image', 'ls', '-a', '--no-trunc'), docker('ps', '-a', '--no-trunc', '--format', '{{.ID}} {{.Image}} {{.State}}'), docker('volume', 'ls')];
+      const whole = everything();
       run(0);
+      assert.deepEqual(everything(), whole);
       assert.ok(mine().every(row => row.decision !== 'candidate'));
       run(80);
       const candidates = mine().filter(row => row.decision === 'candidate');
