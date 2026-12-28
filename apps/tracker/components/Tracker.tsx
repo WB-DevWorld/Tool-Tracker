@@ -105,6 +105,7 @@ import {
   modes,
 } from '../lib/views'
 import { Preferences } from './Preferences'
+import { DeletionNotice, useAccountDeletion } from './AccountDeletion'
 import { Insights, exportLedger, Evidence } from './Insights'
 import './v02.css'
 import { ReceiptText, ArchiveRestore, RotateCcw as ResetIcon } from 'lucide-react'
@@ -312,6 +313,7 @@ export default function Tracker({
   const readOnly = roleOf(local) === 'Viewer',
     manager = roleOf(local) === 'Supervisor'
   const person = !enabled.demo && !local.team ? accountMember(account) : identity(local)
+  const deletion = useAccountDeletion(!enabled.demo && !!account)
   // The demo's sample person can be renamed in Preferences.
   const profileName = enabled.demo ? localStorage.getItem('tt03-name') || 'Alex Morgan' : person.name
   const ledger = ledgerRows(local.entries)
@@ -1222,6 +1224,7 @@ export default function Tracker({
           </div>
         </header>
         <main className="main">
+          {!enabled.demo && <DeletionNotice control={deletion} />}
           <div className="page-head">
             <div>
               <h1>{title}</h1>
@@ -1877,6 +1880,7 @@ export default function Tracker({
       {dlg && ['Profile', 'Connections', 'Help'].includes(dlg.kind) && (
         <Preferences
           person={person}
+          deletion={enabled.demo ? undefined : deletion}
           workspace={workspace}
           rows={rows}
           close={close}

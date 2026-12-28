@@ -9,6 +9,7 @@ import {
   SharedCollectionsController,
 } from './collections.controller.js';
 import { CollectionsService } from './collections.service.js';
+import { DeparturesService } from './departures.service.js';
 import { DraftsController } from './drafts.controller.js';
 import { DraftsService } from './drafts.service.js';
 import { MembersController } from './members.controller.js';
@@ -61,8 +62,9 @@ import { WorkspacesService } from './workspaces.service.js';
     CollectionsService,
     ReminderEmailsService,
     DraftsService,
+    DeparturesService,
     AttachmentsService,
   ],
-  exports: [WorkspacesService],
+  exports: [WorkspacesService, DeparturesService],
 })
 export class WorkspacesModule {}

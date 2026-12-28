@@ -14,6 +14,7 @@ Take the first unfinished item after confirming it still applies. One PR at a ti
 - [x] `/api/v2` collections follow the owner's 17 December rule (2026-12-24): only the owner edits, deletes or removes items, with separate switches for "others can add" and comments (KI-01).
 - [x] Read-only share links for collections under `/api/v2`, on in real-user builds (2026-12-22).
 - [x] Attachments (2026-12-23): files on tools, subscriptions, records and payments, kept in DonLoft. Off until Tool Tracker is registered as a service there (`docs/ATTACHMENTS.md`).
+- [ ] Switch removing accounts on, once the owner confirms the waiting period and [what goes and what stays](../security/SECURITY_AND_PRIVACY.md#deleting-an-account). **owner**
 - [ ] Turn attachments on in staging: register, approve and connect the service, then set its ID and key. **owner**
 - [ ] File shares, file fields in templates, and files in backups.
 - [x] [Storage report](../../deploy/storage-report/README.md) for shared servers, with tests for the owner's eight safety points (2026-12-24). It removes nothing.

@@ -57,12 +57,29 @@ Outside services receive only what is listed in [Integrations](../architecture/I
 
 A copy of the app's own files is kept in the browser for speed. Real-user builds do not keep answers from the server offline.
 
+## Deleting an account
+
+A person asks under Preferences. For a waiting period (30 days unless set otherwise) everything keeps working, every page shows the request, and one button withdraws it. Then the account is removed for good. **Removing is switched off** (`ACCOUNT_REMOVAL`) until the owner confirms this rule; until then requests are only kept, and the page says so.
+
+| Goes | Stays |
+| --- | --- |
+| Name, email, password, sessions, the link to AccessLobby | The AccessLobby account, which is not ours |
+| The personal workspace, and a team nobody else is in | A shared team's items, records, payments and history, under an ID that names nobody |
+| Starred items, reminder choices, and the name beside comments and on used invitations | The text of comments in a shared team, shown as "Former user" |
+| Everything the person had in the first app, with their comments there | Whatever people typed about someone in names, notes and forms |
+
+- **A team is never left without a supervisor.** The only supervisor of a team with other members must make someone else one first. If that happens while they wait, the account is held and the page says why.
+- **Open work** goes back to the team unassigned, as when a member leaves.
+- **Files** go to DonLoft's Trash first; the workspace they were in follows. How long that Trash keeps them is DonLoft's rule.
+- **Backups** made earlier still hold the account until they are deleted themselves. After a restore the request is back too, so the account is removed again, if the backup was made after the person asked.
+
 ## What is not done yet
 
 | Gap | Effect | Status |
 | --- | --- | --- |
 | No password reset, and email addresses are not confirmed | A person who forgets a password needs help | AccessLobby will settle it |
-| No account deletion or personal export in the app | Must be done by hand on request. A person can export a workspace backup | Open (KI-27) |
+| Account deletion takes requests but removes nothing | Must be done by hand on request | Built; the owner confirms the rule, then switches it on (KI-27) |
+| No export of everything about one person | A person can export a workspace backup | Open |
 | No written retention period | Trash and history are kept without end | Owner's decision |
 | Only a short privacy and storage note, not a full privacy notice | Needed before the public is invited | Owner's decision |
 | Separation between workspaces rests on application code | One missed filter could show another team's data | KI-07 |

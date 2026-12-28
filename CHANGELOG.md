@@ -23,6 +23,7 @@ Everything since v0.1.4, on `staging` and not yet released under a version numbe
 
 ### Built and switched off
 
+- Removing accounts whose owner asked for it. Asking, and changing one's mind, works.
 - Reminder emails, Fill from text (AI), AccessLobby sign-in, and file attachments through DonLoft.
 
 ### Changed

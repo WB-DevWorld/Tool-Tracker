@@ -17,6 +17,7 @@ import {
   Mail,
 } from 'lucide-react'
 import { Modal } from './Kit'
+import { type DeletionControl, DeletionSettings } from './AccountDeletion'
 import { SignInSettings } from './SignInSettings'
 import { EmailDefaultsForm } from './ReminderEmails'
 import { enabled } from '../lib/features'
@@ -31,6 +32,8 @@ type Page = 'Profile' | 'Reminders' | 'Connections' | 'Help'
 type Prefs = {
   // Who is signed in, in real-user builds.
   person?: Member
+  // Asking to have the account deleted, in real-user builds.
+  deletion?: DeletionControl
   workspace: Workspace
   close: () => void
   rows?: Entry[]
@@ -85,7 +88,7 @@ export function useAppearance() {
   }, [])
 }
 
-export function Preferences({ workspace, close, notify, person, section = 'Profile', rows = [], go }: Prefs) {
+export function Preferences({ workspace, close, notify, person, deletion, section = 'Profile', rows = [], go }: Prefs) {
   const [page, setPage] = useState<Page>(section)
   const [name, setName] = useState(() => (enabled.demo ? read('tt03-name') || 'Alex Morgan' : (person?.name ?? '')))
   const [theme, setTheme] = useState(savedAppearance)
@@ -182,6 +185,7 @@ export function Preferences({ workspace, close, notify, person, section = 'Profi
           </fieldset>
           <small>System follows the light or dark theme on your device.</small>
           {!enabled.demo && <SignInSettings notify={notify} />}
+          {deletion && <DeletionSettings control={deletion} notify={notify} />}
           {error && (
             <p className="error" role="alert">
               {error}
