@@ -1,6 +1,6 @@
 # Tool Tracker launch status
 
-**Target:** January 2027 (owner, 28 December); no exact day yet · **Last updated:** 2026-12-28 18:10 UTC
+**Target:** January 2027 (owner, 28 December); no exact day yet · **Last updated:** 2026-12-28 20:27 UTC
 
 > The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). A scheduled check refreshes it once an hour until the live site is installed, which is the most often the scheduler allows. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
 
@@ -84,6 +84,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 | Time (UTC) | Update |
 | --- | --- |
+| 2026-12-28 20:27 | PR 124 passed all required checks at 18:35. For Tuesday's build it now also joins the lessons of 28 December (PR 128, documents only) and a small change to both deploy scripts: only root can read their log. GitHub tests it again |
 | 2026-12-28 18:10 | PR 127 joined PR 124: saving a new item no longer asks now and then whether to discard it. Tested together: 125 API, 225 tracker, 93 deployment and 21 browser tests pass. **Correction to 17:02:** one of the 93 deployment tests had failed in the last run before that entry. We didn't keep its name. It didn't fail again in more than 15 full runs, so the cause is unknown; GitHub's runs passed. Other teams on the shared server: our turn is on Tuesday after Matlao's, before DonLoft's |
 | 2026-12-28 17:02 | PR 124 with the repair passed all required checks in GitHub. It now also joins PR 126, an error number for crashes of the page, and a daily backup schedule beside the hourly one. Tested together on our own machine with Node 24, the version in our images: 125 API, 225 tracker, 93 deployment, 70 database and 21 browser tests pass; 2 for the public pages, which are off, are skipped. Next turn on the shared staging server: Tuesday morning |
 | 2026-12-28 16:34 | A browser test in GitHub found a real fault in the version on staging: the page server could stop when someone left or reloaded a page just before the answer arrived. Docker starts it again by itself. Repaired in PR 124, with a test that fails without the repair. PR 125 to `main` waits until the repair has been on staging. PR 124 also keeps one backup a day for 35 days |
