@@ -1093,7 +1093,7 @@ export default function Tracker({
       <a href="#/overview" onClick={() => go('overview')}>
         <Brand />
       </a>
-      <button className="workspace-switch" onClick={(e) => context(e, 'workspace', 154, true)}>
+      <button className="workspace-switch" onClick={(e) => context(e, 'workspace', 154 + 44 * (team?.api.teams().length ?? 0), true)}>
         <span className={'space-mark ' + workspace}>
           {workspace === 'team' ? <Building2 /> : <UserRound />}
         </span>
@@ -1730,7 +1730,17 @@ export default function Tracker({
           {menu.key === 'workspace' && (
             <>
               <small>Switch workspace</small>
-              {(['team', 'personal'] as const).filter((w) => enabled.teamWorkspace || w === 'personal').map((w) =>
+              {team?.api.teams().map((t) =>
+                menuButton(
+                  t.name,
+                  workspace === 'team' && t.id === team.api.current() ? <Check /> : <Building2 />,
+                  () => {
+                    slide(false)
+                    team.open(t.id)
+                  },
+                ),
+              )}
+              {(['team', 'personal'] as const).filter((w) => w === 'personal' || (enabled.teamWorkspace && !team?.api.teams().length)).map((w) =>
                 menuButton(
                   !enabled.demo && w === 'team' && !data.catalog?.team
                     ? 'Set up or join a team'
@@ -1741,6 +1751,15 @@ export default function Tracker({
                     switchSpace(w)
                   },
                 ),
+              )}
+              {!!team?.api.teams().length && (
+                <>
+                  <hr />
+                  {menuButton('Start or join another team', <Plus />, () => {
+                    slide(false)
+                    team.add()
+                  })}
+                </>
               )}
             </>
           )}

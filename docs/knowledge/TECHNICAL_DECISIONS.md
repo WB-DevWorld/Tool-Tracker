@@ -20,6 +20,7 @@ The choices that shape the system, why they were made, and when to reconsider. R
 | [TD-14](#td-14-a-storage-report-before-any-clean-up) | A storage report before any clean-up | Built, not installed |
 | [TD-15](#td-15-visitors-are-counted-by-session-first) | Visitors are counted by session first | In use after the next release |
 | [TD-16](#td-16-our-own-error-log-without-messages) | Our own error log, without messages | In use after the next release |
+| [TD-17](#td-17-one-answer-for-a-whole-workspace) | One answer for a whole workspace | In use after the next release |
 
 ## TD-01 The tracker replaces `apps/web` feature by feature
 
@@ -79,8 +80,14 @@ A read-only report decides, with a reason, what could be removed from a shared s
 
 ## TD-15 Visitors are counted by session first
 
-The tracker's server limits requests to the API by session once the API has accepted it, and by address before that ([limits](../security/SECURITY_AND_PRIVACY.md#limits-for-each-visitor)). **Alternatives:** counting by address alone, which would treat an office as one visitor; a rule in Traefik, which can't tell whether a session is real and lives outside this repository's tests; a shared store for the counts, which one tracker process does not need. **Cost:** the counts are lost at a restart, and the limit for members is high because a workspace loads each subscription's payments separately. Loading them together would allow a lower one.
+The tracker's server limits requests to the API by session once the API has accepted it, and by address before that ([limits](../security/SECURITY_AND_PRIVACY.md#limits-for-each-visitor)). **Alternatives:** counting by address alone, which would treat an office as one visitor; a rule in Traefik, which can't tell whether a session is real and lives outside this repository's tests; a shared store for the counts, which one tracker process does not need. **Cost:** the counts are lost at a restart, and the limit for members is high because saving a large import sends one request for each item. Until 28 December opening a workspace needed many too (TD-17).
 
 ## TD-16 Our own error log, without messages
 
 Failures go to the app's log and to a table of ours, under a number the person sees ([how to look one up](../operations/OPERATIONS.md#find-an-error-by-its-number)). **Alternatives:** an outside error service, which costs money and receives data about our visitors; the containers' logs alone, which a deploy clears; whole error messages, which hold what people typed. **Cost:** without the message, some faults take a second look: the kind, route and place must be enough. **Reconsider:** when someone must be told about new errors without looking.
+
+## TD-17 One answer for a whole workspace
+
+`GET /api/v2/workspaces/{workspaceId}/snapshot` returns everything one member may see in a workspace, read at one point in time. Its `ETag` is made from the content, so a page that comes back to the front asks "still this?" and gets an empty 304. VERIFIED on 28 December 2026 with 500 tools and 500 subscriptions, on a simulated slow phone against a local server: opening went from 527 requests, 777 KB and 16.1 seconds to 5 requests, 45 KB and 1.0 second; returning to the page went from 525 requests to 3.
+
+**Alternatives:** one request for all payments, which still leaves about twenty and lets the answers disagree with each other; a counter raised by each change, which is cheaper to check but wrong as soon as one change forgets to raise it, and the answer also depends on roles, names and stars; sending only the changed items, which needs a record of deletions. **Cost:** the server still reads the workspace from the database for every check, and any change sends the whole answer again. **Trap:** Express answers 304 by itself, but not when the request says `Cache-Control: no-cache`, which browsers and Node's `fetch` both add to uncached requests. The controller therefore compares the tags itself.

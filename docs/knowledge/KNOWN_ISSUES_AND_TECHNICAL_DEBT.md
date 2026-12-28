@@ -21,7 +21,7 @@ This is a public page. Security gaps are described by effect only; give details 
 
 | No. | Issue | Effect | Status |
 | --- | --- | --- | --- |
-| KI-04 | [`serverStore.ts`](../../apps/tracker/lib/serverStore.ts) loads every item at the start, 100 per request | Opening slows with size | Open |
+| KI-04 | [`serverStore.ts`](../../apps/tracker/lib/serverStore.ts) loads every item at the start | The answer grows with the workspace: about 45 KB for 500 tools and 500 subscriptions | Eased on 28 December: one answer for each workspace instead of one request for each subscription, and nothing again until something changes ([TD-17](TECHNICAL_DECISIONS.md#td-17-one-answer-for-a-whole-workspace)). Loading each list when it is opened is still to do for very large workspaces |
 | KI-05 | AI limits and similar counters are kept in memory | They restart with the app and are not shared between copies of it | Open; fine with one copy |
 | KI-06 | Sign-in uses its own small set of database connections ([`auth.ts`](../../apps/api/src/auth/auth.ts)) beside the main one | Two limits to tune | Open, low |
 

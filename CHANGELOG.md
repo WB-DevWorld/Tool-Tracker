@@ -23,6 +23,8 @@ Everything since v0.1.4, on `staging` and not yet released under a version numbe
 - A limit on requests for each visitor, and a processor cap for each container in the production kit.
 - Pages run only the scripts of our own build, and browsers keep to HTTPS.
 - A test that tries every route as each kind of person who must be refused.
+- A switcher for people in several teams, who can also start or join another one. Until now only the first team could be opened.
+- One request that reads a whole workspace, and answers "nothing changed" when that is so.
 
 ### Built and switched off
 
@@ -37,6 +39,8 @@ Everything since v0.1.4, on `staging` and not yet released under a version numbe
 - The production kit's backup log is readable for root only and never repeats a row that a restore refused.
 - Someone with nothing yet sees one question instead of an empty overview. The subscription, expense and tool forms ask for the main things and fold the rest away.
 - A new expense starts as Complete instead of Draft.
+- Opening a workspace takes a handful of requests instead of one for each subscription, and returning to the page sends nothing again unless something changed.
+- People with real accounts no longer download the demonstration's sample pictures and film.
 
 ### Fixed
 
@@ -44,6 +48,8 @@ Everything since v0.1.4, on `staging` and not yet released under a version numbe
 - Text that the database cannot store is refused with a clear answer instead of failing.
 - Pickers and links offer only items, categories and departments that the person can see.
 - The reminder job reads only what is due instead of every record and subscription.
+- An invitation to a second team can be accepted. Before, the page showed the first team and nothing else.
+- Editing a subscription or record keeps its link to an item in a branch the person can't see.
 - Going back at once on a slow device no longer clears a list's filter.
 - An update whose database migration fails leaves the older version running.
 - Lists keep their filter, order and place after saving, Back and a refresh, and Back closes an open item.

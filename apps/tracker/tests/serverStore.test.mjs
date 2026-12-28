@@ -27,7 +27,7 @@ const seed = () => ({
 })
 
 // A tiny in-memory stand-in for the v2 tools and subscriptions API.
-function fakeApi({ team = false } = {}) {
+function fakeApi({ team = false, others = [] } = {}) {
   const org = {
     id: T,
     name: 'Studio',
@@ -78,8 +78,8 @@ function fakeApi({ team = false } = {}) {
       org.name = init.body.name
       return { body: org }
     }
-    if (path === 'workspaces')
-      return { body: { entries: [{ id: W, name: 'Personal', kind: 'personal' }, ...(team ? [org] : [])] } }
+    if (path === 'workspaces?limit=100')
+      return { body: { entries: [{ id: W, name: 'Personal', kind: 'personal' }, ...(team ? [{ ...org }] : []), ...others] } }
     if (path === 'me/reminder-emails') {
       if (method === 'PUT') emailDefaults = { ...init.body, sending: false }
       return { body: emailDefaults }
@@ -91,6 +91,43 @@ function fakeApi({ team = false } = {}) {
     const url = new URL('http://x/' + path)
     const parts = url.pathname.split('/').filter(Boolean)
     const ws = parts[1]
+    if (parts[2] === 'snapshot') {
+      const mine = (map) => [...map.values()].filter((row) => row.ws === ws)
+      const lines = (map, key) =>
+        mine(map).flatMap((row) => (ledgers.get(row.id) ?? []).map((line) => ({ ...line, [key]: row.id })))
+      const supervisor = org.you.role === 'Supervisor'
+      const used = mine(records).map((r) => r.templateId + '@' + r.templateVersion)
+      const body = structuredClone({
+        tools: mine(tools),
+        subscriptions: mine(plans),
+        payments: lines(plans, 'subscriptionId'),
+        records: mine(records),
+        recordPayments: lines(records, 'recordId'),
+        favorites: [...favorites],
+        templates: mine(templates).filter((t) => !t.recordOnly).map((t) => form(t)),
+        templateVersions: mine(templates).flatMap((t) =>
+          t.versions
+            .filter((v) => used.includes(t.id + '@' + v.version) && (t.recordOnly || v.version !== t.version))
+            .map((v) => form(t, v.version)),
+        ),
+        collections: mine(groups),
+        ...(ws !== W
+          ? {
+              members,
+              ...(supervisor
+                ? {
+                    invitations,
+                    activity: [
+                      { id: 'a1', createdAt: new Date(0).toISOString(), actorId: ME, action: 'invitation.created' },
+                    ],
+                  }
+                : {}),
+            }
+          : {}),
+      })
+      const tag = JSON.stringify(body)
+      return init.known === tag ? { body: undefined, tag, unchanged: true } : { body, tag }
+    }
     if (parts[2] === 'reminder-emails') {
       if (method === 'GET')
         return { body: { entries: [...emailChoices.values()].filter((c) => c.ws === ws).map(({ ws: _, ...c }) => c) } }
@@ -634,7 +671,7 @@ test('the API client sends revisions and keys and explains failures', async () =
       : new Response('{"ok":1}', { status: 200, headers: { etag: '"4"' } })
   })
   const result = await call('workspaces/x/tools/1', { method: 'PUT', revision: 3, key: 'k', body: { a: 1 } })
-  assert.deepEqual(result, { body: { ok: 1 }, revision: 4 })
+  assert.deepEqual(result, { body: { ok: 1 }, revision: 4, tag: '"4"' })
   assert.equal(seen[0].url, '/api/v2/workspaces/x/tools/1')
   assert.equal(seen[0].init.headers['if-match'], '"3"')
   assert.equal(seen[0].init.headers['idempotency-key'], 'k')
@@ -644,13 +681,169 @@ test('the API client sends revisions and keys and explains failures', async () =
   )
 })
 
+test('the API client sends the tag it knows and understands "nothing changed"', async () => {
+  let sent
+  const call = client(async (_, init) => {
+    sent = init.headers
+    return sent['if-none-match'] === 'W/"a"'
+      ? new Response(null, { status: 304 })
+      : new Response('{"tools":[]}', { status: 200, headers: { etag: 'W/"a"' } })
+  })
+  const first = await call('workspaces/x/snapshot')
+  assert.equal('if-none-match' in sent, false)
+  assert.equal(first.tag, 'W/"a"')
+  assert.deepEqual(await call('workspaces/x/snapshot', { known: first.tag }), {
+    body: undefined,
+    tag: 'W/"a"',
+    unchanged: true,
+  })
+})
+
+test('opening and returning take few requests, however many items there are', async () => {
+  const api = fakeApi({ team: true })
+  const now = new Date(0).toISOString()
+  const row = { revision: 1, createdAt: now, updatedAt: now, archivedAt: null, departments: [], description: '' }
+  for (const ws of [W, T])
+    for (let i = 0; i < 300; i++) {
+      const id = crypto.randomUUID()
+      api.plans.set(id, {
+        ...row, id, ws, name: 'Plan ' + i, category: 'Design', toolId: null, status: 'Active',
+        cost: { amount: '10.00', currency: 'USD' }, cycle: 'Monthly', renewal: '2027-02-01', anchorDay: 1, plan: '', seats: 1,
+      })
+      api.ledgers.set(id, [
+        { id: crypto.randomUUID(), createdAt: now, date: '2027-01-01', amount: { amount: '10.00', currency: 'USD' }, sequence: 1, action: 'Payment' },
+      ])
+    }
+  const store = serverStore(api.call)
+  const opened = await store.load(seed)
+  assert.equal(opened.catalog.entries.length, 600)
+  assert.ok(opened.catalog.entries.every((x) => x.payments.length === 1))
+  assert.equal(api.calls.length, 3)
+
+  // Nothing changed: the page keeps the very same state, so it draws nothing.
+  api.calls.length = 0
+  assert.equal(await store.load(seed), opened)
+  assert.equal(api.calls.length, 3)
+
+  // A colleague changes one item: only then is the workspace read again.
+  const [plan] = [...api.plans.values()].filter((x) => x.ws === T)
+  Object.assign(plan, { name: 'Renamed', revision: 2 })
+  const next = await store.load(seed)
+  assert.equal(next.catalog.entries.find((x) => x.id === plan.id).name, 'Renamed')
+  assert.equal(next.revision, opened.revision + 1)
+
+  // The team's own name counts too, though no item changed.
+  api.org.name = 'Studio North'
+  assert.equal((await store.load(seed)).catalog.team.name, 'Studio North')
+})
+
+test('opens each of several teams, and keeps their items apart', async () => {
+  const X = '33333333-3333-4333-8333-333333333333'
+  const second = { id: X, name: 'Studio', kind: 'organization', branches: ['Tema'], you: { role: 'Supervisor' } }
+  const others = [second]
+  const api = fakeApi({ team: true, others })
+  const store = serverStore(api.call)
+  // Without a choice, or with one that is gone, the first team opens.
+  store.team.choose('gone')
+  let state = await store.load(seed)
+  assert.equal(store.team.current(), T)
+  assert.deepEqual(store.team.teams(), [{ id: T, name: 'Studio' }, { id: X, name: 'Studio (2)' }])
+  for (const name of ['One', 'Two']) {
+    state = withEntries(state, [...state.catalog.entries, tool({ workspace: 'team', name })])
+    await store.save(state)
+  }
+  const first = state
+
+  store.team.choose(X)
+  state = await store.load(seed)
+  assert.equal(store.team.current(), X)
+  assert.deepEqual(state.catalog.team.branches, ['Tema'])
+  assert.deepEqual(state.catalog.entries, [])
+  // A page still holding the first team can't save it into this one.
+  assert.ok(state.revision > first.revision)
+  await assert.rejects(store.save(withEntries(first, [tool({ workspace: 'team' })])), /changed in another tab/)
+  await store.save(withEntries(state, [tool({ workspace: 'team', name: 'Three' })]))
+  const names = (ws) => [...api.tools.values()].filter((t) => t.ws === ws).map((t) => t.name)
+  assert.deepEqual([names(T), names(X)], [['One', 'Two'], ['Three']])
+
+  // Someone who loses the open team is back in the other one.
+  others.length = 0
+  state = await store.load(seed)
+  assert.equal(store.team.current(), T)
+  assert.deepEqual(state.catalog.entries.map((e) => e.name), ['One', 'Two'])
+
+  // A team that was just joined opens.
+  others.push(second)
+  const accept = serverStore((path, init) =>
+    path === 'invitations/accept' ? Promise.resolve({ body: second }) : api.call(path, init),
+  )
+  await accept.load(seed)
+  await accept.team.accept('token')
+  await accept.load(seed)
+  assert.equal(accept.team.current(), X)
+})
+
+test('an edit keeps links to items this person can’t see', async () => {
+  const api = fakeApi({ team: true })
+  const lead = serverStore(api.call)
+  let state = await lead.load(seed)
+  const van = tool({ workspace: 'team', name: 'Van', branch: 'Kumasi' })
+  const plan = {
+    ...tool({ workspace: 'team' }), kind: 'subscription', name: 'Insurance', status: 'Active', toolId: van.id,
+    cost: 10, currency: 'USD', cycle: 'Monthly', renewal: '2027-02-01', anchorDay: 1, plan: '', seats: 1, payments: [],
+  }
+  const form = serviceForm({ id: 'team-service', workspace: 'team' })
+  state = withCatalog(state, [van, plan, visit(form, { workspace: 'team', relatedId: van.id })], [form])
+  await lead.save(state)
+  const [vanId] = api.tools.keys()
+
+  // Staff of another branch don't get the van, only what links to it.
+  const staff = serverStore(async (path, init) => {
+    const answer = await api.call(path, init)
+    return path.endsWith('/snapshot') && answer.body ? { body: { ...answer.body, tools: [] } } : answer
+  })
+  state = await staff.load(seed)
+  const edited = state.catalog.entries.map((x) => ({ ...x, description: 'Checked' }))
+  state = withEntries(state, edited)
+  await staff.save(state)
+  const [saved] = api.plans.values()
+  const [record] = api.records.values()
+  assert.deepEqual([saved.description, saved.toolId], ['Checked', vanId])
+  assert.deepEqual([record.description, record.related], ['Checked', { kind: 'tool', id: vanId }])
+
+  // Taking the link off still works.
+  await staff.save(withEntries(state, edited.map(({ toolId: _, relatedId: __, ...x }) => x)))
+  assert.equal([...api.plans.values()][0].toolId, null)
+  assert.equal([...api.records.values()][0].related, null)
+})
+
+test('a slow load never brings back what was there before a save', async () => {
+  const api = fakeApi()
+  let release
+  let hold
+  const store = serverStore(async (path, init) => {
+    const answer = await api.call(path, init)
+    if (path.endsWith('/snapshot') && hold) await hold
+    return answer
+  })
+  const state = await store.load(seed)
+  hold = new Promise((done) => (release = done))
+  const slow = store.load(seed)
+  const saving = store.save(withEntries(state, [tool({ name: 'New' })]))
+  await new Promise((done) => setTimeout(done, 10))
+  hold = undefined
+  release()
+  await Promise.all([slow, saving])
+  assert.deepEqual((await store.load(seed)).catalog.entries.map((e) => e.name), ['New'])
+})
+
 test('a different account signing in on the same page starts clean', async () => {
   const first = fakeApi()
   const second = fakeApi()
   let current = first
   const OTHER = '22222222-2222-4222-8222-222222222222'
   const call = (path, init) =>
-    current === second && path === 'workspaces'
+    current === second && path === 'workspaces?limit=100'
       ? Promise.resolve({ body: { entries: [{ id: OTHER, kind: 'personal' }] } })
       : current.call(current === second ? path.replace(OTHER, W) : path, init)
   const store = serverStore(call)
@@ -1057,8 +1250,6 @@ test('staff keep an unpublished team form with their record instead of publishin
   const sent = api.calls.find((c) => c.method === 'POST' && c.path.endsWith('/templates'))
   assert.equal(sent.body.recordOnly, true)
   assert.equal('key' in sent.body, false)
-  // Staff see no invitations or history; those calls are for supervisors.
-  assert.equal(api.calls.some((c) => /invitations|activity/.test(c.path)), false)
 })
 
 test('saves collections and which items are in them, and loads them back', async () => {

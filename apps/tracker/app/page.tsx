@@ -31,6 +31,8 @@ import { viewTitle, wording } from '../lib/publicPages'
 import { X, WifiOff, RefreshCw } from 'lucide-react'
 
 const SCOPE = 'tt03-workspace'
+// The team that was open last, for someone who belongs to several.
+const TEAM = 'tt03-team'
 const store = selectStore(process.env.NEXT_PUBLIC_TRACKER_STORE)
 const accounts = accountsEnabled()
 // Pages that open without signing in.
@@ -146,6 +148,8 @@ export default function Home() {
         .then(([next, account]) => {
           opened.current = true
           setMe(account)
+          const team = store.team?.current()
+          if (team) localStorage.setItem(TEAM, team)
           if (arriving.current) {
             arriving.current = false
             if (!next.catalog?.team && !sessionStorage.getItem(JOIN_KEY)) choose('personal')
@@ -199,6 +203,8 @@ export default function Home() {
             ? 'personal'
             : 'team',
       )
+      // The load above asks for the list of teams first, so this is in time.
+      store.team?.choose(localStorage.getItem(TEAM) ?? undefined)
       navigate()
     } catch {
       fail('Site storage is unavailable. Enable storage and reload.')
@@ -294,6 +300,22 @@ export default function Home() {
     }
     if (joining) location.hash = '/team'
   }
+  // Opens another of the person's teams. The page starts over, so nothing of
+  // the team before it can be shown or saved there.
+  function openTeam(id: string) {
+    if (busy.current) return notify('Another change is saving. Try again in a moment.')
+    const team = store.team!.teams().find((t) => t.id === id)
+    if (!team) return
+    if (id === store.team!.current()) return switchSpace('team')
+    if (!window.dispatchEvent(new Event('tracker-before-route', { cancelable: true }))) return
+    store.team!.choose(id)
+    forgetPlaces()
+    switchSpace('team')
+    notify(team.name + ' workspace')
+    opened.current = false
+    setData(undefined)
+    reload.current()
+  }
   function switchSpace(w: Workspace) {
     // The person's own choice stands, even if a load is still on its way.
     arriving.current = false
@@ -333,8 +355,27 @@ export default function Home() {
   // Views name the team workspace from here; a real team has its own name.
   if (accounts) spaces.team = data.catalog?.team?.name ?? 'Team'
   const role = workspace === 'team' ? roleOf(data.catalog!) : 'Supervisor'
-  const teamServer = store.team && { api: store.team, reload: () => reload.current() }
-  const instance = workspace === 'team' ? workspace + '-' + data.catalog?.team?.current : workspace
+  const teamServer = store.team && {
+    api: store.team,
+    reload: () => reload.current(),
+    open: openTeam,
+    add: () => {
+      switchSpace('team')
+      location.hash = '/team/new'
+    },
+    adding: parts[1] === 'new' || !!sessionStorage.getItem(JOIN_KEY),
+    added: () => {
+      sessionStorage.removeItem(JOIN_KEY)
+      // Someone who went to another page meanwhile stays there.
+      if (route()[0] !== 'team') return
+      go(['team'])
+      location.hash = '/team'
+    },
+  }
+  const instance =
+    workspace === 'team'
+      ? workspace + '-' + data.catalog?.team?.current + (store.team?.current() ?? '')
+      : workspace
   const display = role === 'Supervisor' ? data : { ...data, events: [] }
   return (
     <>

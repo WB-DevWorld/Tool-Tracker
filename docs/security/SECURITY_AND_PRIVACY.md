@@ -36,7 +36,7 @@ The tracker's server counts `/api/v2` requests for a minute at a time:
 | Not signed in, or a session the API has not accepted yet | Internet address, or the household's network for IPv6 | 600 |
 | `/api/v2/health` | The same, with a count of its own | 600 |
 
-- **Why so high:** opening a workspace asks for the payments of every subscription, so one page can need hundreds of requests, and returning to the tab asks again.
+- **Why so high:** saving a large import or a restored backup sends one request for each item. Opening a workspace no longer needs many.
 - **Not counted here:** pages and their files, and sign-in (`/api/auth`), which has the API's own limits.
 - **When it is reached:** the answer is 429 with `Retry-After`. The page says so and keeps what was typed.
 - The counts live in memory. A restart starts them again. Addresses are used only for counting and are not written down. `TRUST_PROXY` must match the proxies in front.

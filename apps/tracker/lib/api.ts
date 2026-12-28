@@ -28,8 +28,11 @@ export type Call = <T = unknown>(
     file?: Blob
     // Returns the answer's bytes as a Blob instead of reading it as JSON.
     blob?: boolean
+    // The tag of the copy already here. If nothing changed since, the answer
+    // is `unchanged` and has no body.
+    known?: string
   },
-) => Promise<{ body: T; revision?: number }>
+) => Promise<{ body: T; revision?: number; tag?: string; unchanged?: boolean }>
 
 const plain: Record<number, string> = {
   401: 'Your session ended. Sign in again in a new tab, then come back and try again here.',
@@ -79,6 +82,7 @@ export function client(fetcher: Fetcher = (...args) => fetch(...args)): Call {
     if (init.file) headers['content-type'] = 'application/octet-stream'
     if (init.key) headers['idempotency-key'] = init.key
     if (init.revision !== undefined) headers['if-match'] = '"' + init.revision + '"'
+    if (init.known) headers['if-none-match'] = init.known
     let response: Response
     try {
       response = await fetcher('/api/v2/' + path, {
@@ -91,6 +95,8 @@ export function client(fetcher: Fetcher = (...args) => fetch(...args)): Call {
     } catch {
       throw new ApiError('Tool Tracker is unreachable. Check your connection and try again.', 0)
     }
+    if (init.known && response.status === 304)
+      return { body: undefined as never, tag: init.known, unchanged: true }
     if (init.blob && response.ok) {
       try {
         return { body: (await response.blob()) as never }
@@ -115,7 +121,8 @@ export function client(fetcher: Fetcher = (...args) => fetch(...args)): Call {
         code,
       )
     }
-    const etag = /^"(\d+)"$/.exec(response.headers.get('etag') ?? '')
-    return { body: body as never, revision: etag ? Number(etag[1]) : undefined }
+    const tag = response.headers.get('etag') ?? undefined
+    const etag = /^"(\d+)"$/.exec(tag ?? '')
+    return { body: body as never, revision: etag ? Number(etag[1]) : undefined, tag }
   }
 }
