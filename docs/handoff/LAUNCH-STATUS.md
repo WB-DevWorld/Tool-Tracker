@@ -1,6 +1,6 @@
 # Tool Tracker launch status
 
-**Target:** January 2027 (owner, 28 December); no exact day yet · **Last updated:** 2026-12-28 10:42 UTC
+**Target:** January 2027 (owner, 28 December); no exact day yet · **Last updated:** 2026-12-28 12:37 UTC
 
 > The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). A scheduled check refreshes it once an hour until the live site is installed, which is the most often the scheduler allows. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
 
@@ -83,6 +83,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 | Time (UTC) | Update |
 | --- | --- |
+| 2026-12-28 12:37 | PR 115 (c901d57) passed all required checks in GitHub, container builds included. One storage test failed on the run before, because it compared a printed age that changes by itself; its thread repaired the test. The build goes to staging this evening, on our turn, once the teams on the shared server write that it is free. Staging answers and still runs the version of 27 December |
 | 2026-12-28 10:42 | PRs 122 and 123 joined PR 115. Together 125 API, 221 tracker, 89 deployment, 69 database and 19 browser tests pass on our own machine. GitHub has not started its checks: many jobs are waiting there. Staging answers and still runs the version of 27 December. No answer yet on the server and the backup storage |
 | 2026-12-28 10:14 | PR 115 now joins PRs 114 and 116 to 121 in one build. Tested together on our own machine: 122 API, 218 tracker, 75 deployment, 65 database and 17 browser tests pass; 2 browser tests for the public pages are skipped until their wording is approved. The three database changes ran over data written by the version now on staging, every payment and total stayed, and that version still passes its 53 database tests on the changed database. Nothing of this is on staging yet |
 | 2026-12-28 09:41 | The owner set January 2027 as the firm deadline for the launch. The server and the backup storage are still to be chosen. PR 115 now also holds the lessons of 27 December and three library updates. On our own machine all 109 API, 201 tracker, 75 deployment, 53 database and 12 browser tests pass with them. It is not on staging yet |
