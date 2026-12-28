@@ -1,6 +1,6 @@
 # Tool Tracker launch status
 
-**Target:** January 2027 (owner, 28 December); no exact day yet · **Last updated:** 2026-12-28 10:15 UTC
+**Target:** January 2027 (owner, 28 December); no exact day yet · **Last updated:** 2026-12-28 10:25 UTC
 
 > The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). A scheduled check refreshes it once an hour until the live site is installed, which is the most often the scheduler allows. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
 
@@ -39,7 +39,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 ## In progress
 
-- PR 115, the next staging build, joins seven pull requests in one: the repairs and library updates of 28 December, the lessons of 27 December (PR 114), public pages that stay off until their wording is approved (PR 116), last day to cancel and trial dates (PR 117), an error log (PR 118), faster opening and a team switcher (PR 119), an easier first item (PR 120), and stricter payments, permissions, text and pages (PR 121). It is merged when its checks pass and the shared server's teams give us our turn
+- PR 115, the next staging build, joins eight pull requests in one: the repairs and library updates of 28 December, the lessons of 27 December (PR 114), public pages that stay off until their wording is approved (PR 116), last day to cancel and trial dates (PR 117), an error log (PR 118), faster opening and a team switcher (PR 119), an easier first item (PR 120), log limits and smaller releases on staging (PR 122), and stricter payments, permissions, text and pages (PR 121). It is merged when its checks pass and the shared server's teams give us our turn
 - Account deletion from inside the app, on its own branch
 
 ## Outstanding
