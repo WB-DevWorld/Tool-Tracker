@@ -345,7 +345,8 @@ export default function Tracker({
   const place = useRef<{ hash: string; note?: ReturnType<typeof noteHere> }>({ hash: '' }),
     returning = useRef(false),
     // The address whose list is on the page.
-    shown = useRef('')
+    shown = useRef(''),
+    step = useRef(() => {})
   const popup = useRef<HTMLDivElement>(null),
     input = useRef<HTMLInputElement>(null)
   const isSearch = !!q.trim(),
@@ -578,7 +579,7 @@ export default function Tracker({
   // Back and Forward between a list and an item opened from it. Moving to
   // another page changes the address and is handled above.
   useEffect(() => {
-    function step() {
+    step.current = () => {
       const { hash, note: before } = place.current
       if (location.hash !== hash) return
       const note = noteHere(workspace)
@@ -598,9 +599,14 @@ export default function Tracker({
       }
       place.current = { hash, note }
     }
-    window.addEventListener('popstate', step)
-    return () => window.removeEventListener('popstate', step)
   })
+  // Attached once: the page can be drawn again while the browser is still
+  // telling its listeners about a step, and one replaced then isn't told.
+  useEffect(() => {
+    const stepped = () => step.current()
+    window.addEventListener('popstate', stepped)
+    return () => window.removeEventListener('popstate', stepped)
+  }, [])
   useEffect(() => {
     const dismiss = (e: Event) => {
       if (!popup.current?.contains(e.target as Node)) setMenu(undefined)

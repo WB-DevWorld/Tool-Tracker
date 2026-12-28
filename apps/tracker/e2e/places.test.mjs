@@ -151,6 +151,32 @@ test('going back at once keeps the filter on a slow device', async () => {
   }
 })
 
+// The page can be drawn again while the browser is still announcing a step back.
+// A click in the same moment forces that here; on a slow phone it just happens.
+test('one press of Back passes a closed item, also while the page is drawn', async () => {
+  const page = await visitor(phone)
+  await page.goto(origin)
+  await register(page, 'Adwoa Back')
+  await page.getByRole('heading', { name: 'Start your personal tracker' }).waitFor()
+  await view(page, 'tools')
+  await main(page).getByRole('button', { name: 'Add tool' }).click()
+  await page.getByLabel('Tool name').fill('Gamma')
+  await dialog(page).getByRole('button', { name: 'Add tool' }).click()
+  await saved(page).waitFor()
+  await button(page, 'Close').click()
+  await gone(page)
+  // Listens before the app does, like the framework.
+  await page.addInitScript(() =>
+    addEventListener('popstate', () => document.querySelector('[aria-label="Open navigation"]').click(), {
+      once: true,
+    }),
+  )
+  await page.reload()
+  await main(page).getByRole('button', { name: /Gamma/ }).first().waitFor()
+  await page.goBack()
+  await page.getByRole('heading', { level: 1, name: 'Overview' }).waitFor()
+})
+
 test('returned and approved work reaches the person who sent it', async () => {
   const lead = await visitor(desk)
   await lead.goto(origin)
