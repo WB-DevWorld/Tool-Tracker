@@ -61,8 +61,9 @@ if [ "$kind" = box ]; then
   } >"$work/rclone.conf"
   remote="offsite:$folder"
 else
-  ask endpoint "Endpoint, such as fsn1.your-objectstorage.com"
-  ask region "Region, such as fsn1" "${endpoint%%.*}"
+  ask endpoint "Endpoint, such as s3.eu-central-003.backblazeb2.com or fsn1.your-objectstorage.com"
+  region="${endpoint#https://}" region="${region#s3.}"
+  ask region "Region, such as eu-central-003 or fsn1" "${region%%.*}"
   ask bucket "Bucket"
   ask_secret key "Access key"
   ask_secret password "Secret key"

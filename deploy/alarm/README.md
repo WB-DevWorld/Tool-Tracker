@@ -23,7 +23,7 @@ For planned work on the live server, stop the timer first and start it again aft
 
 ## A failed backup
 
-Put `watch.sh` and the same `watch.env` on the live server too, without the timer. The nightly backup (`deploy/production-server/backup.cron`) then sends a message when it fails.
+Put `watch.sh` and the same `watch.env` on the live server too, without the timer. The backup jobs (`deploy/production-server/backup.cron`) then send a message when no backup arrived for three hours, or when the nightly restore fails.
 
 ## What it doesn't do
 
