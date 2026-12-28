@@ -1,6 +1,6 @@
 # Tool Tracker launch status
 
-**Target:** January 2027 (owner, 28 December); no exact day yet · **Last updated:** 2026-12-28 15:37 UTC
+**Target:** January 2027 (owner, 28 December); no exact day yet · **Last updated:** 2026-12-28 16:04 UTC
 
 > The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). A scheduled check refreshes it once an hour until the live site is installed, which is the most often the scheduler allows. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
 
@@ -39,7 +39,8 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 ## In progress
 
-- PR 115, the next staging build, joins nine pull requests in one: the repairs and library updates of 28 December, the lessons of 27 December (PR 114), public pages that stay off until their wording is approved (PR 116), last day to cancel and trial dates (PR 117), an error log (PR 118), faster opening and a team switcher (PR 119), an easier first item (PR 120), log limits and smaller releases on staging (PR 122), asking for an account to be deleted (PR 123), and stricter payments, permissions, text and pages (PR 121). It is merged when its checks pass and the shared server's teams give us our turn
+- The version of 28 December (PR 115) runs on staging and goes to `main` next, the branch the live site is installed from. Real sign-in through AccessLobby has not been tried on it yet: that needs a person's account
+- PR 124, an hourly backup for the live site, restored every night as a test. Not merged and not installed: every merge starts a build on the shared server
 - Removing accounts for good is built and switched off, until the owner confirms the rule
 
 ## Outstanding
@@ -83,6 +84,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 | Time (UTC) | Update |
 | --- | --- |
+| 2026-12-28 16:04 | The new version (bc340bd, PR 115) is live on staging since about 16:02. Checked there in a browser: a new account, a first subscription still there after a reload and in a second browser, asking for an account to be deleted and changing one's mind, and AccessLobby's sign-in page opening for our app. No page rule was broken. Not checked: signing in with a real AccessLobby account. Two invented accounts stay there until removing is switched on |
 | 2026-12-28 15:37 | PR 115 merged into `staging` at 15:30 (bc340bd), with PRs 114 and 116 to 123 in it. GitHub is testing the merged version; the server builds it after that. Not live on staging yet. 20 GB were free there before the build |
 | 2026-12-28 12:37 | PR 115 (c901d57) passed all required checks in GitHub, container builds included. One storage test failed on the run before, because it compared a printed age that changes by itself; its thread repaired the test. The build goes to staging this evening, on our turn, once the teams on the shared server write that it is free. Staging answers and still runs the version of 27 December |
 | 2026-12-28 10:42 | PRs 122 and 123 joined PR 115. Together 125 API, 221 tracker, 89 deployment, 69 database and 19 browser tests pass on our own machine. GitHub has not started its checks: many jobs are waiting there. Staging answers and still runs the version of 27 December. No answer yet on the server and the backup storage |
