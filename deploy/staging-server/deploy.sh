@@ -26,6 +26,9 @@ HOST="${HOST:-tooltrack-staging.cetechbpa.com}"
 IMAGES="${IMAGES:-$(sed -n 's/^IMAGES=//p' .env | tail -n 1)}"
 exec 9>"$STACK/.deploy.lock"
 flock -n 9 || exit 0
+# For root only: a failing migration can print a row. No umask for the whole
+# script, because the images would take over the modes of the fetched files.
+touch "$STACK/deploy.log" && chmod 600 "$STACK/deploy.log"
 log() { echo "$(date -u +%FT%TZ) $*" | tee -a "$STACK/deploy.log"; }
 
 head=$(git ls-remote "https://github.com/$REPO.git" "refs/heads/$BRANCH" | cut -f1)

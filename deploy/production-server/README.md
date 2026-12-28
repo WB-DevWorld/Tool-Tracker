@@ -58,7 +58,9 @@ A single failed hour stands only in the log. A failed nightly restore sends a me
 
 Every three months a person reads the last nightly result in `backup.log` and once opens a copy with the passphrase from the password manager, because only that proves that the kept passphrase is the right one.
 
-Only root can read `backup.log`. When a backup doesn't restore, the scripts say so and give the exit code, but not PostgreSQL's own message, because that can quote a person's data. The database container's log (`docker compose logs postgres`) has the reason; don't copy it into a public issue.
+Only root can read `backup.log` and `deploy.log`. A failed migration can print the value it stumbled over into `deploy.log`, so don't copy from it into a public issue either.
+
+When a backup doesn't restore, the scripts say so and give the exit code, but not PostgreSQL's own message, because that can quote a person's data. The database container's log (`docker compose logs postgres`) has the reason; don't copy it into a public issue.
 
 ## Processor and memory caps
 
