@@ -2,6 +2,7 @@
 import { enabled } from '../lib/features'
 import { useActionFocus } from './Kit'
 import { useEffect, useState, useRef, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import {
   LayoutDashboard,
   UsersRound,
@@ -806,7 +807,9 @@ export default function Tracker({
       )
     const message = payment ? 'Payment history updated · ' + row.name : row.name + ' saved'
     await commit(next, message, { ...catalog, entries, templates })
-    close()
+    // Take the form off the page before moving on. While it is there, it asks
+    // whether to discard what was in fact just saved.
+    flushSync(close)
     notify(message)
     if (!payment) {
       // An edit leaves the person where they were.

@@ -20,6 +20,11 @@ const shot = (page, name) =>
 
 async function newcomer(viewport, name) {
   const page = await visitor(viewport)
+  // Nothing here leaves unsaved work, so a question about it is a fault.
+  page.on('dialog', (ask) => {
+    page.faults.push('The page asked: ' + ask.message())
+    return ask.dismiss()
+  })
   await page.goto(origin)
   await button(page, 'Create a free account').click()
   await page.getByLabel('Name').fill(name)
@@ -56,6 +61,7 @@ test('a first subscription takes one question and three answers', async () => {
   await page.getByLabel('Next renewal').fill(ahead(20))
   await dialog(page).getByRole('button', { name: 'Add subscription' }).click()
   await page.getByRole('heading', { name: 'Subscription details' }).waitFor()
+  await sound(page, 'A saved subscription')
   await page.reload()
   await view(page, 'overview')
   await main(page).locator('.upcoming').getByText('Canva').waitFor()
