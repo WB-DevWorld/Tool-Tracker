@@ -22,6 +22,8 @@ import { Modal, Icon } from './Kit'
 import { RecordFields, starterTemplates, validateRecord } from './RecordFields'
 import './editor.css'
 import { PlanTerms } from './Finance'
+import { DeadlineFields } from './DeadlineFields'
+import { readDeadlines } from '../lib/deadlines'
 import { startingValues, validateExpenseEdit } from '../lib/obligations'
 import { readTerms } from '../lib/finance'
 import { ScheduleEditor } from './Calendar'
@@ -445,6 +447,7 @@ export default function Editor({
               : Number(renewal.slice(-2)),
           payments: subscription?.payments ?? [],
           ...readTerms(data, cost, subscription),
+          ...readDeadlines(data, renewal),
         }
       } else {
         const problem = validateRecord(template, values, status === 'Complete')
@@ -645,6 +648,7 @@ export default function Editor({
                     defaultValue={prefill.fields.renewal ?? subscription?.renewal}
                   />
                 </label>
+                <DeadlineFields initial={subscription} />
               </>
             )}
             <SuggestedText

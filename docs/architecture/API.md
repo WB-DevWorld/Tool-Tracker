@@ -104,6 +104,8 @@ A collection adds its own rule: the supervisor who created it owns it ([decision
 | POST | `/api/v2/workspaces/{workspaceId}/subscriptions/{subscriptionId}/renewals` | Confirm a renewal and move the date |
 | POST | `/api/v2/workspaces/{workspaceId}/subscriptions/{subscriptionId}/settlements` | Pay toward, or waive, the current bill |
 
+A subscription also takes `cancelBy` (on or before `renewal`), `trialEnds` and `autoRenew`. Leaving one out of a `PUT` keeps it, and `null` clears it. A kept `cancelBy` moves with the renewal date.
+
 ### Templates and records
 
 | Method | Path | What it does |

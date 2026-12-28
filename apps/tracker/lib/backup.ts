@@ -222,6 +222,11 @@ function validateCatalog(c: Catalog, space: Workspace, other: Catalog, otherFile
           Number.isSafeInteger(e.seats) &&
           e.seats > 0,
       )
+      guard(
+        [e.cancelBy, e.trialEnds].every((v) => v === undefined || (text(v) && isDate(v))) &&
+          (!e.cancelBy || e.cancelBy <= e.renewal) &&
+          (e.autoRenew === undefined || typeof e.autoRenew === 'boolean'),
+      )
       guard(!e.toolId || row(e.toolId))
       guard(!e.basis || amountTypes.includes(e.basis))
       guard([e.rate, e.baseAmount, e.upper].every((v) => v === undefined || amount(v)))
