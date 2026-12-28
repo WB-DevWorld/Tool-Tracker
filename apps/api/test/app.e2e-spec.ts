@@ -1860,6 +1860,151 @@ describe('compiled API against disposable PostgreSQL', () => {
     expect(
       ((await call(`${path}/renewals`)).body.entries as unknown[]).length,
     ).toBe(2);
+
+    // Every line has its own place, the one made by a renewal included.
+    const lines = (await call(`${path}/payments`)).body.entries as {
+      sequence: number;
+    }[];
+    expect(lines.map(({ sequence }) => sequence)).toEqual([3, 2, 1]);
+
+    // A ledger holds one currency, however the payment arrives.
+    const dollars = { ...payment, amount: { amount: '5.00', currency: 'USD' } };
+    for (const [to, body, pointer] of [
+      ['payments', dollars, '/amount/currency'],
+      [
+        'renewals',
+        { expectedDue: '2027-03-31', payment: dollars },
+        '/payment/amount/currency',
+      ],
+    ] as const) {
+      const refused = await call(`${path}/${to}`, {
+        method: 'POST',
+        body,
+        revision: 5,
+      });
+      expect(refused.status).toBe(422);
+      expect(refused.body.errors).toEqual([{ pointer, code: 'otherCurrency' }]);
+    }
+    expect((await call(path)).body).toMatchObject({
+      renewal: '2027-03-31',
+      revision: 5,
+    });
+  });
+
+  it('gives payments saved without a place in the ledger their own', async () => {
+    const prisma = new PrismaClient({
+      adapter: new PrismaPg({
+        connectionString: process.env.TEST_DATABASE_URL!,
+      }),
+    });
+    const rollback = new Error('Roll back isolated migration fixture');
+    const migration = await readFile(
+      new URL(
+        '../prisma/migrations/20261228100000_unique_subscription_payment_order/migration.sql',
+        import.meta.url,
+      ),
+      'utf8',
+    );
+    try {
+      await expect(
+        prisma.$transaction(async (tx) => {
+          const schema = `migration_${crypto.randomUUID().replaceAll('-', '')}`;
+          await tx.$executeRawUnsafe(`CREATE SCHEMA "${schema}"`);
+          await tx.$executeRawUnsafe(`SET LOCAL search_path TO "${schema}"`);
+          await tx.$executeRawUnsafe(`
+            CREATE TABLE subscription_payments (
+              id text PRIMARY KEY, "subscriptionId" text NOT NULL,
+              sequence integer NOT NULL, "createdAt" timestamp NOT NULL)
+          `);
+          await tx.$executeRawUnsafe(`
+            INSERT INTO subscription_payments VALUES
+              ('a1', 'renewed twice', 0, '2026-12-01'),
+              ('a2', 'renewed twice', 0, '2026-12-03'),
+              ('a3', 'renewed twice', 1, '2026-12-02'),
+              ('b1', 'renewed last', 1, '2026-12-01'),
+              ('b2', 'renewed last', 0, '2026-12-02'),
+              ('c1', 'numbered', 1, '2026-12-02'),
+              ('c2', 'numbered', 3, '2026-12-01')
+          `);
+          for (const statement of migration.split(';'))
+            if (statement.trim()) await tx.$executeRawUnsafe(statement);
+          expect(
+            await tx.$queryRawUnsafe(
+              'SELECT id, sequence FROM subscription_payments ORDER BY id',
+            ),
+          ).toEqual([
+            { id: 'a1', sequence: 1 },
+            { id: 'a2', sequence: 3 },
+            { id: 'a3', sequence: 2 },
+            { id: 'b1', sequence: 1 },
+            { id: 'b2', sequence: 2 },
+            { id: 'c1', sequence: 1 },
+            { id: 'c2', sequence: 3 },
+          ]);
+          // The version before this one still writes 0 after a rollback.
+          await tx.$executeRawUnsafe(`
+            INSERT INTO subscription_payments VALUES
+              ('d1', 'numbered', 0, '2026-12-04'),
+              ('d2', 'numbered', 0, '2026-12-05')
+          `);
+          await tx.$executeRawUnsafe('SAVEPOINT taken');
+          await expect(
+            tx.$executeRawUnsafe(`
+              INSERT INTO subscription_payments VALUES
+                ('d3', 'numbered', 3, '2026-12-06')
+            `),
+          ).rejects.toThrow();
+          await tx.$executeRawUnsafe('ROLLBACK TO SAVEPOINT taken');
+          throw rollback;
+        }),
+      ).rejects.toBe(rollback);
+    } finally {
+      await prisma.$disconnect();
+    }
+  });
+
+  it('refuses text the database cannot store, wherever it is sent', async () => {
+    const list = await fetch(`${base}/api/v2/workspaces`, {
+      headers: { cookie },
+    });
+    const { entries } = (await list.json()) as { entries: { id: string }[] };
+    const tools = `${base}/api/v2/workspaces/${entries[0].id}/tools`;
+    const send = (tool: object) =>
+      fetch(tools, {
+        method: 'POST',
+        headers: {
+          origin: base,
+          cookie,
+          'content-type': 'application/json',
+          'idempotency-key': crypto.randomUUID(),
+        },
+        body: JSON.stringify({
+          category: 'Design',
+          access: 'Free',
+          status: 'Active',
+          ...tool,
+        }),
+      });
+    const refused = await send({ name: 'Zero\0character' });
+    expect(refused.status).toBe(422);
+    expect(refused.headers.get('content-type')).toContain('problem+json');
+    expect(await refused.json()).toMatchObject({
+      code: 'VALIDATION_FAILED',
+      errors: [{ pointer: '/name', code: 'character' }],
+    });
+    expect((await send({ name: 'Café ☕ 👩🏾‍💻' })).status).toBe(201);
+    const search = await fetch(`${tools}?q=a%00b`, { headers: { cookie } });
+    expect(search.status).toBe(400);
+    const signUp = await post(
+      'sign-up/email',
+      {
+        email: `zero-${crypto.randomUUID()}@example.com`,
+        password,
+        name: 'Zero\0character',
+      },
+      '192.0.2.59',
+    );
+    expect(signUp.status).toBeLessThan(500);
   });
 
   it('settles periods with partial payments, waivers and reversals like the tracker', async () => {
@@ -4515,6 +4660,71 @@ describe('compiled API against disposable PostgreSQL', () => {
     expect(
       (await call(`${at}/records/${String(hidden.body.id)}`, staff)).status,
     ).toBe(404);
+
+    // The lists of labels follow the same rule.
+    const secret = await call(`${at}/tools`, lead, {
+      method: 'POST',
+      body: tool('Kumasi safe', {
+        category: 'Kumasi only',
+        department: 'Kumasi vault',
+        branch: 'Kumasi',
+      }),
+    });
+    const labels = async (actor: string) =>
+      JSON.stringify((await call(`${at}/options`, actor)).body);
+    expect(await labels(lead)).toContain('Kumasi only');
+    expect(await labels(lead)).toContain('Kumasi vault');
+    expect(await labels(staff)).toContain('Ops');
+    expect(await labels(staff)).not.toMatch(/Kumasi (only|vault)/);
+
+    // Linking to a hidden item gets the same answer as linking to nothing,
+    // but a link a supervisor made survives an edit by staff.
+    const line = {
+      name: 'Osu line',
+      category: 'Ops',
+      status: 'Active',
+      cost: { amount: '20.00', currency: 'GHS' },
+      cycle: 'Monthly',
+      renewal: '2027-01-15',
+      plan: 'Basic',
+      seats: 1,
+      branch: 'Osu',
+    };
+    const link = async (toolId: unknown) => {
+      const answer = await call(`${at}/subscriptions`, staff, {
+        method: 'POST',
+        body: { ...line, toolId },
+      });
+      return [answer.status, answer.body.code, answer.body.errors];
+    };
+    const refusal = await link(crypto.randomUUID());
+    expect(refusal[0]).toBe(422);
+    expect(await link(secret.body.id)).toEqual(refusal);
+    const linked = await call(`${at}/subscriptions`, lead, {
+      method: 'POST',
+      body: { ...line, toolId: secret.body.id },
+    });
+    const edited = await call(
+      `${at}/subscriptions/${String(linked.body.id)}`,
+      staff,
+      {
+        method: 'PUT',
+        body: { ...line, seats: 2, toolId: secret.body.id },
+        ifMatch: linked.etag,
+      },
+    );
+    expect(edited.status).toBe(200);
+    expect(edited.body).toMatchObject({ seats: 2, toolId: secret.body.id });
+    const relate = async (id: unknown) => {
+      const answer = await call(`${at}/records`, staff, {
+        method: 'POST',
+        body: { ...note('Osu'), related: { kind: 'tool', id } },
+      });
+      return [answer.status, answer.body.code, answer.body.errors];
+    };
+    const unknown = await relate(crypto.randomUUID());
+    expect(unknown[0]).toBe(422);
+    expect(await relate(secret.body.id)).toEqual(unknown);
 
     // A branch in use stays until it is empty.
     expect(

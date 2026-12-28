@@ -10,15 +10,15 @@ This is a public page. Open gaps are described only by effect; the owner has the
 | --- | --- | --- |
 | Sign-in | Email and password by Better Auth, passwords stored hashed, limited attempts per visitor | [`auth.ts`](../../apps/api/src/auth/auth.ts), `serve.test.mjs` |
 | Shared sign-in | AccessLobby with PKCE, state and nonce; accounts never joined by email alone. Off | [Plan](../identity/ACCESSLOBBY-SIGN-IN-PLAN.md) |
-| Permission | Decided on the server, per workspace, role, branch and assignee | [`access.ts`](../../apps/api/src/workspaces/access.ts), end-to-end tests |
+| Permission | Decided on the server, per workspace, role, branch and assignee. Every route is tried by each kind of person who must be refused | [`access.ts`](../../apps/api/src/workspaces/access.ts), [`permissions.e2e-spec.ts`](../../apps/api/test/permissions.e2e-spec.ts) |
 | Hidden items | Answer 404, so nobody learns that they exist | [API](../architecture/API.md) |
 | Foreign sites | Changes accepted only from our own address, checked twice | [`serve.mjs`](../../apps/tracker/scripts/serve.mjs), Better Auth |
-| Input | Every body and query validated, unknown fields refused, size limited | [`pipes.ts`](../../apps/api/src/workspaces/pipes.ts) |
+| Input | Every body and query validated, unknown fields and text that cannot be stored refused, size limited | [`pipes.ts`](../../apps/api/src/workspaces/pipes.ts), [`plain-text.ts`](../../apps/api/src/plain-text.ts) |
 | Too many requests | Counted for each visitor and refused past a limit ([details](#limits-for-each-visitor)). In production each container also has a cap on memory and processor | [`serve.mjs`](../../apps/tracker/scripts/serve.mjs), `serve.test.mjs`, the production compose file |
 | Database | Reached only on a private network. Queries go through Prisma | Compose files |
 | Invitation links | One use; only a hash is stored | `members.service.ts` |
 | Files | Always sent as downloads, never opened as a page. Scanned for viruses only where DonLoft's scanner is on | [Attachments](../ATTACHMENTS.md) |
-| Pages | Cannot be framed; no content-type guessing; camera, microphone and location refused | [`serve.mjs`](../../apps/tracker/scripts/serve.mjs) |
+| Pages | Run only the scripts of our own build, load only our own files, cannot be framed; no content-type guessing; camera, microphone and location refused. On an HTTPS address, browsers keep to HTTPS for 30 days | [`serve.mjs`](../../apps/tracker/scripts/serve.mjs) |
 | AI | Off. Sends only pasted text, stores and logs none of it, a person confirms | [`drafts.ts`](../../apps/api/src/workspaces/drafts.ts) |
 | Secrets | In `.env` on the server, mode 600. Scanned for on every pull request | [Operations](../operations/OPERATIONS.md) |
 | Supply chain | Frozen lockfile, pinned Actions and images, vulnerability checks required to merge | [Development guide](../engineering/DEVELOPMENT.md#dependencies) |

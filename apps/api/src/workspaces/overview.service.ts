@@ -11,7 +11,7 @@ import {
 import type { OverviewQuery } from './dto.js';
 import { Problem } from './problem.js';
 import { calendarDate, currencyDigits } from './subscriptions.service.js';
-import { seen } from './access.js';
+import { type Member, seen } from './access.js';
 import { WorkspacesService } from './workspaces.service.js';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -55,6 +55,15 @@ type Actuals = {
   reversed: Prisma.Decimal | null;
 };
 
+// Staff and viewers count, and choose from, only what they can see: seen() in
+// access.ts for queries written by hand. The table is called s.
+const visibleRows = (member: Member) =>
+  member.role === WorkspaceRole.SUPERVISOR
+    ? Prisma.empty
+    : member.branch
+      ? Prisma.sql`AND (s.branch IS NULL OR s.branch = ${member.branch})`
+      : Prisma.sql`AND s.branch IS NULL`;
+
 @Injectable()
 export class OverviewService {
   constructor(
@@ -64,13 +73,7 @@ export class OverviewService {
 
   async overview(workspaceId: string, userId: string, query: OverviewQuery) {
     const member = await this.workspaces.member(workspaceId, userId);
-    // Staff and viewers count only what they can see.
-    const inBranch =
-      member.role === WorkspaceRole.SUPERVISOR
-        ? Prisma.empty
-        : member.branch
-          ? Prisma.sql`AND (s.branch IS NULL OR s.branch = ${member.branch})`
-          : Prisma.sql`AND s.branch IS NULL`;
+    const inBranch = visibleRows(member);
     const workspace = await this.prisma.workspace.findUniqueOrThrow({
       where: { id: workspaceId },
       select: { timeZone: true },
@@ -182,19 +185,21 @@ export class OverviewService {
     };
   }
 
-  // Labels already used in this workspace, for pickers.
+  // Labels already used on items the member can see, for pickers.
   async options(workspaceId: string, userId: string) {
-    await this.workspaces.role(workspaceId, userId);
+    const inBranch = visibleRows(
+      await this.workspaces.member(workspaceId, userId),
+    );
     const rows = await this.prisma.$queryRaw<
       { kind: 'category' | 'department'; label: string }[]
     >`
-      SELECT 'category' AS kind, category AS label FROM workspace_tools WHERE "workspaceId" = ${workspaceId}::uuid
+      SELECT 'category' AS kind, category AS label FROM workspace_tools s WHERE s."workspaceId" = ${workspaceId}::uuid ${inBranch}
       UNION
-      SELECT 'category', category FROM workspace_subscriptions WHERE "workspaceId" = ${workspaceId}::uuid
+      SELECT 'category', category FROM workspace_subscriptions s WHERE s."workspaceId" = ${workspaceId}::uuid ${inBranch}
       UNION
-      SELECT 'department', department FROM workspace_tools WHERE "workspaceId" = ${workspaceId}::uuid AND department IS NOT NULL
+      SELECT 'department', department FROM workspace_tools s WHERE s."workspaceId" = ${workspaceId}::uuid ${inBranch} AND department IS NOT NULL
       UNION
-      SELECT 'department', department FROM workspace_subscriptions WHERE "workspaceId" = ${workspaceId}::uuid AND department IS NOT NULL
+      SELECT 'department', department FROM workspace_subscriptions s WHERE s."workspaceId" = ${workspaceId}::uuid ${inBranch} AND department IS NOT NULL
       ORDER BY 2
       LIMIT 1000
     `;

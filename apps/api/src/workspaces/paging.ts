@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 
+import { unstorable } from '../plain-text.js';
 import { Problem } from './problem.js';
 
 export const digest = (value: unknown) =>
@@ -19,6 +20,7 @@ export function decodeCursor(cursor: string, scope: string): [string, string] {
       Array.isArray(value) &&
       value.length === 3 &&
       value.every((part) => typeof part === 'string') &&
+      unstorable(value) === undefined &&
       value[0] === scope
     )
       return [value[1], value[2]];
