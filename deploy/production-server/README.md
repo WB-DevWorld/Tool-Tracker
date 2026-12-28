@@ -19,13 +19,13 @@ The stack is the staging one (`deploy/staging-server`) with its own names, memor
 
 ```sh
 mkdir -p /opt/tooltrack-v03-production && cd /opt/tooltrack-v03-production
-# copy the .sh files, backup.cron and .env.example here from the approved commit
+# copy the .sh and .cron files and .env.example here from the approved commit
 ./prepare.sh tooltrack.cetechbpa.com   # .env with new secrets; prints none
 ./connect-storage.sh box               # or s3; asks for the access details
 ./deploy.sh <commit> --yes-production
 ./backup.sh                            # must end with "copied to"
 ./check-offsite.sh                     # fetches that backup and restores it
-install -m 644 backup.cron /etc/cron.d/tooltrack-v03-backup
+install -m 644 backup.cron /etc/cron.d/tooltrack-v03-backup   # or backup-daily.cron, see below
 ```
 
 **Keep a copy of `backup-passphrase` away from this server,** in a password manager. Without it no backup can be opened.
@@ -51,6 +51,8 @@ Then, in a browser: sign in with AccessLobby once it is active for this address,
 | Every hour at :41 | `backup.sh --quick`: a new backup, read through from start to end, encrypted, copied and read back |
 | Every night at 02:51 | `check-offsite.sh`: the newest copy is fetched, opened and restored into an empty database. The log compares the number of rows in every table with the live database |
 | Every hour at :56 | A message to the phone when no backup has arrived for three hours, or no daily copy was kept for 26 |
+
+**On a server that other projects use too,** install `backup-daily.cron` in its place: one backup a day at 01:41, the same test restore at 02:51, and a message after 26 hours without a backup. Up to a day of work can then be lost, instead of about an hour. Moving to the hourly file later is one copy; the storage stays the same.
 
 A single failed hour stands only in the log. A failed nightly restore sends a message at once. Both messages need [the alarm](../alarm/README.md) beside this. The jobs and their alarm run on the same server; when the whole server stops, the alarm on the other machine says so.
 

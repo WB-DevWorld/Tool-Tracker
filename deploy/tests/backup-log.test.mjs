@@ -111,3 +111,19 @@ test('a message goes out when no backup arrived for three hours', () => stack((d
     assert.equal(alarm(), expected, `daily copy ${hours} hours old`);
   }
 }));
+
+test('with one backup a day, the message goes out after 26 hours', () => stack((dir, env) => {
+  const good = join(dir, 'backups/.last-good');
+  const said = join(dir, 'said');
+  const line = readFileSync(kit('backup-daily.cron'), 'utf8').split('\n').find(text => text.includes('.last-good'));
+  const command = line.replace(/^(\S+\s+){5}root /, '')
+    .replaceAll('/opt/tooltrack-v03-production', dir).replaceAll('/opt/tooltrack-watch/watch.sh', `echo >>${said}`);
+  mkdirSync(join(dir, 'backups'));
+  writeFileSync(good, '');
+  for (const [hours, expected] of [[25, false], [27, true]]) {
+    const then = Date.now() / 1000 - hours * 3600;
+    utimesSync(good, then, then);
+    spawnSync('bash', ['-c', command], { env });
+    assert.equal(existsSync(said), expected, `${hours} hours`);
+  }
+}));
