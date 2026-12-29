@@ -1,6 +1,6 @@
 # Tool Tracker launch status
 
-**Target:** January 2027 (owner, 28 December); no exact day yet · **Last updated:** 2026-12-29 05:41 UTC
+**Target:** January 2027 (owner, 28 December); no exact day yet · **Last updated:** 2026-12-29 06:37 UTC
 
 > The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). A scheduled check refreshes it once an hour until the live site is installed, which is the most often the scheduler allows. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
 
@@ -83,6 +83,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 | Time (UTC) | Update |
 | --- | --- |
+| 2026-12-29 06:37 | GitHub's checks on `main` (d8d6e73) passed after the merge, and staging answers. The shared staging server has room again for one large build of another team (AccessLobby's reading of 05:48). We plan no build there today. No team asks anything new of us |
 | 2026-12-29 05:41 | PR 125 merged into `main` (d8d6e73) with all required checks green, so `main` and staging hold the same files. Before that, checked on staging with invented accounts: the page after a crash, with its error number and the way back, and nine saves without the false question about unsaved changes. The live site is still not installed; it waits for the owner's choice of server |
 | 2026-12-29 05:38 | PR 124 merged into `staging` at 05:20 (081202b) with PRs 126, 127 and 128 in it, and live there since 05:38 at the latest. Checked in a browser: sign-up, a first subscription kept after a reload and seen in a second browser, AccessLobby's sign-in page. We also broke off requests before their answer, and the server went on answering; that doesn't prove the repair there, because the web service in front may hide it. The automatic test does. Free space before the build: 20 GB |
 | 2026-12-28 20:27 | PR 124 passed all required checks at 18:35. For Tuesday's build it now also joins the lessons of 28 December (PR 128, documents only) and a small change to both deploy scripts: only root can read their log. GitHub tests it again |
