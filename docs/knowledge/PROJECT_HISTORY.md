@@ -181,3 +181,10 @@ DonLoft, the file service, added a way for other apps to store files that evenin
 - **Built but switched off:** public pages, until their wording is approved ([PR 116](https://github.com/WB-DevWorld/Tool-Tracker/pull/116)); removing accounts, until the owner confirms the rule; images built by GitHub, until the owner turns them on.
 - **Found by testing, waiting for the next build** ([PR 124](https://github.com/WB-DevWorld/Tool-Tracker/pull/124)): the page server could stop when a visitor left just before an answer, and the app sometimes asked about unsaved changes after saving.
 - **State at 20:30 UTC:** the live site is not installed. It waits for the owner's choice of server, which also decides how often backups are made.
+
+## 22. Ready to install (29 December)
+
+- **On staging since about 05:35 UTC and on `main` since 05:41** ([PR 124](https://github.com/WB-DevWorld/Tool-Tracker/pull/124), [PR 125](https://github.com/WB-DevWorld/Tool-Tracker/pull/125)): the repairs of the day before, an error number for crashes of the page, and two backup schedules for the live site, one for a server of its own (every hour) and one for a shared server (every day). Nothing of the backups is switched on.
+- **Owner's decisions:** an account is removed 30 days after its owner asks, and shared teams keep the work without the name ([PR 129](https://github.com/WB-DevWorld/Tool-Tracker/pull/129)). The wording of the public pages is approved ([PR 130](https://github.com/WB-DevWorld/Tool-Tracker/pull/130)). Both wait for the next staging build.
+- **Staging server, 19:34 UTC:** the current deploy script and the storage report are installed. The report's first run removed nothing. The script has not carried out a release yet.
+- **State at 20:30 UTC:** the live site is not installed. It waits for the owner's choice of server.
