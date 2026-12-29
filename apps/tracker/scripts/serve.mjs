@@ -516,6 +516,9 @@ export async function start(settings = config(), root) {
       res.destroy()
     }),
   )
+  // Longer than the proxy in front keeps an idle connection (90 seconds), so the proxy
+  // never sends a request into one that we are just closing.
+  server.keepAliveTimeout = 120_000
   await new Promise((done) => server.listen(settings.port, settings.host, done))
   return server
 }
