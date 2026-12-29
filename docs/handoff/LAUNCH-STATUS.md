@@ -1,6 +1,6 @@
 # Tool Tracker launch status
 
-**Target:** January 2027 (owner, 28 December); no exact day yet · **Last updated:** 2026-12-29 18:37 UTC
+**Target:** January 2027 (owner, 28 December); no exact day yet · **Last updated:** 2026-12-29 18:46 UTC
 
 > The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). A scheduled check refreshes it once an hour until the live site is installed, which is the most often the scheduler allows. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
 
@@ -40,7 +40,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 ## In progress
 
 - `main` holds the version that runs on staging (081202b, PRs 115 and 124). The live site is installed from there. Real sign-in through AccessLobby has not been tried on it yet: that needs a person's account
-- Removing accounts for good is built and switched off, until the owner confirms the rule
+- PR 129 switches on removing accounts 30 days after their owner asks. The owner confirmed the rule on 29 December. It goes to staging with our next joined build, planned for Friday 1 January
 
 ## Outstanding
 
@@ -83,6 +83,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 | Time (UTC) | Update |
 | --- | --- |
+| 2026-12-29 18:46 | The owner confirmed how accounts are deleted: 30 days to change one's mind, then the account goes for good and shared teams keep the work. PR 129 switches it on; read, its checks are running. The owner also approved our new deploy script and the storage report for staging; they are being installed tonight, and until that is done nothing is merged into `staging` |
 | 2026-12-29 08:37 | AccessLobby updated its staging three times this morning; its sign-in page still opens for our app from our staging site (signing in with a person's account not tried). Our build of this morning used about 5 GB on the shared staging server, build cache included, so building in separate layers shows no saving there yet |
 | 2026-12-29 06:37 | GitHub's checks on `main` (d8d6e73) passed after the merge, and staging answers. The shared staging server has room again for one large build of another team (AccessLobby's reading of 05:48). We plan no build there today. No team asks anything new of us |
 | 2026-12-29 05:41 | PR 125 merged into `main` (d8d6e73) with all required checks green, so `main` and staging hold the same files. Before that, checked on staging with invented accounts: the page after a crash, with its error number and the way back, and nine saves without the false question about unsaved changes. The live site is still not installed; it waits for the owner's choice of server |
