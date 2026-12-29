@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { after, before, test } from 'node:test'
-import { button, close, dialog, main, open, phone, sound, view, visitor } from './app.mjs'
+import { button, close, dialog, main, open, phone, signUp, sound, view, visitor } from './app.mjs'
 
 const origin = 'http://localhost:3440'
 before(() => open(3440))
@@ -20,7 +20,7 @@ const shot = (page, name) =>
 test('a last day to cancel is saved, shown first and can be cleared', async () => {
   const page = await visitor(phone)
   await page.goto(origin)
-  await button(page, 'Create a free account').click()
+  await button(page, signUp).click()
   await page.getByLabel('Name').fill('Esi Cancel')
   await page.getByLabel('Email').fill(randomUUID() + '@example.com')
   await page.getByLabel('Password').fill('deadlines-' + randomUUID())

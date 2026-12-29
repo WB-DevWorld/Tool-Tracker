@@ -4,14 +4,14 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { after, before, test } from 'node:test'
-import { button, close, desk, dialog, main, open, phone, sound, view, visitor } from './app.mjs'
+import { button, close, desk, dialog, main, open, phone, signUp, sound, view, visitor } from './app.mjs'
 
 const origin = 'http://localhost:3430'
 before(() => open(3430))
 after(close)
 
 async function register(page, name) {
-  await button(page, 'Create a free account').click()
+  await button(page, signUp).click()
   await page.getByLabel('Name').fill(name)
   await page.getByLabel('Email').fill(randomUUID() + '@example.com')
   await page.getByLabel('Password').fill('places-' + randomUUID())

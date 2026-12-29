@@ -7,10 +7,13 @@ import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright-core'
+import { readWording } from '../scripts/wording.mjs'
 
 export const phone = { width: 390, height: 844 }
 export const desk = { width: 1366, height: 800 }
 const axe = await readFile(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8')
+// The welcome page's main button, in the words of this build.
+export const signUp = JSON.parse((await readWording()) || '{}').home?.action ?? 'Create a free account'
 const running = []
 let browser
 
