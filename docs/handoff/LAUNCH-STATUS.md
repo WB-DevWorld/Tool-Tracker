@@ -84,6 +84,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 | Time (UTC) | Update |
 | --- | --- |
+| 2026-12-29 19:37 | Installed on staging after all, at 19:34 (reported by the thread that did it): the new deploy script, which ran once without an error and had nothing to deploy, and the nightly storage report. The script has not carried out a release yet; Friday's build is its first. This replaces the line below |
 | 2026-12-29 19:37 | The install of the new deploy script and the storage report on staging has not happened yet: it was called off at 19:15 because one confirmation was missing, and it follows in a later gap before Wednesday 18:45 UTC. AccessLobby plans about a minute of maintenance on its live sign-in on Wednesday at 09:30 UTC; our live site isn't installed yet, so nobody of ours is affected |
 | 2026-12-29 19:03 | PRs 129 and 130 are read and all their required checks passed. Both wait for our joined staging build of Friday 1 January, together with two small updates of the sign-in library (PRs 99 and 100) if our tests pass with them |
 | 2026-12-29 18:46 | The owner confirmed how accounts are deleted: 30 days to change one's mind, then the account goes for good and shared teams keep the work. PR 129 switches it on; read, its checks are running. The owner also approved our new deploy script and the storage report for staging; they are being installed tonight, and until that is done nothing is merged into `staging` |
