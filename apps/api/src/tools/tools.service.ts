@@ -305,6 +305,16 @@ export class ToolsService {
     });
   }
 
+  /** Deletes everything a person had here, when their account goes. */
+  async removeAll(userId: string, tx: Prisma.TransactionClient) {
+    const owned = await tx.tool.findMany({
+      where: { userId },
+      select: { id: true },
+    });
+    await this.links.removeForOwned({ toolIds: owned.map((x) => x.id) }, tx);
+    await tx.tool.deleteMany({ where: { userId } });
+  }
+
   private async checkCategory(id: string) {
     if (
       !(await this.prisma.category.findUnique({

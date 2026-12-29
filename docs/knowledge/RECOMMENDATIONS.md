@@ -31,6 +31,10 @@ What we suggest next, in order of value. These are proposals. Work enters the pl
 | R-22 | Set up and test a second way to reach the servers | [L-035](LESSONS_LEARNED.md#l-035-never-run-a-deployment-from-a-personal-computer) | Small | **owner** |
 | R-23 | Done on 26 December: in both `deploy.sh` files, run the migration alone before replacing any container, stop there if it fails, and go back with `--no-deps`. Rehearse it with a migration that fails on purpose | [KI-29](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md), [L-046](LESSONS_LEARNED.md#l-046-rehearse-the-release-whose-migration-fails) | Small | Team, before the first update of the live site |
 | R-24 | Remember a started sign-in for longer than AccessLobby's email link works, for example 45 minutes | [KI-30](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md) | Small | Team |
+| R-25 | Let the staging deployer compare its installed script, timer and service with the release it has just fetched, and write a line in its log when they differ | [L-047](LESSONS_LEARNED.md#l-047-a-script-installed-by-hand-is-not-live-when-it-is-merged) | Small | Team |
+| R-26 | Use the workspace's time zone for "today" in fill from text and as the first date in the payment form | [KI-31](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md) | Small | Team |
+| R-27 | Let the test commands stop at once when Node is not the version in `.node-version` | [L-093](LESSONS_LEARNED.md#l-093-test-with-the-version-you-ship) | Small | Team |
+| R-28 | Restore a backup on a server that has never held the app, with its own roles and settings, before the live site has real users | [From the CETECH shop](LESSONS_FROM_OTHER_TEAMS.md#worth-doing-not-done) | Small | Team |
 
 ## When use grows
 

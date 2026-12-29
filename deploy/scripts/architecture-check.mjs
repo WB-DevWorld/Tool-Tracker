@@ -39,12 +39,14 @@ const ownership = {
   ReminderEmailSetting: 'workspaces',
   ReminderEmailDelivery: 'workspaces',
   WorkspaceAttachment: 'workspaces',
+  AccountDeletion: 'accounts',
   User: 'auth',
   Session: 'auth',
   Account: 'auth',
   Verification: 'auth',
   AccessLobbyIdentity: 'auth',
   AccessLobbySession: 'auth',
+  ErrorLog: 'errors',
 };
 for (const [, model, body] of schema.matchAll(/model\s+(\w+)\s*\{([^}]+)\}/g)) {
   assert.ok(ownership[model], `Assign an owner to ${model}`);

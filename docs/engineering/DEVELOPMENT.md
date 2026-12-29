@@ -104,6 +104,9 @@ All settings come from the environment. Locally the API reads `.env` at the root
 | `ACCESSLOBBY_SHORT_RECEIPTS` | No | `on` uses 15-minute receipts even where 12-hour ones are offered. On for staging, to behave like production |
 | `ACCESSLOBBY_ISSUER`, `ACCESSLOBBY_API`, `ACCESSLOBBY_WEB` | With the client ID | Its addresses. Set in the compose files |
 | `PASSWORD_SIGN_IN` | No | `off` leaves AccessLobby as the only way in |
+| `ACCOUNT_DELETION_DAYS` | No | Days between asking for an account to be deleted and removing it. 30 |
+| `ACCOUNT_REMOVAL` | No | `on` really removes accounts whose days are over, for good. Off until the owner confirms the rule |
+| `ACCOUNT_REMOVAL_EVERY_MS` | No | Time between removal runs. One hour |
 | `DONLOFT_URL`, `DONLOFT_ISSUER`, `DONLOFT_APP_ID`, `DONLOFT_PRIVATE_KEY` | No | All four turn attachments on |
 | `ATTACHMENT_SWEEP_EVERY_MS` | No | Time between clean-ups of removed files. One hour |
 | `NODE_ENV` | No | `production` on servers |
@@ -113,10 +116,12 @@ All settings come from the environment. Locally the API reads `.env` at the root
 | Setting | When | Meaning |
 | --- | --- | --- |
 | `NEXT_PUBLIC_TRACKER_STORE` | Build | `server` for real accounts. Empty makes the demonstration |
+| `PUBLIC_PAGES_FILE` | Build | Another wording file for the [public pages](../PUBLIC-PAGES.md), for a preview or a test. The build passes the wording on as `NEXT_PUBLIC_PAGE_WORDING`; never set that yourself |
 | `API_ORIGIN` | Run | Address of the API. `http://127.0.0.1:3001` |
 | `WEB_ORIGIN` | Run | Public address |
 | `PORT`, `HOST` | Run | 3000, all interfaces |
 | `TRUST_PROXY` | Run | Number of proxies in front. Wrong means all visitors share one sign-in limit and one limit for requests without a session |
+| `SEARCH_ENGINES` | Run | `on` lets search engines list the [public pages](../PUBLIC-PAGES.md). Live server only |
 
 `apps/web` uses `API_ORIGIN`, `WEB_ORIGIN` and `NODE_ENV` in the same way.
 

@@ -1,0 +1,8 @@
+# Instead of backup.cron, on a server that other projects use too: one backup
+# a day, fetched and restored an hour later. Copy it to the same place,
+# /etc/cron.d/tooltrack-v03-backup, so that only one of the two is there.
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+41 1 * * * root umask 077; /opt/tooltrack-v03-production/backup.sh --quick >>/opt/tooltrack-v03-production/backup.log 2>&1
+51 2 * * * root umask 077; /opt/tooltrack-v03-production/check-offsite.sh >>/opt/tooltrack-v03-production/backup.log 2>&1 || /opt/tooltrack-watch/watch.sh --say "Tool Tracker backup can't be restored" "See backup.log on the live server"
+56 * * * * root [ -n "$(find /opt/tooltrack-v03-production/backups/.last-good -mmin -1565 2>/dev/null)" ] || /opt/tooltrack-watch/watch.sh --say "Tool Tracker backups are late" "None for 26 hours. See backup.log on the live server"

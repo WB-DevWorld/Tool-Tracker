@@ -146,6 +146,21 @@ export class CollectionsService {
     });
   }
 
+  /** Deletes everything a person had here, when their account goes. */
+  async removeAll(userId: string, tx: Prisma.TransactionClient) {
+    const owned = await tx.collection.findMany({
+      where: { userId },
+      select: { id: true },
+    });
+    await this.links.removeForOwned(
+      { collectionIds: owned.map((x) => x.id) },
+      tx,
+    );
+    await this.links.forgetAdder(userId, tx);
+    await tx.collectionComment.deleteMany({ where: { userId } });
+    await tx.collection.deleteMany({ where: { userId } });
+  }
+
   private accessibleBy(userId: string): Prisma.CollectionWhereInput {
     return { OR: [{ userId }, { visibility: 'PUBLIC' }] };
   }

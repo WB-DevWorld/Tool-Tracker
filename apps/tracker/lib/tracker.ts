@@ -77,7 +77,8 @@ export type Payment = import('./finance.ts').FinancePayment & {
   note?: string
 }
 export type Subscription = Base &
-  import('./finance.ts').FinancePlan & {
+  import('./finance.ts').FinancePlan &
+  import('./deadlines.ts').Deadlines & {
     anchorDay?: number
     kind: 'subscription'
     toolId?: string

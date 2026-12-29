@@ -54,14 +54,39 @@ These pages describe the second path and are HISTORICAL for the current product:
 | Which version? | `.deployed` and `IMAGE_TAG` in the stack's folder on the server |
 | Did the last deploy work? | `deploy.log` there; `build.log` for image builds |
 | What did the app say? | `docker compose logs api` or `tracker` |
+| What went wrong for this person? | [The error log](#find-an-error-by-its-number), by the number they were shown |
 | Is it up? | `GET /api/v2/health` through the site's address: tracker, API and database together. `/` for the tracker alone, `/api/v1/health` for the API's process alone |
 
 What to know about them:
 
 - **Two health checks.** `/api/v1/health` only says that the process answers. The containers use it, so a short database fault does not mark the API unhealthy. `/api/v2/health` also asks the database and is the one to give to a monitor. It does not test sign-in.
-- **Logs are only on the server.** They go to the containers' output. Production keeps five files of 10 MB for each. Nothing collects them (KI-26).
+- **Logs are only on the server.** They go to the containers' output. Production keeps five files of 10 MB for each. A deploy replaces the containers and their logs. The API's failures are also in the database, which keeps them.
 - **An alarm for the live site is prepared.** Another server checks the page, the API and the database every 2 minutes and sends a phone message: [the alarm](../../deploy/alarm/README.md). It starts with the first production install.
-- **Logs must not hold** passwords, cookies, tokens, pasted text or file contents. Failures of outside services are logged as short codes.
+- **Logs must not hold** passwords, cookies, tokens, pasted text or file contents. Failures of outside services are logged as short codes, and errors as their kind and place in the code, never their message.
+
+## Find an error by its number
+
+Someone who sees "Something went wrong" or "This page stopped working" gets a number such as `482-109-375`. In the stack's folder on the server:
+
+```sh
+echo "select * from error_logs where number = '482-109-375'" |
+  docker compose exec -T postgres sh -c 'psql -xU "$POSTGRES_USER" "$POSTGRES_DB"'
+```
+
+For the latest ones, use `select * from error_logs order by at desc limit 20`. To see what repeats: `select count(*), max(at), status, code, route, kind from error_logs group by 3, 4, 5, 6 order by 1 desc`.
+
+| Column | Says |
+| --- | --- |
+| `at`, `status`, `code` | When, and what was answered. Compare the time with `deploy.log` for the version |
+| `method`, `route` | What was asked, as a pattern: `:workspaceId` instead of the real one |
+| `kind` | The kind of error and what caused it, such as `PrismaClientKnownRequestError P2002` |
+| `places` | Where in the code, innermost first |
+
+A crash of the page in someone's browser has status `0`, code `BROWSER` and method `PAGE`. Its `route` is the part of the app that was open, such as `#/tools`, and its `places` are lines in the built files of the version that ran. To find the source, build that version and look at the same place. Anyone can send such a report, so treat it as a hint. At most ten a minute are kept, from everyone together: some crashes show no number then.
+
+**Not in the table?** Look in the log: `docker compose logs api tracker | grep 482-109-375`. It is only there when the database was the fault, when the API gave no answer (`API_UNAVAILABLE`, from the tracker's server), or when more than 30 errors came in one minute. A deploy clears that log.
+
+Rows older than 90 days are removed when a new error arrives. The log says nothing about the person: ask them what they were doing.
 
 ## Routine
 
@@ -70,8 +95,8 @@ What to know about them:
 | Each merge | Confirm that staging took it |
 | Each week | Dependency updates; disk space on the shared server |
 | Before a migration that changes data | Backup, and a test restore |
-| Daily, once in production | The backup job ends with "copied to" |
-| Monthly, once in production | Restore a backup somewhere else and sign in to it |
+| Daily, once in production | The nightly restore in `backup.log` ends with "restored" |
+| Every three months, once in production | Restore a backup somewhere else, with the passphrase from the password manager, and sign in to it |
 | Before touching a shared server | See what else runs there and who plans to deploy ([L-039](../knowledge/LESSONS_LEARNED.md#l-039-shared-servers-need-shared-manners)) |
 
 ## When something is wrong
@@ -100,12 +125,12 @@ What to know about them:
 
 ## Backup and disaster recovery
 
-The method is in [backup and restore](../BACKUP-RESTORE.md); the script is [`backup.sh`](../../deploy/production-server/backup.sh), which dumps, proves that the dump restores, encrypts it and copies it off the server.
+The method is in [backup and restore](../BACKUP-RESTORE.md); the script is [`backup.sh`](../../deploy/production-server/backup.sh), which dumps, proves that the dump restores, encrypts it and copies it off the server. It runs every hour, and every night the newest copy is fetched and restored ([schedule](../../deploy/production-server/README.md)).
 
 | Loss | What brings it back | State |
 | --- | --- | --- |
 | A bad release | Previous images | Rehearsed 23 December |
-| The production database | Last daily backup. Up to a day of work is lost | Rehearsed on a throwaway machine. **Storage off the server does not exist yet** |
+| The production database | Last hourly backup. Up to an hour of work is lost | Rehearsed on a throwaway machine |
 | The whole production server | A new server, the kit, `.env` from safe keeping, the last backup | UNKNOWN: never rehearsed. No target time agreed |
 | Staging | Built again from `staging`. Its data is not backed up | Accepted: test data only |
 | Attached files | DonLoft keeps them. Our backup holds only their identity | Depends on DonLoft |

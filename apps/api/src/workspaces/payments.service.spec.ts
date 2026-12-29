@@ -46,7 +46,11 @@ describe('PaymentsService', () => {
   const tx = {
     workspaceActivity: { create: vi.fn() },
     workspaceSubscription: { updateMany: vi.fn() },
-    subscriptionPayment: { create: vi.fn(), findFirst: vi.fn() },
+    subscriptionPayment: {
+      create: vi.fn(),
+      findFirst: vi.fn(),
+      aggregate: vi.fn(),
+    },
     subscriptionRenewal: { create: vi.fn() },
   };
   const prisma = {
@@ -96,6 +100,9 @@ describe('PaymentsService', () => {
     prisma.workspaceSubscription.findFirst.mockResolvedValue(subscription);
     tx.workspaceSubscription.updateMany.mockResolvedValue({ count: 1 });
     tx.subscriptionPayment.create.mockResolvedValue({ id: P });
+    tx.subscriptionPayment.aggregate.mockResolvedValue({
+      _max: { sequence: 4 },
+    });
     tx.subscriptionRenewal.create.mockImplementation(({ data }) => data);
   });
 

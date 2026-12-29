@@ -1,3 +1,4 @@
+import { moveCancelBy } from './deadlines.ts'
 import type { Catalog, Entry, RecordItem, Subscription } from './tracker.ts'
 import type { State, Workspace } from './types.ts'
 
@@ -38,7 +39,14 @@ export function serverRestore(current: State, restored: State, space: Workspace)
     // History that can't be rewound stays, with what it settled.
     if (live.kind === 'subscription' && x.kind === 'subscription' && live.payments.length) {
       note.kept++
-      return { ...x, payments: live.payments, renewal: live.renewal, anchorDay: live.anchorDay, status: live.status }
+      return {
+        ...x,
+        payments: live.payments,
+        renewal: live.renewal,
+        anchorDay: live.anchorDay,
+        status: live.status,
+        cancelBy: moveCancelBy(x.cancelBy, x.renewal, live.renewal),
+      }
     }
     if (live.kind === 'record' && x.kind === 'record' && (ledgerOf(live).length || reviewed(live))) {
       note.kept++

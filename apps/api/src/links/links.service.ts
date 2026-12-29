@@ -66,6 +66,28 @@ export class LinksService {
     return tx.toolCollectionLink.deleteMany({ where: { toolId } });
   }
 
+  removeForOwned(
+    owned: { toolIds?: string[]; collectionIds?: string[] },
+    tx: Prisma.TransactionClient,
+  ) {
+    return tx.toolCollectionLink.deleteMany({
+      where: {
+        OR: [
+          { toolId: { in: owned.toolIds ?? [] } },
+          { collectionId: { in: owned.collectionIds ?? [] } },
+        ],
+      },
+    });
+  }
+
+  /** Forgets who added a tool to someone else's collection. */
+  forgetAdder(userId: string, tx: Prisma.TransactionClient) {
+    return tx.toolCollectionLink.updateMany({
+      where: { addedByUserId: userId },
+      data: { addedByUserId: null },
+    });
+  }
+
   removeForCollection(collectionId: string, tx: Prisma.TransactionClient) {
     return tx.toolCollectionLink.deleteMany({ where: { collectionId } });
   }

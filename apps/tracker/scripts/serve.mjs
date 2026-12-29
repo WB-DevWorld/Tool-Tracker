@@ -1,20 +1,23 @@
 // Production server for the tracker: serves the static export from out/ and
 // forwards /api/auth and /api/v2 to one operator-configured API origin, so
 // the browser talks to a single origin and session cookies stay first-party.
-import { createHash, randomUUID } from 'node:crypto'
+import { createHash, randomInt } from 'node:crypto'
 import { createServer } from 'node:http'
 import { isIP } from 'node:net'
 import { createReadStream } from 'node:fs'
-import { brotliCompressSync, gzipSync, constants as zlib } from 'node:zlib'
+import { brotliCompressSync, createBrotliCompress, createGzip, gzipSync, constants as zlib } from 'node:zlib'
 import { readFile, realpath, stat } from 'node:fs/promises'
 import { extname, join, resolve, sep } from 'node:path'
-import { Readable } from 'node:stream'
+import { Readable, pipeline } from 'node:stream'
 import { fileURLToPath } from 'node:url'
 import { contentType, parseRange } from './preview.mjs'
 
 const API_PATH = /^\/api\/(auth|v2)(\/|$)/
 // Files take longer than other requests on a slow connection.
 const FILES = /^\/api\/v2\/workspaces\/[^/]+\/attachments(\/|$)/
+// A whole workspace in one answer. It is the one large answer the API gives,
+// and a phone on a slow connection feels its size.
+const SNAPSHOT = /^\/api\/v2\/workspaces\/[^/]+\/snapshot$/
 const HOP = new Set([
   'connection',
   'keep-alive',
@@ -34,6 +37,28 @@ const SECURITY = {
   'Referrer-Policy': 'same-origin',
   'X-Frame-Options': 'DENY',
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+}
+
+// What a page may load and run: our own files, and the small scripts that the
+// build wrote into it, known by their hash. A script that got into a page any
+// other way does not run. React sets styles on elements, so those are allowed.
+export function pagePolicy(html) {
+  const hashes = [...html.matchAll(/<script(?![^>]*\ssrc=)[^>]*>([\s\S]*?)<\/script>/g)].map(
+    ([, code]) => "'sha256-" + createHash('sha256').update(code).digest('base64') + "'",
+  )
+  return [
+    "default-src 'self'",
+    ['script-src', "'self'", ...new Set(hashes)].join(' '),
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' blob: data:",
+    "media-src 'self' blob:",
+    // The browser's own PDF viewer shows PDF attachments.
+    "object-src 'self' blob:",
+    "frame-src 'self' blob:",
+    "base-uri 'none'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join('; ')
 }
 
 export function origin(value) {
@@ -62,6 +87,8 @@ export function config(env = process.env) {
     api: origin(env.API_ORIGIN || 'http://127.0.0.1:3001'),
     public: origin(env.WEB_ORIGIN || 'http://127.0.0.1:' + port),
     proxies,
+    // Search engines are asked to stay away unless the operator says "on".
+    listed: env.SEARCH_ENGINES === 'on',
   }
 }
 
@@ -89,9 +116,9 @@ export function clientIp(req, proxies = 0) {
   return found && isIP(found) ? found : direct
 }
 
-// How many /api/v2 requests one visitor may send in a minute. Opening a full
-// workspace asks for every subscription's payments, so one page can need
-// hundreds of requests. /api/auth has the API's own limits.
+// How many /api/v2 requests one visitor may send in a minute. Saving a large
+// import or a restored backup sends one request for each item. /api/auth has
+// the API's own limits.
 export const LIMITS = { guest: 600, member: 6000 }
 const MINUTE = 60_000
 // Beyond this many visitors in a minute, the oldest are forgotten.
@@ -152,11 +179,42 @@ export function limiter(limits = LIMITS, clock = Date.now) {
         answered(status) {
           if (!session) return
           if (status === 401) accepted.delete(session)
-          else if (status < 300 && PRIVATE.test(path)) remember(accepted, session, clock())
+          else if ((status < 300 || status === 304) && PRIVATE.test(path)) remember(accepted, session, clock())
         },
       }
     },
   }
+}
+
+// The API numbers and writes down its own failures (apps/api/src/errors/errors.ts).
+// When it gave no answer, this server does the same in its own log: no address
+// and nothing about the person.
+const errorNumber = () =>
+  String(randomInt(1e9))
+    .padStart(9, '0')
+    .replace(/(...)(...)/, '$1-$2-')
+
+function unanswered(res, method, path, error) {
+  const number = errorNumber()
+  const area = API_PATH.exec(path)[0].replace(/\/$/, '')
+  const kind = [error, error?.cause]
+    .filter(Boolean)
+    .map((e) => [e.name, e.code].filter((x) => typeof x === 'string').join(' '))
+    .join(' < ')
+  console.error(
+    JSON.stringify({
+      event: 'error',
+      number,
+      at: new Date(),
+      status: 502,
+      code: 'API_UNAVAILABLE',
+      method,
+      route: area,
+      kind,
+    }),
+  )
+  res.setHeader('X-Error-Number', number)
+  send(res, 502, { error: 'API unavailable' })
 }
 
 function tooMany(res, wait) {
@@ -172,7 +230,7 @@ function tooMany(res, wait) {
       title: 'Too many requests. Try again shortly.',
       status: 429,
       code: 'RATE_LIMITED',
-      requestId: randomUUID(),
+      requestId: errorNumber(),
       retryable: true,
     }),
   )
@@ -213,10 +271,14 @@ async function proxy(req, res, settings, path, limit) {
       cache: 'no-store',
       signal: AbortSignal.timeout(FILES.test(path) ? 300_000 : 30_000),
     })
-  } catch {
-    return send(res, 502, { error: 'API unavailable' })
+  } catch (error) {
+    // Nobody is waiting for an answer when the person left first.
+    if (res.destroyed) return
+    return unanswered(res, req.method, path, error)
   }
   visitor?.answered(response.status)
+  // The person left in the meantime. Let the API stop sending, too.
+  if (res.destroyed) return void response.body?.cancel().catch(() => {})
   const out = {}
   response.headers.forEach((value, name) => {
     if (!HOP.has(name) && name !== 'set-cookie' && name !== 'content-encoding') out[name] = value
@@ -229,11 +291,23 @@ async function proxy(req, res, settings, path, limit) {
       out.location = settings.public + moved.pathname + moved.search + moved.hash
   }
   out['cache-control'] = 'private, no-store'
+  const kind =
+    SNAPSHOT.test(path) && response.status === 200 ? encoding(req.headers['accept-encoding']) : undefined
+  if (kind) {
+    out['content-encoding'] = kind
+    out.vary = [out.vary, 'Accept-Encoding'].filter(Boolean).join(', ')
+  }
   res.writeHead(response.status, { ...out, ...SECURITY })
   if (req.method === 'HEAD' || !response.body) return res.end()
-  Readable.fromWeb(response.body)
-    .on('error', () => res.destroy())
-    .pipe(res)
+  const body = Readable.fromWeb(response.body)
+  // The quick levels: this runs for every answer, unlike the build's files.
+  const steps =
+    kind === 'br'
+      ? [createBrotliCompress({ params: { [zlib.BROTLI_PARAM_QUALITY]: 4 } })]
+      : kind
+        ? [createGzip()]
+        : []
+  pipeline([body, ...steps, res], () => {})
 }
 
 const COMPRESSIBLE = new Set([
@@ -282,11 +356,79 @@ async function packed(found, info, kind) {
   return compressed.get(key)
 }
 
-async function file(req, res, root, path) {
+// Pages for visitors, by address, with the file each one is built into. A page
+// whose wording isn't approved has no file. See docs/PUBLIC-PAGES.md.
+const PAGES = { '/': '/index.html', '/security': '/security.html' }
+
+const built = (root, path) =>
+  stat(join(root, path)).then(
+    (info) => info.isFile(),
+    () => false,
+  )
+
+async function publicPages(root) {
+  // The app's own page alone gives a search engine nothing to show.
+  if (!(await built(root, PAGES['/security']))) return []
+  return Object.keys(PAGES)
+}
+
+function plain(req, res, status, type, body, extra = {}) {
+  res.writeHead(status, {
+    'Content-Type': type + '; charset=utf-8',
+    'Cache-Control': 'no-cache',
+    ...extra,
+    ...SECURITY,
+  })
+  res.end(req.method === 'HEAD' ? undefined : body)
+}
+
+async function forRobots(req, res, root, path, settings) {
+  const pages = settings.listed ? await publicPages(root) : []
+  if (path === '/sitemap.xml') {
+    if (!pages.length) return plain(req, res, 404, 'text/plain', 'Not found')
+    const urls = pages.map((page) => '  <url><loc>' + settings.public + page + '</loc></url>\n')
+    return plain(
+      req,
+      res,
+      200,
+      'application/xml',
+      '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
+        urls.join('') +
+        '</urlset>\n',
+    )
+  }
+  // Pages stay open to robots even when unlisted: one that may not read a
+  // page never sees that the page asks not to be listed.
+  return plain(
+    req,
+    res,
+    200,
+    'text/plain',
+    'User-agent: *\nDisallow: /api/\n' +
+      (pages.length ? '\nSitemap: ' + settings.public + '/sitemap.xml\n' : ''),
+  )
+}
+
+const policies = new Map()
+
+async function policy(found, info) {
+  const key = found + ':' + info.mtimeMs
+  if (!policies.has(key)) policies.set(key, pagePolicy(await readFile(found, 'utf8')))
+  return policies.get(key)
+}
+
+async function file(req, res, root, path, settings) {
   if (!['GET', 'HEAD'].includes(req.method)) {
     res.writeHead(405, { Allow: 'GET, HEAD', ...SECURITY })
     return res.end()
   }
+  if (path === '/robots.txt' || path === '/sitemap.xml') return forRobots(req, res, root, path, settings)
+  // One address for each page.
+  const page = Object.keys(PAGES).find((key) => key !== '/' && [key + '/', PAGES[key]].includes(path))
+  if (page && (await built(root, PAGES[page])))
+    return plain(req, res, 308, 'text/plain', '', { Location: page })
+  const address = path === '/index.html' ? '/' : path
+  if (Object.hasOwn(PAGES, address)) path = PAGES[address]
   if (path.endsWith('/')) path += 'index.html'
   try {
     const found = await realpath(join(root, path))
@@ -301,6 +443,12 @@ async function file(req, res, root, path) {
       // Hashed build assets never change; everything else is revalidated.
       'Cache-Control': path.startsWith('/_next/static/') ? 'public, max-age=31536000, immutable' : 'no-cache',
       'Content-Type': contentType[extname(found).toLowerCase()] || 'application/octet-stream',
+    }
+    if (extname(found).toLowerCase() === '.html') {
+      headers['Content-Security-Policy'] = await policy(found, info)
+      const listed = settings.listed && Object.hasOwn(PAGES, address) && (await publicPages(root)).length
+      if (listed) headers.Link = '<' + settings.public + address + '>; rel="canonical"'
+      else headers['X-Robots-Tag'] = 'noindex'
     }
     if (range === false) {
       res.writeHead(416, {
@@ -338,7 +486,10 @@ export async function start(settings = config(), root) {
   root = await realpath(root ?? fileURLToPath(new URL('../out/', import.meta.url)))
   await stat(join(root, 'index.html'))
   const limit = limiter(settings.limits)
-  const server = createServer(async (req, res) => {
+  const encrypted = settings.public.startsWith('https:')
+  const answer = async (req, res) => {
+    // Browsers then keep to HTTPS here for 30 days, whatever link is followed.
+    if (encrypted) res.setHeader('Strict-Transport-Security', 'max-age=2592000')
     let path
     try {
       path = decodeURIComponent(req.url.split(/[?#]/)[0])
@@ -355,8 +506,16 @@ export async function start(settings = config(), root) {
     if (path === '/healthz') return send(res, 200, { status: 'ok' })
     if (API_PATH.test(path)) return proxy(req, res, settings, path, limit)
     if (path.startsWith('/api/')) return send(res, 404, { error: 'Not found' })
-    return file(req, res, root, path)
-  })
+    return file(req, res, root, path, settings)
+  }
+  // Whatever goes wrong with one request ends that request, not the server.
+  const server = createServer((req, res) =>
+    answer(req, res).catch((error) => {
+      const kind = [error?.name, error?.code].filter((x) => typeof x === 'string').join(' ')
+      console.error(JSON.stringify({ event: 'error', at: new Date(), code: 'REQUEST_FAILED', kind }))
+      res.destroy()
+    }),
+  )
   await new Promise((done) => server.listen(settings.port, settings.host, done))
   return server
 }

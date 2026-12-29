@@ -42,8 +42,8 @@ erDiagram
 | Model | Table | Holds |
 | --- | --- | --- |
 | WorkspaceTool | `workspace_tools` | A tool: category, departments, website, access type, status, assignee, branch |
-| WorkspaceSubscription | `workspace_subscriptions` | An agreement: cost, how certain the cost is, cycle, next renewal, seats |
-| SubscriptionPayment | `subscription_payments` | Ledger lines: payment, waiver or reversal |
+| WorkspaceSubscription | `workspace_subscriptions` | An agreement: cost, how certain the cost is, cycle, next renewal, last day to cancel, end of trial, automatic renewal, seats |
+| SubscriptionPayment | `subscription_payments` | Ledger lines: payment, waiver or reversal. `sequence` is a line's place, used once in each subscription |
 | SubscriptionRenewal | `subscription_renewals` | One row per confirmed billing period |
 
 ### Templates and records
@@ -81,6 +81,18 @@ erDiagram
 | AccessLobbyIdentity | `accesslobby_identities` | Links one account to one AccessLobby person |
 | AccessLobbySession | `accesslobby_sessions` | Encrypted receipt and renewal token for a session |
 
+## Leaving (`accounts` module)
+
+| Model | Table | Holds |
+| --- | --- | --- |
+| AccountDeletion | `account_deletions` | Who asked for their account to be deleted, and from when it may go. Deleted if they change their mind; kept as proof, with an ID that names nobody, once the account is gone |
+
+## The app itself
+
+| Model | Table | Holds |
+| --- | --- | --- |
+| ErrorLog | `error_logs` | Failures of the app, and crashes of the page in a browser, under the number the person was shown. No person, workspace, address or message. Kept for 90 days |
+
 ## The first app's tables
 
 Used only by `/api/v1` and `apps/web`. Nothing copies them to the tables above ([KI-18](../knowledge/KNOWN_ISSUES_AND_TECHNICAL_DEBT.md)).
@@ -98,18 +110,20 @@ Used only by `/api/v1` and `apps/web`. Nothing copies them to the tables above (
 ## Design rules
 
 - **Every item belongs to a workspace,** and every query filters by it. There are no database row rules behind that filter (KI-07).
-- **People are plain IDs outside `auth`.** There is no foreign key, so a deleted account leaves its ID behind. Deleting an account is not built; it must decide what happens to that person's workspaces, assignments and history first.
+- **People are plain IDs outside `auth`.** There is no foreign key, so a deleted account leaves its ID behind, and a new table that holds people must be added to [what goes and what stays](../security/SECURITY_AND_PRIVACY.md#deleting-an-account).
 - **Money is `Decimal(20, 6)` with a three-letter currency.** Amounts are never added across currencies. Never use a JavaScript number for money in the API.
 - **`revision`** goes up by one at each save and is the `ETag`. **`idempotencyKey`** with **`requestHash`** makes a repeated create return the first result.
 - **`archivedAt`** means Trash. Deleting for good is a separate action.
 - **`anchorDay`** remembers the 31st when a short month moves the due date to the 28th.
+- **`cancelBy`** moves with the renewal date and keeps the same number of days' notice, when a period is paid, confirmed or reversed.
+- **`dueOn`** on a record is worked out by the reminder job from the form and the follow-up, and is true for the revision in `dueRevision`. Any edit raises the revision, so the job works it out again. No other code has to keep it in step.
 - **Form values are JSON,** checked by [`definitions.ts`](../../apps/api/src/workspaces/definitions.ts) against the exact form version. Field IDs are stable; labels can change.
 - **The database checks the basics too:** currency format, positive amounts, valid ranges, a personal workspace having an owner.
 - **Deleting a workspace deletes its contents,** except that a workspace with files is refused (`WorkspaceAttachment` restricts), because the files in DonLoft must be released first.
 
 ## Migrations
 
-27 migrations, all in [`apps/api/prisma/migrations`](../../apps/api/prisma/migrations). They run before the API starts, followed by a seed that adds the 8 categories and 18 department tags of the first app and can run repeatedly.
+31 migrations, all in [`apps/api/prisma/migrations`](../../apps/api/prisma/migrations). They run before the API starts, followed by a seed that adds the 8 categories and 18 department tags of the first app and can run repeatedly.
 
 | Period | Migrations | Added |
 | --- | --- | --- |
@@ -117,6 +131,7 @@ Used only by `/api/v1` and `apps/web`. Nothing copies them to the tables above (
 | 17 to 18 December | 8 | Workspaces, subscriptions, payments, activity, invitations |
 | 21 to 22 December | 11 | Templates, records, approvals, expense payments, branches, collections, reminders |
 | 23 to 24 December | 3 | AccessLobby, attachments, collection settings |
+| 28 December | 4 | One place per line in a subscription's ledger; last day to cancel, end of trial, automatic renewal, a record's next due date; error log; requests to delete an account |
 
 To add one: change `schema.prisma`, run `pnpm --dir apps/api exec prisma migrate dev --name what_it_adds` against a local database, read the SQL, assign the new table an owner in `architecture-check.mjs`, and add it to this page. Then:
 

@@ -3,7 +3,15 @@ import { describe, expect, it } from 'vitest';
 import { TargetKind } from '../generated/prisma/client.js';
 
 import { message } from './reminder-emails.service.js';
-import { emailToday, normalize, recordDue, today } from './reminders.js';
+import {
+  dueDates,
+  emailToday,
+  normalize,
+  recordDue,
+  subscriptionDue,
+  today,
+} from './reminders.js';
+import { moveCancelBy } from './schedule.js';
 import type { Definition } from './definitions.js';
 
 const days = normalize({ before: [0, 7, 1], after: [3, 1] });
@@ -30,6 +38,72 @@ describe('email reminder days', () => {
     expect(today(now, 'UTC')).toBe('2026-12-22');
     expect(today(now, 'Africa/Lagos')).toBe('2026-12-23');
     expect(today(now, 'Not/AZone')).toBe('2026-12-22');
+  });
+});
+
+describe('what a subscription is reminded of', () => {
+  const plan = { renewal: '2027-02-28', cancelBy: '2027-01-29' };
+
+  it('counts from the last day to cancel, even once it has passed', () => {
+    const cancel = { date: '2027-01-29', event: 'cancel' };
+    expect(subscriptionDue(plan, '2027-01-01')).toEqual(cancel);
+    expect(subscriptionDue(plan, '2027-02-20')).toEqual(cancel);
+    expect(subscriptionDue({ renewal: plan.renewal }, '2027-01-01')).toEqual({
+      date: '2027-02-28',
+      event: 'renewal',
+    });
+  });
+
+  it('puts a trial that ends sooner first, until it is over', () => {
+    const trial = { ...plan, trialEnds: '2027-01-14' };
+    expect(subscriptionDue(trial, '2027-01-14').event).toBe('trial');
+    expect(subscriptionDue(trial, '2027-01-15').event).toBe('cancel');
+    const late = { ...plan, trialEnds: '2027-02-10' };
+    expect(subscriptionDue(late, '2027-01-01').event).toBe('cancel');
+    const same = { renewal: '2027-02-28', trialEnds: '2027-02-28' };
+    expect(subscriptionDue(same, '2027-02-28').event).toBe('trial');
+    expect(subscriptionDue(same, '2027-03-01').event).toBe('renewal');
+  });
+
+  it('keeps the same notice when the renewal moves, and back', () => {
+    const at = (date: string) => new Date(`${date}T00:00:00Z`);
+    const moved = moveCancelBy(
+      at('2027-01-01'),
+      at('2027-01-31'),
+      at('2027-02-28'),
+    );
+    expect(moved).toEqual(at('2027-01-29'));
+    expect(moveCancelBy(moved, at('2027-02-28'), at('2027-01-31'))).toEqual(
+      at('2027-01-01'),
+    );
+    expect(moveCancelBy(null, at('2027-01-31'), at('2027-02-28'))).toBeNull();
+  });
+
+  it('looks for every due date that a chosen day can mean anywhere', () => {
+    expect(dueDates([-7, 1], new Date('2027-01-10T12:00:00Z')).sort()).toEqual([
+      '2027-01-08',
+      '2027-01-09',
+      '2027-01-10',
+      '2027-01-16',
+      '2027-01-17',
+      '2027-01-18',
+    ]);
+  });
+
+  it('says in the email what happens on the day', () => {
+    const kind = TargetKind.SUBSCRIPTION;
+    const base = { kind, name: 'Figma', due: '2027-01-29' };
+    const cancel = message({ ...base, event: 'cancel' }, -7, '');
+    expect(cancel.subject).toBe('Figma: last day to cancel is in 7 days');
+    expect(cancel.text).toContain(
+      'The last day to cancel Figma is in 7 days (2027-01-29).',
+    );
+    expect(message({ ...base, event: 'cancel' }, 1, '').subject).toBe(
+      'Figma: last day to cancel was 1 day ago',
+    );
+    expect(message({ ...base, event: 'trial' }, 0, '').subject).toBe(
+      'Figma: trial ends today',
+    );
   });
 });
 

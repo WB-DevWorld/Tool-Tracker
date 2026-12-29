@@ -10,13 +10,14 @@ There are two versions. `/api/v2` serves the tracker and is where new work goes.
 
 | Subject | Rule |
 | --- | --- |
-| Session | Sign in through `/api/auth/*` (Better Auth). The cookie identifies the person. Only the shared-collection and health routes work without one |
+| Session | Sign in through `/api/auth/*` (Better Auth). The cookie identifies the person. Only the shared-collection, health and browser error routes work without one |
 | Permission | Checked on the server for every request. Something you may not see answers 404, like something that does not exist |
 | Creating | Send `Idempotency-Key` with a new UUID. Repeating the same request returns the first result; the same key with different content answers 409 |
 | Changing | Send `If-Match` with the quoted revision you read, such as `"5"`. The response carries the new one in `ETag` |
 | Lists | `limit` (40 by default, 100 at most) and `cursor`. Take `nextCursor` from the answer and send it back unchanged. It belongs to one list with one set of filters |
 | Unknown fields | Refused, not ignored |
-| Money | Decimal text with a three-letter currency, never a floating-point number |
+| Money | Decimal text with a three-letter currency, never a floating-point number. A payment uses the currency of its subscription |
+| Text | The zero character and half of a two-part character are refused: 422 in a body, 400 in an address |
 | Size | 64 KB for JSON, 10 MB for a file |
 | Time | The tracker's server gives up after 30 seconds, or 5 minutes for files |
 
@@ -35,9 +36,10 @@ Errors are `application/problem+json` with `type`, `title`, `status`, `code`, `r
 | 413 | `TOO_LARGE` | Over the size limit | Say the limit |
 | 422 | `VALIDATION_FAILED` | A field is wrong | Point at the field in `errors` |
 | 428 | `PRECONDITION_REQUIRED` | `If-Match` missing | Fix the client |
+| 500 | `INTERNAL_ERROR` | A fault of ours | Say so, with the error number |
 | 429 | `RATE_LIMITED` | Too many requests in a minute ([limits](../security/SECURITY_AND_PRIVACY.md#limits-for-each-visitor)) | Wait as long as `Retry-After` says, keep what was typed |
 
-`requestId` is made for the answer only. It is not written to a log, so it cannot be used to look a fault up yet.
+**Error numbers.** When the app itself failed, the answer also has `X-Error-Number`, nine digits such as `482-109-375`, and the tracker shows it. It is the same as `requestId`, and [operations](../operations/OPERATIONS.md#find-an-error-by-its-number) says how to look it up. That covers every 5xx, the 400 and 428 answers that only a fault in the tracker can cause, and errors the sign-in library writes down. Other refusals have a `requestId` but are not kept: their `code` says it all. `/api/auth` and `/api/v1` answers have the header only.
 
 `/api/v1` uses the framework's own error format.
 
@@ -62,6 +64,7 @@ A collection adds its own rule: the supervisor who created it owns it ([decision
 | Method | Path | What it does |
 | --- | --- | --- |
 | GET | `/api/v2/health` | For monitoring from outside: 200 when the database answers too, 503 when it fails or takes over 3 seconds. No sign-in |
+| POST | `/api/v2/browser-errors` | A crash of the page: `kind`, `view` and up to five `places` in our own files, each in a strict form. Answers 204 with `X-Error-Number`; 429 after ten in a minute from everyone together. No sign-in |
 | POST | `/api/v2/invitations/accept` | Join with a link |
 | GET | `/api/v2/workspaces` | Your workspaces. Creates your personal one on first use |
 | POST | `/api/v2/workspaces` | Start an organization workspace |
@@ -75,7 +78,8 @@ A collection adds its own rule: the supervisor who created it owns it ([decision
 | GET | `/api/v2/workspaces/{workspaceId}/members` | Members |
 | DELETE | `/api/v2/workspaces/{workspaceId}/members/{userId}` | Remove a member or leave. `handTo` names who takes the open work |
 | PATCH | `/api/v2/workspaces/{workspaceId}/members/{userId}` | Change role, branch or department. Supervisors |
-| GET | `/api/v2/workspaces/{workspaceId}/options` | Category and department names in use |
+| GET | `/api/v2/workspaces/{workspaceId}/options` | Category and department names on the items you can see |
+| GET | `/api/v2/workspaces/{workspaceId}/snapshot` | Everything you may see in the workspace, in one answer without pages. Send its `ETag` back in `If-None-Match` and you get an empty 304 while nothing changed |
 | GET | `/api/v2/workspaces/{workspaceId}/overview` | Totals by currency, upcoming and overdue |
 
 ### Tools
@@ -103,6 +107,8 @@ A collection adds its own rule: the supervisor who created it owns it ([decision
 | GET | `/api/v2/workspaces/{workspaceId}/subscriptions/{subscriptionId}/renewals` | Confirmed periods |
 | POST | `/api/v2/workspaces/{workspaceId}/subscriptions/{subscriptionId}/renewals` | Confirm a renewal and move the date |
 | POST | `/api/v2/workspaces/{workspaceId}/subscriptions/{subscriptionId}/settlements` | Pay toward, or waive, the current bill |
+
+A subscription also takes `cancelBy` (on or before `renewal`), `trialEnds` and `autoRenew`. Leaving one out of a `PUT` keeps it, and `null` clears it. A kept `cancelBy` moves with the renewal date.
 
 ### Templates and records
 
@@ -145,6 +151,9 @@ A collection adds its own rule: the supervisor who created it owns it ([decision
 
 | Method | Path | What it does |
 | --- | --- | --- |
+| GET | `/api/v2/me/deletion` | Your request to delete your account, if any, and teams to hand over first |
+| PUT | `/api/v2/me/deletion` | Ask. Asking again keeps the first date. 409 `LAST_SUPERVISOR` while a team with other members has no other supervisor |
+| DELETE | `/api/v2/me/deletion` | Change your mind |
 | GET | `/api/v2/me/drafts` | Whether Fill from text is on |
 | GET | `/api/v2/me/reminder-emails` | Your default reminder days |
 | PUT | `/api/v2/me/reminder-emails` | Change them |

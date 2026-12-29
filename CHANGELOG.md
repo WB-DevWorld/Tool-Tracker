@@ -10,6 +10,7 @@ Everything since v0.1.4, on `staging` and not yet released under a version numbe
 - Personal and team workspaces with roles, branches, invitations and handover of open work.
 - Tools, subscriptions, part payments, waivers, reversals and renewals.
 - Templates, records with earlier versions, approvals, expenses and expense import.
+- A last day to cancel, the end of a trial and automatic renewal on subscriptions. Reminders count from the last day to cancel.
 - Calendar, reminders in the app, insights, favourites, Trash, backup and restore.
 - Collections with separate switches for adding and comments, and read-only links.
 - A production kit, not yet used.
@@ -17,19 +18,43 @@ Everything since v0.1.4, on `staging` and not yet released under a version numbe
 - A daily storage report for shared servers that removes nothing. Not installed yet.
 - A health address that also asks the database, for monitoring from outside.
 - A notice for the person whose work a supervisor returned or approved.
+- A title for each view in the browser tab, and a request to search engines not to list the site yet.
+- An error log: a failure shows a number, and the number finds it on the server. It holds nothing about people.
+- A page that crashes says so, with an error number and a way back, instead of the framework's own message.
 - A limit on requests for each visitor, and a processor cap for each container in the production kit.
+- Pages run only the scripts of our own build, and browsers keep to HTTPS.
+- A test that tries every route as each kind of person who must be refused.
+- A switcher for people in several teams, who can also start or join another one. Until now only the first team could be opened.
+- One request that reads a whole workspace, and answers "nothing changed" when that is so.
 
 ### Built and switched off
 
+- Removing accounts whose owner asked for it. Asking, and changing one's mind, works.
 - Reminder emails, Fill from text (AI), AccessLobby sign-in, and file attachments through DonLoft.
+- Public welcome and security pages that can be read without scripts, with a sitemap. They wait for approved wording.
 
 ### Changed
 
 - Staging deploys itself after each merge that passes CI, and returns to the previous version when unhealthy.
 - Every pull request answers ten quality questions.
+- One press of Back passes an item that was closed, also on a slow device right after a refresh.
+- Leaving or reloading a page just before its answer arrives no longer restarts the page server. One failing request can't stop it.
+- The production kit makes a backup every hour, keeps one of each day for 35 days, restores the newest copy every night, and says so when backups are late.
+- The production kit's backup log is readable for root only and never repeats a row that a restore refused.
+- Someone with nothing yet sees one question instead of an empty overview. The subscription, expense and tool forms ask for the main things and fold the rest away.
+- A new expense starts as Complete instead of Draft.
+- Opening a workspace takes a handful of requests instead of one for each subscription, and returning to the page sends nothing again unless something changed.
+- People with real accounts no longer download the demonstration's sample pictures and film.
 
 ### Fixed
 
+- Saving a new item no longer asks now and then whether to discard it.
+- Every line in a subscription's ledger has its own place, and payments in another currency are refused.
+- Text that the database cannot store is refused with a clear answer instead of failing.
+- Pickers and links offer only items, categories and departments that the person can see.
+- The reminder job reads only what is due instead of every record and subscription.
+- An invitation to a second team can be accepted. Before, the page showed the first team and nothing else.
+- Editing a subscription or record keeps its link to an item in a branch the person can't see.
 - Going back at once on a slow device no longer clears a list's filter.
 - An update whose database migration fails leaves the older version running.
 - Lists keep their filter, order and place after saving, Back and a refresh, and Back closes an open item.

@@ -21,7 +21,7 @@ from datetime import datetime, timezone
 READ_ONLY = {
     ("ps",), ("info",), ("container", "inspect"), ("image", "ls"),
     ("image", "inspect"), ("service", "ls"), ("service", "inspect"),
-    ("system", "df"),
+    ("system", "df"), ("volume", "ls"), ("volume", "inspect"),
 }
 LEVELS = [(95, "critical"), (90, "urgent"), (80, "act"), (70, "watch"), (0, "ok")]
 PROJECT_KEYS = {"images", "compose", "keep", "locks", "references", "healthy"}
@@ -198,6 +198,13 @@ SERVICE = ('{"now":{{json .Spec.TaskTemplate.ContainerSpec.Image}},'
            '"before":{{with .PreviousSpec}}{{json .TaskTemplate.ContainerSpec.Image}}{{else}}null{{end}}}')
 
 
+VOLUME = '{"name":{{json .Name}},"created":{{json .CreatedAt}}}'
+
+
+def volume_dates():
+    return {row["name"]: row["created"] for row in inspect_many("volume", docker("volume", "ls", "-q").split(), VOLUME)}
+
+
 def containers():
     return inspect_many("container", docker("ps", "-aq", "--no-trunc").split(), CONTAINER)
 
@@ -327,7 +334,10 @@ def decide(images, policy, moments, unused_since, now):
                 release = {image["id"] for image in group if is_named(image, line)}
                 if release and release not in releases:
                     releases.append(release)
-            if len(releases) < keep:
+            # A record that doesn't know the version that runs may be an old or a wrong one.
+            here = {image["id"] for image in group} & running
+            unknown = here and not here & set().union(*releases)
+            if len(releases) < keep or unknown:
                 unproven |= {image["id"] for image in group}
             kept |= set().union(*releases[:keep])
     for image in images:
@@ -350,7 +360,7 @@ def decide(images, policy, moments, unused_since, now):
         elif image["id"] in kept:
             decision, reason = "protected", f"one of the {policy['projects'][owner]['keep']} versions to go back to, or newer"
         elif image["id"] in unproven:
-            decision, reason = "protected", f"fewer than {policy['projects'][owner]['keep']} healthy versions of it are on record here"
+            decision, reason = "protected", f"fewer than {policy['projects'][owner]['keep']} healthy versions of it are on record here, or the running one is not"
         elif not image["copy"].startswith("claimed"):
             decision, reason = "protected", "no copy off this server is known"
         elif not image["created"]:
@@ -390,7 +400,10 @@ def log_bytes(path):
 
 
 def disk_use(path):
-    stat = os.statvfs(path)
+    try:
+        stat = os.statvfs(path)
+    except OSError as error:
+        raise ReportError(f"the disk cannot be read: {type(error).__name__}") from None
     used = (stat.f_blocks - stat.f_bfree) * stat.f_frsize
     free = stat.f_bavail * stat.f_frsize
     percent = round(100 * used / max(used + free, 1), 1)
@@ -432,7 +445,8 @@ def build_report(policy, options):
     quiet = sorted(name for name, last in latest_of.items() if started - last > QUIET_DAYS * 24 * 3600)
 
     attached = {name for moment in (first, second) for row in moment["containers"] for name in row["volumes"] if name}
-    volumes = [{"name": row["Name"], "bytes": size(row.get("Size")), "attached": row["Name"] in attached,
+    created = steady(volume_dates)
+    volumes = [{"name": row["Name"], "created": created.get(row["Name"]), "bytes": size(row.get("Size")), "attached": row["Name"] in attached,
                 "decision": "protected", "reason": "volumes may hold people's data"} for row in usage["Volumes"] or []]
     cache_total = sum(size(row.get("Size")) for row in cache)
     limit = policy["cache_limit_gb"]

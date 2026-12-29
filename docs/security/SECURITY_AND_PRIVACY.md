@@ -10,17 +10,19 @@ This is a public page. Open gaps are described only by effect; the owner has the
 | --- | --- | --- |
 | Sign-in | Email and password by Better Auth, passwords stored hashed, limited attempts per visitor | [`auth.ts`](../../apps/api/src/auth/auth.ts), `serve.test.mjs` |
 | Shared sign-in | AccessLobby with PKCE, state and nonce; accounts never joined by email alone. Off | [Plan](../identity/ACCESSLOBBY-SIGN-IN-PLAN.md) |
-| Permission | Decided on the server, per workspace, role, branch and assignee | [`access.ts`](../../apps/api/src/workspaces/access.ts), end-to-end tests |
+| Permission | Decided on the server, per workspace, role, branch and assignee. Every route is tried by each kind of person who must be refused | [`access.ts`](../../apps/api/src/workspaces/access.ts), [`permissions.e2e-spec.ts`](../../apps/api/test/permissions.e2e-spec.ts) |
 | Hidden items | Answer 404, so nobody learns that they exist | [API](../architecture/API.md) |
 | Foreign sites | Changes accepted only from our own address, checked twice | [`serve.mjs`](../../apps/tracker/scripts/serve.mjs), Better Auth |
-| Input | Every body and query validated, unknown fields refused, size limited | [`pipes.ts`](../../apps/api/src/workspaces/pipes.ts) |
+| Input | Every body and query validated, unknown fields and text that cannot be stored refused, size limited | [`pipes.ts`](../../apps/api/src/workspaces/pipes.ts), [`plain-text.ts`](../../apps/api/src/plain-text.ts) |
 | Too many requests | Counted for each visitor and refused past a limit ([details](#limits-for-each-visitor)). In production each container also has a cap on memory and processor | [`serve.mjs`](../../apps/tracker/scripts/serve.mjs), `serve.test.mjs`, the production compose file |
 | Database | Reached only on a private network. Queries go through Prisma | Compose files |
 | Invitation links | One use; only a hash is stored | `members.service.ts` |
 | Files | Always sent as downloads, never opened as a page. Scanned for viruses only where DonLoft's scanner is on | [Attachments](../ATTACHMENTS.md) |
-| Pages | Cannot be framed; no content-type guessing; camera, microphone and location refused | [`serve.mjs`](../../apps/tracker/scripts/serve.mjs) |
+| Pages | Run only the scripts of our own build, load only our own files, cannot be framed; no content-type guessing; camera, microphone and location refused. On an HTTPS address, browsers keep to HTTPS for 30 days | [`serve.mjs`](../../apps/tracker/scripts/serve.mjs) |
+| Search engines | Every page asks not to be listed until the owner turns that on for the two [public pages](../PUBLIC-PAGES.md) | [`serve.mjs`](../../apps/tracker/scripts/serve.mjs), `publicPages.test.mjs` |
 | AI | Off. Sends only pasted text, stores and logs none of it, a person confirms | [`drafts.ts`](../../apps/api/src/workspaces/drafts.ts) |
 | Secrets | In `.env` on the server, mode 600. Scanned for on every pull request | [Operations](../operations/OPERATIONS.md) |
+| Error log | Keeps the kind and place of a failure, never its message, the address asked for, the person or the workspace. Browsers may report crashes of the page: only fixed forms fit, and at most ten a minute are kept | [`errors.ts`](../../apps/api/src/errors/errors.ts), [`crash.ts`](../../apps/tracker/lib/crash.ts), `errors.e2e-spec.ts`, `crash.test.mjs` |
 | Supply chain | Frozen lockfile, pinned Actions and images, vulnerability checks required to merge | [Development guide](../engineering/DEVELOPMENT.md#dependencies) |
 | History | Payments are added or reversed, approvals are kept, activity is only added | [Database](../architecture/DATABASE.md) |
 
@@ -34,7 +36,7 @@ The tracker's server counts `/api/v2` requests for a minute at a time:
 | Not signed in, or a session the API has not accepted yet | Internet address, or the household's network for IPv6 | 600 |
 | `/api/v2/health` | The same, with a count of its own | 600 |
 
-- **Why so high:** opening a workspace asks for the payments of every subscription, so one page can need hundreds of requests, and returning to the tab asks again.
+- **Why so high:** saving a large import or a restored backup sends one request for each item. Opening a workspace no longer needs many.
 - **Not counted here:** pages and their files, and sign-in (`/api/auth`), which has the API's own limits.
 - **When it is reached:** the answer is 429 with `Retry-After`. The page says so and keeps what was typed.
 - The counts live in memory. A restart starts them again. Addresses are used only for counting and are not written down. `TRUST_PROXY` must match the proxies in front.
@@ -57,12 +59,29 @@ Outside services receive only what is listed in [Integrations](../architecture/I
 
 A copy of the app's own files is kept in the browser for speed. Real-user builds do not keep answers from the server offline.
 
+## Deleting an account
+
+A person asks under Preferences. For a waiting period (30 days unless set otherwise) everything keeps working, every page shows the request, and one button withdraws it. Then the account is removed for good. **Removing is switched off** (`ACCOUNT_REMOVAL`) until the owner confirms this rule; until then requests are only kept, and the page says so.
+
+| Goes | Stays |
+| --- | --- |
+| Name, email, password, sessions, the link to AccessLobby | The AccessLobby account, which is not ours |
+| The personal workspace, and a team nobody else is in | A shared team's items, records, payments and history, under an ID that names nobody |
+| Starred items, reminder choices, and the name beside comments and on used invitations | The text of comments in a shared team, shown as "Former user" |
+| Everything the person had in the first app, with their comments there | Whatever people typed about someone in names, notes and forms |
+
+- **A team is never left without a supervisor.** The only supervisor of a team with other members must make someone else one first. If that happens while they wait, the account is held and the page says why.
+- **Open work** goes back to the team unassigned, as when a member leaves.
+- **Files** go to DonLoft's Trash first; the workspace they were in follows. How long that Trash keeps them is DonLoft's rule.
+- **Backups** made earlier still hold the account until they are deleted themselves. After a restore the request is back too, so the account is removed again, if the backup was made after the person asked.
+
 ## What is not done yet
 
 | Gap | Effect | Status |
 | --- | --- | --- |
 | No password reset, and email addresses are not confirmed | A person who forgets a password needs help | AccessLobby will settle it |
-| No account deletion or personal export in the app | Must be done by hand on request. A person can export a workspace backup | Open (KI-27) |
+| Account deletion takes requests but removes nothing | Must be done by hand on request | Built; the owner confirms the rule, then switches it on (KI-27) |
+| No export of everything about one person | A person can export a workspace backup | Open |
 | No written retention period | Trash and history are kept without end | Owner's decision |
 | Only a short privacy and storage note, not a full privacy notice | Needed before the public is invited | Owner's decision |
 | Separation between workspaces rests on application code | One missed filter could show another team's data | KI-07 |

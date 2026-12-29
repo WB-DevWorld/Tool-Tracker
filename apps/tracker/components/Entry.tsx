@@ -29,6 +29,8 @@ import {
 } from '../lib/account'
 import { Brand, Modal } from './Kit'
 import Viewer from './Viewer'
+import { HomeHeading, HomeStory } from './PublicPages'
+import { wording } from '../lib/publicPages'
 import './public.css'
 
 type Section =
@@ -371,6 +373,8 @@ export function Entry({
 }) {
   const [section, show] = useState<Section | undefined>(refused ? 'Sign in' : undefined)
   const accounts = accountsEnabled()
+  // The demonstration build keeps its own words.
+  const home = accounts ? wording?.home : undefined
   const [pending, wait] = useState(false)
   const [error, warn] = useState('')
   function close() {
@@ -378,6 +382,14 @@ export function Entry({
       show(undefined)
       warn('')
     }
+  }
+  // The page explains itself once it has its approved wording. Addresses with
+  // # belong to the app, so this moves there without one.
+  function explain() {
+    const steps = document.querySelector<HTMLElement>('[data-part="steps"] h2')
+    if (!steps) return show('How it works')
+    steps.scrollIntoView({ block: 'start' })
+    steps.focus({ preventScroll: true })
   }
   async function begin() {
     if (!start || pending) return
@@ -397,8 +409,9 @@ export function Entry({
       <header className="tt-public-head">
         <Brand />
         <nav aria-label="About Tool Tracker">
-          <button onClick={() => show('How it works')}>How it works</button>
+          <button onClick={explain}>How it works</button>
           <button onClick={() => show('Privacy and storage')}>Privacy</button>
+          {home && <a href="/security">Security</a>}
           <button className="btn" onClick={() => show('Sign in')}>
             Sign in
           </button>
@@ -406,14 +419,10 @@ export function Entry({
       </header>
       <div className="tt-public-hero">
         <div className="tt-public-copy">
-          <h1>
-            Track your tools.
-            <br />
-            <span>Know what’s due.</span>
-          </h1>
+          <HomeHeading lines={home?.heading ?? ['Track your tools.', 'Know what’s due.']} />
           <p>
-            Bring subscriptions, expenses and service records together. See the next payment and what you
-            paid last time.
+            {home?.intro ??
+              'Bring subscriptions, expenses and service records together. See the next payment and what you paid last time.'}
           </p>
           {invited && (
             <p className="tt-invited" role="status">
@@ -425,7 +434,7 @@ export function Entry({
           <div className="tt-public-actions">
             {accounts ? (
               <button className="btn primary" onClick={() => show('Create account')}>
-                <UserRound /> Create a free account
+                <UserRound /> {home?.action ?? 'Create a free account'}
               </button>
             ) : (
               <button className="btn primary" onClick={enter}>
@@ -442,23 +451,32 @@ export function Entry({
         </div>
         <WeekPreview />
       </div>
-      <div className="tt-public-guides">
-        {guides.map(({ label, text, icon: Icon }) => (
-          <section key={label}>
-            <Icon size={24} />
-            <h2>{label}</h2>
-            <p>{text}</p>
-          </section>
-        ))}
-      </div>
+      {home ? (
+        <HomeStory home={home} />
+      ) : (
+        <div className="tt-public-guides">
+          {guides.map(({ label, text, icon: Icon }) => (
+            <section key={label}>
+              <Icon size={24} />
+              <h2>{label}</h2>
+              <p>{text}</p>
+            </section>
+          ))}
+        </div>
+      )}
       <footer className="tt-public-foot">
         <small>{accounts ? 'Tool Tracker' : 'Tool Tracker v0.3'}</small>
-        <button className="text-btn" onClick={() => show('How it works')}>
+        <button className="text-btn" onClick={explain}>
           How it works
         </button>
         <button className="text-btn" onClick={() => show('Privacy and storage')}>
           Privacy
         </button>
+        {home && (
+          <a className="text-btn" href="/security">
+            Security
+          </a>
+        )}
       </footer>
       {section && (
         <Modal key={section} title={section} close={close} styleName="tt-access">
@@ -603,7 +621,7 @@ export function Entry({
               </p>
               <button className="btn primary wide" onClick={() => show('Create account')}>
                 <UserRound />
-                Create a free account
+                {home?.action ?? 'Create a free account'}
               </button>
             </>
           )}

@@ -1,12 +1,12 @@
 # Tool Tracker launch status
 
-**Target:** was 26 December 2026; no new date yet · **Last updated:** 2026-12-27 02:48 UTC
+**Target:** January 2027 (owner, 28 December); no exact day yet · **Last updated:** 2026-12-28 20:27 UTC
 
 > The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). A scheduled check refreshes it once an hour until the live site is installed, which is the most often the scheduler allows. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
 
 ## Readiness
 
-**Not live.** 26 December passed without the live install, which waits for two answers from the owner: which production server, and which backup storage. The app works for real accounts and its tests pass. The owner chose on 23 December to launch on the production server. Its address, `tooltrack.cetechbpa.com`, exists since 24 December. Off-server backups are still needed first. On the same day the owner decided that Tool Tracker should use AccessLobby for sign-in. That works on staging with the real AccessLobby since 13:04 UTC on 24 December, beside our own sign-in. Renewing a 15-minute sign-in, which production needs, passed there at 18:39.
+**Not live.** The owner set January 2027 as the firm deadline on 28 December. The first date, 26 December, passed without the live install, which waits for two answers from the owner: which production server, and which backup storage. The app works for real accounts and its tests pass. The owner chose on 23 December to launch on the production server. Its address, `tooltrack.cetechbpa.com`, exists since 24 December. Off-server backups are still needed first. On the same day the owner decided that Tool Tracker should use AccessLobby for sign-in. That works on staging with the real AccessLobby since 13:04 UTC on 24 December, beside our own sign-in. Renewing a 15-minute sign-in, which production needs, passed there at 18:39.
 
 | Area | State |
 | --- | --- |
@@ -39,17 +39,17 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 ## In progress
 
-- PR 78 is merged: the new staging address is the default, and staging uses the same 15-minute sign-ins as production. The staging server runs both since 14:09. The renewal test passed at 18:39
-- PR 79 is merged: signing in right after signing out everywhere. Not checked on staging yet
+- The version of 28 December (PR 115) runs on staging and goes to `main` next (PR 125), the branch the live site is installed from, once the repair in PR 124 is on staging too. Real sign-in through AccessLobby has not been tried on it yet: that needs a person's account
+- PR 124, a repair in the page server and an hourly backup for the live site, restored every night as a test. Not merged and not installed: every merge starts a build on the shared server
+- Removing accounts for good is built and switched off, until the owner confirms the rule
 
 ## Outstanding
 
-- Merge PR 86 after the maintenance: sign-ins renew earlier, and opening the welcome address no longer signs people out
+- Install the live site, then check sign-in and sign-out with AccessLobby there
 - Start the phone alarm that watches the live site, once production is installed (`deploy/alarm`)
 - Our own password reset is not going ahead, because AccessLobby handles recovery
-- Delete an account and its data from inside the app
 - A person's keyboard and screen reader check (EA-008)
-- Dependency updates: three wait because their checks fail (TypeScript 7 and Node 26). They come after launch
+- Dependency updates: TypeScript 7 and Node 26 wait because their checks fail. `@nestjs/testing` waits to move together with the rest of NestJS
 
 ## Blocked, waiting on the owner
 
@@ -84,6 +84,21 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 | Time (UTC) | Update |
 | --- | --- |
+| 2026-12-28 20:27 | PR 124 passed all required checks at 18:35. For Tuesday's build it now also joins the lessons of 28 December (PR 128, documents only) and a small change to both deploy scripts: only root can read their log. GitHub tests it again |
+| 2026-12-28 18:10 | PR 127 joined PR 124: saving a new item no longer asks now and then whether to discard it. Tested together: 125 API, 225 tracker, 93 deployment and 21 browser tests pass. **Correction to 17:02:** one of the 93 deployment tests had failed in the last run before that entry. We didn't keep its name. It didn't fail again in more than 15 full runs, so the cause is unknown; GitHub's runs passed. Other teams on the shared server: our turn is on Tuesday after Matlao's, before DonLoft's |
+| 2026-12-28 17:02 | PR 124 with the repair passed all required checks in GitHub. It now also joins PR 126, an error number for crashes of the page, and a daily backup schedule beside the hourly one. Tested together on our own machine with Node 24, the version in our images: 125 API, 225 tracker, 93 deployment, 70 database and 21 browser tests pass; 2 for the public pages, which are off, are skipped. Next turn on the shared staging server: Tuesday morning |
+| 2026-12-28 16:34 | A browser test in GitHub found a real fault in the version on staging: the page server could stop when someone left or reloaded a page just before the answer arrived. Docker starts it again by itself. Repaired in PR 124, with a test that fails without the repair. PR 125 to `main` waits until the repair has been on staging. PR 124 also keeps one backup a day for 35 days |
+| 2026-12-28 16:04 | The new version (bc340bd, PR 115) is live on staging since about 16:02. Checked there in a browser: a new account, a first subscription still there after a reload and in a second browser, asking for an account to be deleted and changing one's mind, and AccessLobby's sign-in page opening for our app. No page rule was broken. Not checked: signing in with a real AccessLobby account. Two invented accounts stay there until removing is switched on |
+| 2026-12-28 15:37 | PR 115 merged into `staging` at 15:30 (bc340bd), with PRs 114 and 116 to 123 in it. GitHub is testing the merged version; the server builds it after that. Not live on staging yet. 20 GB were free there before the build |
+| 2026-12-28 12:37 | PR 115 (c901d57) passed all required checks in GitHub, container builds included. One storage test failed on the run before, because it compared a printed age that changes by itself; its thread repaired the test. The build goes to staging this evening, on our turn, once the teams on the shared server write that it is free. Staging answers and still runs the version of 27 December |
+| 2026-12-28 10:42 | PRs 122 and 123 joined PR 115. Together 125 API, 221 tracker, 89 deployment, 69 database and 19 browser tests pass on our own machine. GitHub has not started its checks: many jobs are waiting there. Staging answers and still runs the version of 27 December. No answer yet on the server and the backup storage |
+| 2026-12-28 10:14 | PR 115 now joins PRs 114 and 116 to 121 in one build. Tested together on our own machine: 122 API, 218 tracker, 75 deployment, 65 database and 17 browser tests pass; 2 browser tests for the public pages are skipped until their wording is approved. The three database changes ran over data written by the version now on staging, every payment and total stayed, and that version still passes its 53 database tests on the changed database. Nothing of this is on staging yet |
+| 2026-12-28 09:41 | The owner set January 2027 as the firm deadline for the launch. The server and the backup storage are still to be chosen. PR 115 now also holds the lessons of 27 December and three library updates. On our own machine all 109 API, 201 tracker, 75 deployment, 53 database and 12 browser tests pass with them. It is not on staging yet |
+| 2026-12-28 05:10 | A browser test failed once at 04:40 on PR 115 and led to a real fault: on a slow device, Back right after a refresh sometimes did nothing until it was pressed again (6 of 192 tries). Repaired in PR 115 with a test that fails without the repair. All 12 browser tests and 201 tracker unit tests pass locally. The fault is on `staging` and `main` until PR 115 is merged |
+| 2026-12-28 02:37 | A test of the reminder emails failed once at 01:39 on PR 115. Cause found and repaired in the test: it switched a reminder off after an email could already have gone out. The app is unchanged. All checks of PR 115 passed again at 01:52 |
+| 2026-12-27 20:37 | PR 115 tightens the production kit before its first use: the backup log is readable for root only and doesn't repeat a refused row. PR 114 holds the lessons of 27 December. Both wait, because all teams agreed to start no build on the shared staging server until Monday 28 December, 12:00 UTC, moved at 23:54 to 16:00 UTC. ERPNext read 18 GB free at 18:56 |
+| 2026-12-27 17:38 | The CETECH storefront team wrote at 17:28 that its new shop opens in January 2028, by its owner's decision; nothing was said about the other shops or ERPNext's update. That sets no date for Tool Tracker: the live install still waits only for the owner's two answers. Staging answers; 12 GB free there by ERPNext's reading of 16:19, so we start no build before there is more room |
+| 2026-12-27 04:00 | PR 113, the repair for lists on slow devices, is live on staging since 03:50 (`3d21567`): containers healthy, no errors since the start, 15 GB free (80% used). PR 112 brought it and everything of PR 110 to `main` (`f73d803`), all checks passed. That is now the version for the live install, which still waits for the owner's two answers |
 | 2026-12-27 02:48 | A browser test failed once in PR 112. The cause is a real, small fault, on staging and `main` since 26 December: on a slow device, going back within a moment of opening another page could clear the list's filter. Nothing saved was affected. Repaired, with a test that fails without the repair. It goes to staging in the next free turn, then to `main` with PR 112 |
 | 2026-12-27 02:24 | PRs 109 to 111 are live on staging since 02:18 through PR 110 (`d063706`): safer updates, a limit on requests per visitor, processor caps for the live containers, and lessons. Containers healthy, no errors since the start, 16 GB free (79% used). The server's deploy script was still the one of 24 December, 02:18, and is now the current one; this was its first release, and it worked. It goes to `main` next, for the live install. Not checked on staging: reaching the limit |
 | 2026-12-27 00:38 | 26 December ended without the live install, because the choice of production server and backup storage is still open. The hourly check goes on until the live site is installed. PR 110 (safer updates, request limits, lessons) has passed all checks and waits for its turn on the staging server, which another team read at 23 GB free at 00:23 |

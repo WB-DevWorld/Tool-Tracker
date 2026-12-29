@@ -7,13 +7,16 @@ What is tested, how to run it, and what no test covers.
 | Suite | Command | Needs | Covers |
 | --- | --- | --- | --- |
 | API rules | `pnpm --dir apps/api test` | Nothing | Ledger, access, templates, schedules, services with stand-ins |
-| API end to end | `pnpm --dir apps/api test:e2e` | Built API, migrated PostgreSQL in `TEST_DATABASE_URL` and `DATABASE_URL` | Real HTTP and database: accounts, permissions, payments, approvals, AccessLobby and DonLoft against stand-ins |
+| API end to end | `pnpm --dir apps/api test:e2e` | Built API, migrated PostgreSQL in `TEST_DATABASE_URL` and `DATABASE_URL` | Real HTTP and database: accounts, permissions on every route, payments, approvals, AccessLobby and DonLoft against stand-ins |
 | Tracker | `pnpm --dir apps/tracker test` | Nothing | Billing, forms, imports, backup, server store, the small server |
 | Tracker build | `pnpm --dir apps/tracker verify` | Nothing | Types, tests, static build, offline files |
-| First visit | `pnpm --dir apps/tracker test:e2e` | Real-user build, built API, PostgreSQL, Chrome | A newcomer's journey in a browser on phone and desktop sizes, with axe accessibility checks ([details](../quality/FIRST-VISIT-CHECK.md)) |
+| First visit | `pnpm --dir apps/tracker test:e2e` | Real-user build, built API, PostgreSQL, Chrome | A newcomer's journey in a browser on phone and desktop sizes, with axe accessibility checks, a first item from one question and a short form, and a last day to cancel from form to calendar ([details](../quality/FIRST-VISIT-CHECK.md)) |
+| Public pages | Part of `test:e2e`, in a build that has them ([how](../PUBLIC-PAGES.md#looking-at-wording-before-it-is-approved)) | The same | The welcome and security pages with and without scripts, on phone and desktop sizes. Skipped in CI until their wording is approved |
 | First app | `pnpm --dir apps/web test` | Nothing | Its proxy |
 | Delivery | `node --test deploy/tests/*.test.mjs` | Nothing | Deploy scripts, release rules, architecture check, quality gate, documentation check, [storage report](../../deploy/storage-report/README.md#tests) |
 | Containers | `node deploy/scripts/verify-containers.mjs` and the other `verify-*` scripts | Docker | Images, migrations, restart, backup and restore of the first app's stack |
+
+A new `/api/v2` route fails `apps/api/test/permissions.e2e-spec.ts` until it is listed there with the answer that each kind of person gets.
 
 `pnpm lint && pnpm typecheck && pnpm test` runs what needs no database. **Never point a test at staging or production:** the end-to-end tests create accounts, and `STORAGE_DOCKER_TESTS=1` creates and removes images.
 
