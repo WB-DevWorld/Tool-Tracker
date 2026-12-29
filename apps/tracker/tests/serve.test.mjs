@@ -434,3 +434,37 @@ test('compresses a whole workspace, and passes "nothing changed" on without a bo
   assert.equal(same.res.headers['content-encoding'], undefined)
   assert.equal(same.body.length, 0)
 })
+
+test('goes on serving when a visitor leaves before the API has answered', async (t) => {
+  const visitor = new AbortController()
+  const answered = Promise.withResolvers()
+  const api = createServer(async (req, res) => {
+    if (req.url === '/api/v2/slow') {
+      visitor.abort()
+      // Time for the page server to notice that the visitor is gone.
+      await new Promise((done) => setTimeout(done, 100))
+      return res.end('{"late":true}', () => setTimeout(answered.resolve, 100))
+    }
+    res.end('{"ok":true}')
+  })
+  const root = await mkdtemp(join(tmpdir(), 'tracker-serve-'))
+  await writeFile(join(root, 'index.html'), '<!doctype html><p>tracker</p>')
+  const server = await start(
+    {
+      port: 0,
+      host: '127.0.0.1',
+      api: 'http://127.0.0.1:' + (await listen(api)),
+      public: 'https://tracker.example',
+    },
+    root,
+  )
+  t.after(() => {
+    server.close()
+    api.closeAllConnections()
+    api.close()
+  })
+  const base = 'http://127.0.0.1:' + server.address().port
+  await assert.rejects(fetch(base + '/api/v2/slow', { signal: visitor.signal }), { name: 'AbortError' })
+  await answered.promise
+  assert.deepEqual(await (await fetch(base + '/api/v2/next')).json(), { ok: true })
+})

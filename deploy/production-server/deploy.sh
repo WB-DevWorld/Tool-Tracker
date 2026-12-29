@@ -17,6 +17,9 @@ sha="${1:-}"
 cd "$STACK"
 exec 9>.deploy.lock
 flock -n 9 || { echo "another deploy is running" >&2; exit 1; }
+# For root only: a failing migration can print a row. No umask for the whole
+# script, because the images would take over the modes of the fetched files.
+touch deploy.log && chmod 600 deploy.log
 log() { echo "$(date -u +%FT%TZ) $*" | tee -a deploy.log; }
 value() { sed -n "s/^$1=//p" .env | tail -1; }
 host=$(value HOST) tag=${sha:0:12} previous=$(value IMAGE_TAG)

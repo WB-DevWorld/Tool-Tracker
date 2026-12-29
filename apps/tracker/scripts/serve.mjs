@@ -277,6 +277,8 @@ async function proxy(req, res, settings, path, limit) {
     return unanswered(res, req.method, path, error)
   }
   visitor?.answered(response.status)
+  // The person left in the meantime. Let the API stop sending, too.
+  if (res.destroyed) return void response.body?.cancel().catch(() => {})
   const out = {}
   response.headers.forEach((value, name) => {
     if (!HOP.has(name) && name !== 'set-cookie' && name !== 'content-encoding') out[name] = value
@@ -485,7 +487,7 @@ export async function start(settings = config(), root) {
   await stat(join(root, 'index.html'))
   const limit = limiter(settings.limits)
   const encrypted = settings.public.startsWith('https:')
-  const server = createServer(async (req, res) => {
+  const answer = async (req, res) => {
     // Browsers then keep to HTTPS here for 30 days, whatever link is followed.
     if (encrypted) res.setHeader('Strict-Transport-Security', 'max-age=2592000')
     let path
@@ -505,7 +507,15 @@ export async function start(settings = config(), root) {
     if (API_PATH.test(path)) return proxy(req, res, settings, path, limit)
     if (path.startsWith('/api/')) return send(res, 404, { error: 'Not found' })
     return file(req, res, root, path, settings)
-  })
+  }
+  // Whatever goes wrong with one request ends that request, not the server.
+  const server = createServer((req, res) =>
+    answer(req, res).catch((error) => {
+      const kind = [error?.name, error?.code].filter((x) => typeof x === 'string').join(' ')
+      console.error(JSON.stringify({ event: 'error', at: new Date(), code: 'REQUEST_FAILED', kind }))
+      res.destroy()
+    }),
+  )
   await new Promise((done) => server.listen(settings.port, settings.host, done))
   return server
 }

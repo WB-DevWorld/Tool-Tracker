@@ -1,7 +1,12 @@
 # Copy to /etc/cron.d/tooltrack-v03-backup on the production server.
-# Daily at 02:17 server time. The umask keeps the log readable for root only.
-# A failed backup sends a message to the phone when
-# deploy/alarm is set up beside it (see its README).
+# Every hour a backup; every night the newest copy away from here is fetched
+# and restored. The umask keeps the log readable for root only.
+# One failed hour only stands in backup.log. A message goes to the phone when
+# no backup arrived for three hours, when no daily copy was kept for 26, or
+# when the nightly restore fails. That needs deploy/alarm beside it (see its
+# README). For a server shared with other projects there is backup-daily.cron.
 SHELL=/bin/bash
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-17 2 * * * root umask 077; /opt/tooltrack-v03-production/backup.sh >>/opt/tooltrack-v03-production/backup.log 2>&1 || /opt/tooltrack-watch/watch.sh --say "Tool Tracker backup failed" "See backup.log on the live server"
+41 * * * * root umask 077; /opt/tooltrack-v03-production/backup.sh --quick >>/opt/tooltrack-v03-production/backup.log 2>&1
+51 2 * * * root umask 077; /opt/tooltrack-v03-production/check-offsite.sh >>/opt/tooltrack-v03-production/backup.log 2>&1 || /opt/tooltrack-watch/watch.sh --say "Tool Tracker backup can't be restored" "See backup.log on the live server"
+56 * * * * root cd /opt/tooltrack-v03-production/backups && [ -n "$(find .last-good -mmin -185 2>/dev/null)" ] && [ -n "$(find .last-daily -mmin -1565 2>/dev/null)" ] || /opt/tooltrack-watch/watch.sh --say "Tool Tracker backups are late" "None for 3 hours, or no daily copy for 26. See backup.log on the live server"

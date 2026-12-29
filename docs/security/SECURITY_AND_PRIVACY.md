@@ -22,7 +22,7 @@ This is a public page. Open gaps are described only by effect; the owner has the
 | Search engines | Every page asks not to be listed until the owner turns that on for the two [public pages](../PUBLIC-PAGES.md) | [`serve.mjs`](../../apps/tracker/scripts/serve.mjs), `publicPages.test.mjs` |
 | AI | Off. Sends only pasted text, stores and logs none of it, a person confirms | [`drafts.ts`](../../apps/api/src/workspaces/drafts.ts) |
 | Secrets | In `.env` on the server, mode 600. Scanned for on every pull request | [Operations](../operations/OPERATIONS.md) |
-| Error log | Keeps the kind and place of a failure, never its message, the address asked for, the person or the workspace | [`errors.ts`](../../apps/api/src/errors/errors.ts), `errors.e2e-spec.ts` |
+| Error log | Keeps the kind and place of a failure, never its message, the address asked for, the person or the workspace. Browsers may report crashes of the page: only fixed forms fit, and at most ten a minute are kept | [`errors.ts`](../../apps/api/src/errors/errors.ts), [`crash.ts`](../../apps/tracker/lib/crash.ts), `errors.e2e-spec.ts`, `crash.test.mjs` |
 | Supply chain | Frozen lockfile, pinned Actions and images, vulnerability checks required to merge | [Development guide](../engineering/DEVELOPMENT.md#dependencies) |
 | History | Payments are added or reversed, approvals are kept, activity is only added | [Database](../architecture/DATABASE.md) |
 

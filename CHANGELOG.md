@@ -20,6 +20,7 @@ Everything since v0.1.4, on `staging` and not yet released under a version numbe
 - A notice for the person whose work a supervisor returned or approved.
 - A title for each view in the browser tab, and a request to search engines not to list the site yet.
 - An error log: a failure shows a number, and the number finds it on the server. It holds nothing about people.
+- A page that crashes says so, with an error number and a way back, instead of the framework's own message.
 - A limit on requests for each visitor, and a processor cap for each container in the production kit.
 - Pages run only the scripts of our own build, and browsers keep to HTTPS.
 - A test that tries every route as each kind of person who must be refused.
@@ -37,6 +38,8 @@ Everything since v0.1.4, on `staging` and not yet released under a version numbe
 - Staging deploys itself after each merge that passes CI, and returns to the previous version when unhealthy.
 - Every pull request answers ten quality questions.
 - One press of Back passes an item that was closed, also on a slow device right after a refresh.
+- Leaving or reloading a page just before its answer arrives no longer restarts the page server. One failing request can't stop it.
+- The production kit makes a backup every hour, keeps one of each day for 35 days, restores the newest copy every night, and says so when backups are late.
 - The production kit's backup log is readable for root only and never repeats a row that a restore refused.
 - Someone with nothing yet sees one question instead of an empty overview. The subscription, expense and tool forms ask for the main things and fold the rest away.
 - A new expense starts as Complete instead of Draft.
@@ -45,6 +48,7 @@ Everything since v0.1.4, on `staging` and not yet released under a version numbe
 
 ### Fixed
 
+- Saving a new item no longer asks now and then whether to discard it.
 - Every line in a subscription's ledger has its own place, and payments in another currency are refused.
 - Text that the database cannot store is refused with a clear answer instead of failing.
 - Pickers and links offer only items, categories and departments that the person can see.

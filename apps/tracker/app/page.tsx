@@ -23,6 +23,7 @@ import { useAppearance } from '../lib/appearance'
 import { roleOf } from '../lib/team'
 import { starterTemplates } from '../components/RecordFields'
 import { JOIN_KEY } from '../components/Team'
+import { watchCrashes } from '../lib/crash'
 import { forgetPlaces, resumePlace } from '../lib/place'
 import type { Catalog } from '../lib/tracker'
 import WorkspaceApp from '../components/WorkspaceApp'
@@ -100,6 +101,7 @@ export default function Home() {
     toast.current = window.setTimeout(() => say(''), 4500)
   }
   useEffect(() => {
+    const stopWatching = watchCrashes()
     settle()
     resumePlace()
     function navigate(event?: HashChangeEvent) {
@@ -227,6 +229,7 @@ export default function Home() {
         .register('/sw.js')
         .catch(() => notify('Offline setup unavailable. You can still work here.'))
     return () => {
+      stopWatching()
       stopKeeping?.()
       window.removeEventListener('hashchange', navigate)
       window.removeEventListener('focus', onFocus)

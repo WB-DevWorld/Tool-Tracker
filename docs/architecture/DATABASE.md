@@ -91,7 +91,7 @@ erDiagram
 
 | Model | Table | Holds |
 | --- | --- | --- |
-| ErrorLog | `error_logs` | Failures of the app under the number the person was shown. No person, workspace, address or message. Kept for 90 days |
+| ErrorLog | `error_logs` | Failures of the app, and crashes of the page in a browser, under the number the person was shown. No person, workspace, address or message. Kept for 90 days |
 
 ## The first app's tables
 

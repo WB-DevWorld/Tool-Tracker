@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -42,6 +42,7 @@ esac`);
     cpSync(join(deploy, `${kind}-server`, 'deploy.sh'), join(stack, 'deploy.sh'));
     writeFileSync(join(stack, 'backup.sh'), 'exit 0\n');
     writeFileSync(join(stack, 'compose.yaml'), 'old\n');
+    writeFileSync(join(stack, 'deploy.log'), 'older\n', { mode: 0o644 });
     writeFileSync(join(stack, '.env'), 'HOST=app.example.com\nIMAGE_TAG=previous\n');
     const { HOST: _, ...env } = process.env;
     const result = spawnSync('bash', ['./deploy.sh', sha, '--yes-production'], {
@@ -59,6 +60,10 @@ esac`);
       migrate: calls.findIndex(call => / run .*migrate/.test(call)),
       ups: calls.map((call, index) => ({ call, index })).filter(({ call }) => call.includes(' up -d')),
       calls,
+      log: {
+        mode: statSync(join(stack, 'deploy.log')).mode & 0o777,
+        text: readFileSync(join(stack, 'deploy.log'), 'utf8'),
+      },
     };
   } finally {
     rmSync(root, { recursive: true });
@@ -73,6 +78,9 @@ for (const kind of ['production', 'staging']) {
     assert.match(run.calls[run.migrate], new RegExp(`--no-deps .*tag=${sha.slice(0, 12)}$`));
     assert.deepEqual(run.ups, []);
     assert.equal(run.compose, 'old\n');
+    // The tool's own message can hold a row, so only root reads the log.
+    assert.equal(run.log.mode, 0o600);
+    assert.match(run.log.text, /^older\n/);
     assert.match(run.env, /^IMAGE_TAG=previous$/m);
     // The staging timer must not try the same commit again every 5 minutes.
     if (kind === 'staging') assert.equal(run.skipped, true);
