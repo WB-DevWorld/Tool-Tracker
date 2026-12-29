@@ -6,6 +6,7 @@ Everything since v0.1.4, on `staging` and not yet released under a version numbe
 
 ### Added
 
+- People can have their account deleted. They have 30 days to change their mind, and shared teams keep their work.
 - The tracker (`apps/tracker`) as the product frontend, with real accounts.
 - Personal and team workspaces with roles, branches, invitations and handover of open work.
 - Tools, subscriptions, part payments, waivers, reversals and renewals.
@@ -29,7 +30,6 @@ Everything since v0.1.4, on `staging` and not yet released under a version numbe
 
 ### Built and switched off
 
-- Removing accounts whose owner asked for it. Asking, and changing one's mind, works.
 - Reminder emails, Fill from text (AI), AccessLobby sign-in, and file attachments through DonLoft.
 - Public welcome and security pages that can be read without scripts, with a sitemap. They wait for approved wording.
 

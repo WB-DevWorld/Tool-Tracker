@@ -1,5 +1,9 @@
 # Decision log
 
+## 2026-12-29
+
+- **Deleting an account.** The owner chose: 30 days to change one's mind, then the account and its own workspace are removed for good, and shared teams keep the work without the name ([details](../security/SECURITY_AND_PRIVACY.md#deleting-an-account)). Removing is switched on.
+
 ## 2026-12-28
 
 - **January 2027 launch.** The owner set January 2027 as the firm launch target for all projects and asked for everything that does not need the owner to be built, tested, merged and deployed to staging, in parallel. This is owner-directed work, so `PAUSED` does not stop it. Production keeps its own release steps.
