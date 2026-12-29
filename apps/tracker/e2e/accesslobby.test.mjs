@@ -6,7 +6,7 @@ import { createHash, generateKeyPairSync, randomBytes, randomUUID, sign } from '
 import { once } from 'node:events'
 import { createServer } from 'node:http'
 import { after, before, test } from 'node:test'
-import { button, close, desk, dialog, main, open, phone, sound, view, visitor } from './app.mjs'
+import { button, close, desk, dialog, main, open, phone, signUp, sound, view, visitor } from './app.mjs'
 
 const origin = 'http://localhost:3420'
 const lobby = 'http://localhost:3422'
@@ -136,7 +136,7 @@ after(async () => {
 
 const lobbyLink = (page) => dialog(page).getByRole('link', { name: /with AccessLobby$/ })
 async function register(page, name) {
-  await button(page, 'Create a free account').click()
+  await button(page, signUp).click()
   await lobbyLink(page).waitFor()
   assert.equal(await page.getByLabel('Password').count(), 0, 'offers a password that can’t be used')
   await lobbyLink(page).click()
@@ -178,7 +178,7 @@ test('a newcomer signs up through AccessLobby, saves a tool and can leave a shar
   await page.getByRole('heading', { level: 1, name: 'Overview' }).waitFor()
 
   await profile(page, 'Sign out of all connected apps')
-  await button(page, 'Create a free account').waitFor()
+  await button(page, signUp).waitFor()
   await button(page, 'Sign in').click()
   await lobbyLink(page).click()
   // The next person is asked who they are.

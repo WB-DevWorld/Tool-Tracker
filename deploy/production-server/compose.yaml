@@ -72,9 +72,9 @@ services:
       # "off" leaves AccessLobby as the only way in.
       PASSWORD_SIGN_IN: ${PASSWORD_SIGN_IN:-}
       # People can ask for their account to be deleted, and wait this many days
-      # (30 when empty). Nothing is removed until ACCOUNT_REMOVAL is "on".
+      # (30 when empty). Then they are removed for good. "off" in .env stops that.
       ACCOUNT_DELETION_DAYS: ${ACCOUNT_DELETION_DAYS:-}
-      ACCOUNT_REMOVAL: ${ACCOUNT_REMOVAL:-}
+      ACCOUNT_REMOVAL: ${ACCOUNT_REMOVAL:-on}
       # Optional: file attachments stay off until the app's ID and key are set.
       # See docs/ATTACHMENTS.md.
       # DonLoft has no production service yet, so its address is empty too.

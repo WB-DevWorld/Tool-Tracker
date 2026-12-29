@@ -1,6 +1,6 @@
-// The public pages in a real browser, with and without scripts. Skipped while
-// the build has none, because their wording is not approved yet. To run it
-// before that, build with PUBLIC_PAGES_FILE (docs/PUBLIC-PAGES.md).
+// The public pages in a real browser, with and without scripts. Skipped in a
+// build without them. To try wording that is not approved yet, build with
+// PUBLIC_PAGES_FILE (docs/PUBLIC-PAGES.md).
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import { after, before, test } from 'node:test'

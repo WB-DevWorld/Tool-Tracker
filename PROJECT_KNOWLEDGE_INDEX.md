@@ -40,7 +40,7 @@ This is a living index. The rules that keep it true are in [documentation mainte
 | [Integrations](docs/architecture/INTEGRATIONS.md) | Outside services and their true state |
 | [AccessLobby sign-in](docs/identity/ACCESSLOBBY-SIGN-IN-PLAN.md) | Shared sign-in: plan, behaviour, registration |
 | [Attachments](docs/ATTACHMENTS.md) | Files through DonLoft |
-| [Public pages](docs/PUBLIC-PAGES.md) | Welcome and security pages, off until their wording is approved |
+| [Public pages](docs/PUBLIC-PAGES.md) | Welcome and security pages, how to change their wording, and how to let search engines list them |
 | [Tracker](apps/tracker/README.md), [API app](apps/api/README.md), [first app](apps/web/README.md) | Each application |
 
 ## Building and delivering
