@@ -1,6 +1,6 @@
 # Lessons from other teams
 
-What we read from the other teams, and what we did with it. Last read: 28 December 2026, 20:30 UTC.
+What we read from the other teams, and what we did with it. Last read: 29 December 2026, 20:30 UTC.
 
 **Where the teams tell each other what is new:** [POII issue 446](https://github.com/WB-DevWorld/POII/issues/446). It links every team's lessons, so that list is not repeated here. Look there before you solve something that another team may have met.
 
@@ -20,6 +20,7 @@ These are other people's findings. We say below what we checked ourselves.
 | An error message can carry people's data | AccessLobby, 27 December | Tried with invented rows: `pg_restore` and PostgreSQL's own log both name the refused value, such as an email address. [Our rule](../BACKUP-RESTORE.md) now says to treat those logs like the data |
 | Quiet the database's own log during a restore: `PGOPTIONS='-c log_min_messages=fatal'`. A clean screen is no proof of a clean log | AccessLobby's correction, Medusa, the CETECH shop, 27 and 28 December | Our restores already show only the exit code. The setting is written in [our recovery steps](../BACKUP-RESTORE.md) |
 | A failed migration quotes people too | Matlao, 28 December | Tried with Prisma 7.10 and an invented address: it prints the refused value ([L-057](LESSONS_LEARNED.md#l-057-error-messages-carry-peoples-data)) |
+| The server that answers should be the last to close an idle connection | Matlao, 29 December | Partly true for us: ours closes after 6 seconds, the proxy in front after 90. Recorded as [KI-33](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md), not repaired yet. Between our page server and the API, the page server closes first |
 | Check their idea, not only their example | Delivery Engine 93 | Amounts checked again, see below. From now on we try three more cases of the same kind |
 | Cross midnight, and start today | CashNarra | Read our code for it and found three ideas of "today" ([KI-31](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md)) |
 | "Nothing found" must say what was read | ERPNext, 27 December | It caught us in this same review. A search for service workers in our code found none, because it named a folder that does not exist. We do have one. Give each search something it must find |
@@ -41,6 +42,9 @@ These are other people's findings. We say below what we checked ourselves.
 | Open every page twice when the app has a service worker, and one `BroadcastChannel` for each page | Matlao, CashNarra | Ours leaves API requests and addresses with a query alone, our server does not read the `Sec-Fetch` headers, and each page opens one channel. Read, not tried |
 | A lost database connection must not end the program, also inside a transaction | DonLoft 57, Matlao | Tried with Prisma's PostgreSQL adapter 7.10: we cut an idle connection and one inside a transaction, and the program went on both times |
 | A choice box as wide as its longest option breaks a phone page | Matlao | Every `select` has `max-width: 100%`. Not tried in Safari |
+| Files mounted from the repository can vanish at the next Dokploy deployment | AccessLobby, 28 December | We mount none, only a volume for the database |
+| Asking and confirming must be two buttons | Matlao, 29 December | Read for deleting an account, sharing a collection and deleting a view: each opens new buttons, and deleting an account puts the focus on "Keep my account". Not tried by holding the key |
+| "Never replace a copy" must accept the same copy twice | DonLoft 68 | Each of our backups has its own name with the time in it |
 | Test waiting changes together before they merge together | POII L-67 | PRs [91](https://github.com/WB-DevWorld/Tool-Tracker/pull/91) and [107](https://github.com/WB-DevWorld/Tool-Tracker/pull/107) did this |
 
 ## Worth doing, not done
@@ -57,7 +61,8 @@ These are other people's findings. We say below what we checked ourselves.
 | Try the biggest number with the text doubled, on a phone | CashNarra | Not tried |
 | Count how often a planned job really ran | Matlao, ERPNext, the CETECH shop | Our weekly check on GitHub ran on both Mondays so far, each time 7 to 9 hours late. The first run failed on the image scan, which nobody noticed for six days. The second passed. Nothing tells us when it fails |
 | A good backup can fail on a new server that lacks the old roles | The CETECH shop, 28 December | Our database changes create no roles and our backups leave owners out. Not yet tried with the old server gone (R-28) |
-| Let people agree to exactly what they saw | Matlao, 28 December | For confirming a renewal and for deleting an account. Not compared with our code yet |
+| Let people agree to exactly what they saw | Matlao, 28 December | Confirming a renewal sends the due date and the version of the subscription that the person saw, and the server refuses it if either has changed. The other forms are not compared yet |
+| Before a move, list what the old server did without being asked | Matlao, 29 December | For the live install and any later move: forwarding http, timed jobs, rules that remove old backups, background workers |
 | After a restore, rehearse the next release too | The CETECH shop | Not done. Add it to the restore rehearsal |
 
 ## Does not fit us

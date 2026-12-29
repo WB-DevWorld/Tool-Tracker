@@ -341,7 +341,11 @@ The ten above, in seven parts. Each one happened and is VERIFIED in pull request
 
 ### L-057 Error messages carry people's data
 **Task:** the error log ([PR 118](https://github.com/WB-DevWorld/Tool-Tracker/pull/118)) and the backup log ([PR 115](https://github.com/WB-DevWorld/Tool-Tracker/pull/115)), 28 December. **Problem:** an error written out whole can hold what someone typed. We found names or email addresses possible in the lines of our API, the sign-in library and the reminder emails, and in what `pg_restore` says about a refused row. In a trial with invented rows, a failing `prisma migrate deploy` printed an email address too, and PostgreSQL wrote it to its own log.
-**Do:** write the kind of error, the place in the code and a number that people can quote, never the message. Make each part fail once with an invented address, then search every log for it. Our design is [TD-16](TECHNICAL_DECISIONS.md#td-16-our-own-error-log-without-messages). What we learned from others is under [lessons from other teams](LESSONS_FROM_OTHER_TEAMS.md).
+**Do:** write the kind of error, the place in the code and a number that people can quote, never the message. Make each part fail once with an invented address, then search every log for it. Our design is [TD-16](TECHNICAL_DECISIONS.md#td-16-our-own-error-log-without-messages). Where a message is needed for a repair, as in the deploy log, let only the administrator read it ([PR 124](https://github.com/WB-DevWorld/Tool-Tracker/pull/124)). Set that on the log file itself: a strict `umask` for the whole deploy script would also reach the code it fetches, and the apps could then be unable to read their own files. What we learned from others is under [lessons from other teams](LESSONS_FROM_OTHER_TEAMS.md).
+
+### L-058 A decision can make an approved sentence untrue
+**Task:** the public security page, 29 December. **Problem:** the owner approved its wording at 18:43 UTC, and confirmed the rule for deleting accounts in another conversation one minute later. The approved page still said that an account cannot be deleted in the app. It was noticed because one place sees all conversations. The new sentence got its own approval, and the two changes now go live together ([PR 129](https://github.com/WB-DevWorld/Tool-Tracker/pull/129), [PR 130](https://github.com/WB-DevWorld/Tool-Tracker/pull/130)).
+**Do:** keep a list beside the page: which sentence depends on which setting. Whoever changes the setting looks there. Tie the two changes to one release, and ask again for the new sentence, because the old approval does not cover it.
 
 ## AI features
 
@@ -463,3 +467,7 @@ The numbers of the first testing group are used up, so it continues here.
 ### L-088 Agree on the seam before two people change one form
 **Task:** 28 December. Two threads needed the same subscription form: one to shorten it ([PR 120](https://github.com/WB-DevWorld/Tool-Tracker/pull/120)), one to add three fields ([PR 117](https://github.com/WB-DevWorld/Tool-Tracker/pull/117)). **What worked:** before either had code, they agreed that the new fields would be one component on one line, where it would go, and when the folded part must open. The second merge moved one line.
 **Do:** agree on the place, the name and who owns the stored format first. It takes two messages. Say also which of the two goes in first.
+
+### L-089 Ask for approval where the work will be done
+**Task:** installing a script on the shared server, 29 December. **Problem:** the owner had said yes on a decision card. The part that does the work on another computer could not see that answer, and rightly refused to touch the server. The owner had to say the same thing a second time.
+**Do:** before you ask, find out who must be able to see the answer, and ask once, there. A helper that stops because it cannot see an approval is doing its job; do not talk it round.
