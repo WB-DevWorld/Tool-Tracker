@@ -1,6 +1,6 @@
 # Tool Tracker launch status
 
-**Target:** January 2027 (owner, 28 December); no exact day yet · **Last updated:** 2026-12-29 19:37 UTC
+**Target:** January 2027 (owner, 28 December); no exact day yet · **Last updated:** 2026-12-29 20:33 UTC
 
 > The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). A scheduled check refreshes it once an hour until the live site is installed, which is the most often the scheduler allows. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
 
@@ -84,6 +84,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 | Time (UTC) | Update |
 | --- | --- |
+| 2026-12-29 20:33 | Friday's build is joined on this branch: PRs 129, 130 and 131, the sign-in library 1.7.32 (PRs 99 and 100), and the page server now keeps an idle connection longer than the proxy in front of it. Passed here with Node 24: lint, 125 API, 226 tracker, 70 database and 23 browser tests, and 93 of 94 deployment tests, with one left out because it needs a Docker of its own. Not on staging yet |
 | 2026-12-29 19:37 | Installed on staging after all, at 19:34 (reported by the thread that did it): the new deploy script, which ran once without an error and had nothing to deploy, and the nightly storage report. The script has not carried out a release yet; Friday's build is its first. This replaces the line below |
 | 2026-12-29 19:37 | The install of the new deploy script and the storage report on staging has not happened yet: it was called off at 19:15 because one confirmation was missing, and it follows in a later gap before Wednesday 18:45 UTC. AccessLobby plans about a minute of maintenance on its live sign-in on Wednesday at 09:30 UTC; our live site isn't installed yet, so nobody of ours is affected |
 | 2026-12-29 19:03 | PRs 129 and 130 are read and all their required checks passed. Both wait for our joined staging build of Friday 1 January, together with two small updates of the sign-in library (PRs 99 and 100) if our tests pass with them |
