@@ -2,7 +2,7 @@
 
 The pages a visitor or a search engine can read without signing in: the welcome page at `/` and the security page at `/security`. Both can be read with scripts turned off.
 
-**The wording is approved and in the build.** The owner approved it as written on 29 December 2026. Search engines are still asked not to list any page.
+**The wording is approved and in the build.** The owner approved it on 29 December 2026, with a new sentence about deleting an account, which was switched on the same day. Search engines are still asked not to list any page.
 
 This repository is public, so a new wording that waits for approval is not kept here, not even in a pull request.
 
@@ -25,7 +25,7 @@ A change to the product can make a sentence untrue. Look here when one of these 
 
 | Change | Sentence to look at |
 | --- | --- |
-| `ACCOUNT_REMOVAL=on` | "You can’t delete your account inside the app yet." |
+| `ACCOUNT_REMOVAL` or `ACCOUNT_DELETION_DAYS` | Anything the page says about deleting an account |
 | `PASSWORD_SIGN_IN` not `off` on the live site | "You sign in with AccessLobby", and that we never see the password |
 | AI, attachments or a new outside service switched on | What we keep, and what is not in place yet |
 | An outside security test | "No outside security company has tested Tool Tracker yet." |

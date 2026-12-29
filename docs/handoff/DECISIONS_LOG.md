@@ -2,7 +2,8 @@
 
 ## 2026-12-29
 
-- **Public pages.** The owner approved the wording of the welcome and security pages as written, including the list of what is not in place yet. It does not cover search engines, prices, the target audience, the terms or the privacy notice. See `docs/PUBLIC-PAGES.md`.
+- **Public pages.** The owner approved the wording of the welcome and security pages as written, including the list of what is not in place yet. The next decision made one sentence untrue, that an account can't be deleted in the app. The owner approved a new one the same day. It does not cover search engines, prices, the target audience, the terms or the privacy notice. See `docs/PUBLIC-PAGES.md`.
+- **Deleting an account.** The owner chose: 30 days to change one's mind, then the account and its own workspace are removed for good, and shared teams keep the work without the name ([details](../security/SECURITY_AND_PRIVACY.md#deleting-an-account)). Removing is switched on.
 
 ## 2026-12-28
 

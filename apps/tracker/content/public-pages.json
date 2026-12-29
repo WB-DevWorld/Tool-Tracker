@@ -94,7 +94,8 @@
         "points": [
           "Your name and email, what you save, and who changed it and when.",
           "For each sign-in, the internet address and the browser used, to protect your account.",
-          "There is no advertising and no visitor tracking in Tool Tracker."
+          "There is no advertising and no visitor tracking in Tool Tracker.",
+          "You can delete your account under Preferences. After 30 days to change your mind, it goes for good. Teams keep their work without your name. Older backups keep it until they are deleted."
         ]
       },
       {
@@ -117,7 +118,6 @@
         "title": "What is not in place yet",
         "points": [
           "No outside security company has tested Tool Tracker yet.",
-          "You can’t delete your account inside the app yet.",
           "The people who run our server can reach stored information when they maintain it."
         ]
       }

@@ -38,7 +38,7 @@ Which outside standards matter to Tool Tracker, how far the project follows them
 
 **Evidence:** little is collected; no analytics; data stays in one database; each service receives only what it needs; a workspace can be exported.
 
-**Gaps:** only a short privacy note, no retention period, no account deletion in the app (KI-27), no written procedure for a breach beyond [operations](../operations/OPERATIONS.md#when-something-is-wrong), no registration or legal review known.
+**Gaps:** only a short privacy note, no retention period, no written procedure for a breach beyond [operations](../operations/OPERATIONS.md#when-something-is-wrong), no registration or legal review known.
 
 **Improve:** the owner decides retention and approves a notice; then build deletion. **Priority: high, before the public is invited.**
 
