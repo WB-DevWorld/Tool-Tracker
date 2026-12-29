@@ -1,6 +1,6 @@
 # Tool Tracker launch status
 
-**Target:** January 2027 (owner, 28 December); no exact day yet · **Last updated:** 2026-12-28 20:27 UTC
+**Target:** January 2027 (owner, 28 December); no exact day yet · **Last updated:** 2026-12-29 05:38 UTC
 
 > The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). A scheduled check refreshes it once an hour until the live site is installed, which is the most often the scheduler allows. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
 
@@ -39,8 +39,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 ## In progress
 
-- The version of 28 December (PR 115) runs on staging and goes to `main` next (PR 125), the branch the live site is installed from, once the repair in PR 124 is on staging too. Real sign-in through AccessLobby has not been tried on it yet: that needs a person's account
-- PR 124, a repair in the page server and an hourly backup for the live site, restored every night as a test. Not merged and not installed: every merge starts a build on the shared server
+- PR 125 brings the version on staging (081202b, PRs 115 and 124) to `main`, the branch the live site is installed from. Real sign-in through AccessLobby has not been tried on it yet: that needs a person's account
 - Removing accounts for good is built and switched off, until the owner confirms the rule
 
 ## Outstanding
@@ -84,6 +83,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 | Time (UTC) | Update |
 | --- | --- |
+| 2026-12-29 05:38 | PR 124 merged into `staging` at 05:20 (081202b) with PRs 126, 127 and 128 in it, and live there since 05:38 at the latest. Checked in a browser: sign-up, a first subscription kept after a reload and seen in a second browser, AccessLobby's sign-in page. We also broke off requests before their answer, and the server went on answering; that doesn't prove the repair there, because the web service in front may hide it. The automatic test does. Free space before the build: 20 GB |
 | 2026-12-28 20:27 | PR 124 passed all required checks at 18:35. For Tuesday's build it now also joins the lessons of 28 December (PR 128, documents only) and a small change to both deploy scripts: only root can read their log. GitHub tests it again |
 | 2026-12-28 18:10 | PR 127 joined PR 124: saving a new item no longer asks now and then whether to discard it. Tested together: 125 API, 225 tracker, 93 deployment and 21 browser tests pass. **Correction to 17:02:** one of the 93 deployment tests had failed in the last run before that entry. We didn't keep its name. It didn't fail again in more than 15 full runs, so the cause is unknown; GitHub's runs passed. Other teams on the shared server: our turn is on Tuesday after Matlao's, before DonLoft's |
 | 2026-12-28 17:02 | PR 124 with the repair passed all required checks in GitHub. It now also joins PR 126, an error number for crashes of the page, and a daily backup schedule beside the hourly one. Tested together on our own machine with Node 24, the version in our images: 125 API, 225 tracker, 93 deployment, 70 database and 21 browser tests pass; 2 for the public pages, which are off, are skipped. Next turn on the shared staging server: Tuesday morning |
