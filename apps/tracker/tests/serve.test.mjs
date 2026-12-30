@@ -1,4 +1,6 @@
 import test from 'node:test'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { Agent, createServer, request } from 'node:http'
@@ -494,4 +496,40 @@ test('keeps an idle connection open longer than the proxy in front does', async 
       .end(),
   )
   assert.equal(headers['keep-alive'], 'timeout=120')
+})
+
+test('a stop signal lets a running answer finish, takes no new ones and ends', async (t) => {
+  const asked = Promise.withResolvers()
+  const api = createServer((req, res) => {
+    asked.resolve()
+    setTimeout(() => res.end('{"saved":true}'), 500)
+  })
+  const apiPort = await listen(api)
+  t.after(() => stop(api))
+  const root = await mkdtemp(join(tmpdir(), 'tracker-serve-'))
+  await writeFile(join(root, 'index.html'), '<!doctype html><p>tracker</p>')
+  const code = `
+    const { endOnStop, start } = await import(${JSON.stringify(new URL('../scripts/serve.mjs', import.meta.url).href)})
+    const server = await start(${JSON.stringify({
+      port: 0,
+      host: '127.0.0.1',
+      api: 'http://127.0.0.1:' + apiPort,
+      public: 'http://tracker.example',
+    })}, ${JSON.stringify(root)})
+    endOnStop(server)
+    console.log(server.address().port)`
+  const child = spawn(process.execPath, ['--input-type=module', '-e', code], {
+    stdio: ['ignore', 'pipe', 'inherit'],
+  })
+  t.after(() => child.kill('SIGKILL'))
+  const ended = once(child, 'exit')
+  const [port] = await once(child.stdout, 'data')
+  const base = 'http://127.0.0.1:' + String(port).trim()
+  const answer = fetch(base + '/api/v2/save')
+  await asked.promise
+  child.kill('SIGTERM')
+  await new Promise((done) => setTimeout(done, 100))
+  await assert.rejects(fetch(base + '/healthz', { headers: { connection: 'close' } }))
+  assert.deepEqual(await (await answer).json(), { saved: true })
+  assert.deepEqual(await ended, [0, null])
 })
