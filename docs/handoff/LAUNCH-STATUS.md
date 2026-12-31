@@ -1,6 +1,6 @@
 # Tool Tracker launch status
 
-**Target:** January 2027 (owner, 28 December); no exact day yet · **Last updated:** 2026-12-31 16:26 UTC
+**Target:** January 2027 (owner, 28 December); no exact day yet · **Last updated:** 2026-12-31 16:46 UTC
 
 > The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). A scheduled check refreshes it once an hour until the live site is installed, which is the most often the scheduler allows. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
 
@@ -84,6 +84,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 | Time (UTC) | Update |
 | --- | --- |
+| 2026-12-31 16:45 | The parts of the staging version were checked by the threads that built them, and it is in `main` (PR 138, 71b04d1); that deploys nothing. The next build is joined from PRs 134 to 137 plus three small corrections: clearer words after a payment's answer got lost, no promise of a handover note that no screen shows, and spoken day names on the welcome page. Its tests pass here: 125 API, 236 tracker, 73 database, 25 browser. We asked for a turn on Friday 1 January at 10:15 UTC |
 | 2026-12-31 16:26 | PR 133 merged at 16:01, checks passed at 16:17, and staging runs it since 16:24 (e36f955). The site was away for less than a minute. Checked from outside: the start page with its new wording, the security page, no listing by search engines, the health check, a new invented account with a first subscription that is still there after a reload and in a second browser, and AccessLobby's sign-in page. The threads now check their own parts; after that it goes to `main`. Waiting for the next build: PRs 134 (faster pages), 135, 136 (documents) and 137 (a Files heading that says storage isn't connected yet) |
 | 2026-12-31 15:37 | Our turn on the shared staging server came. We let one team with a smaller build go first, because there is then room for both. PR 133 follows when that team is done |
 | 2026-12-31 13:37 | The shared staging server is free for builds again. Another team is building; two more go before us. We offered to take our turn with PR 133 this evening after them, or on 1 January if there isn't enough time or room |
