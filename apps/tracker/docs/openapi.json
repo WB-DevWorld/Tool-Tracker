@@ -1904,7 +1904,7 @@
           "Records"
         ],
         "operationId": "reviewRecord",
-        "summary": "Submit a complete record for approval (staff: unassigned or their own), or approve, return or reopen it (supervisors). Return and Reopen need a note. A submitted record cannot change; an approved one keeps its signed content and only its progress and completed rounds move on.",
+        "summary": "Submit a complete record for approval (staff: unassigned or their own), or approve, return or reopen it (supervisors). Withdraw takes a submission back before it is answered (whoever submitted it). Return and Reopen need a note. A submitted record cannot change; an approved one keeps its signed content and only its progress and completed rounds move on.",
         "responses": {
           "200": {
             "description": "Success.",
@@ -2009,7 +2009,8 @@
                       "Submit",
                       "Approve",
                       "Return",
-                      "Reopen"
+                      "Reopen",
+                      "Withdraw"
                     ]
                   },
                   "note": {

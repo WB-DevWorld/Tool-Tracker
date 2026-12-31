@@ -34,6 +34,8 @@ export function Logo({ row }: { row: Pick<Entry, 'name'> & { kind?: string } }) 
     </span>
   )
 }
+export const moment = (at: number) =>
+  new Date(at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })
 export function calendar(d: string) {
   return new Date(d + 'T12:00:00').toLocaleDateString('en-GB', {
     day: 'numeric',

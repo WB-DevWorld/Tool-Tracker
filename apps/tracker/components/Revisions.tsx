@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { Columns2, Paperclip } from 'lucide-react'
 import type { Entry } from '../lib/tracker'
 import type { Item } from '../lib/types'
-import { revisionLines, type Revision, type RevisionCell } from '../lib/revisions'
+import { revisionLines, stepName, type Revision, type RevisionCell } from '../lib/revisions'
 
 type Props = {
   versions: Revision[]
@@ -28,7 +28,7 @@ function VersionMeta({ version }: { version: Revision }) {
             version.decisions.map((event, i) => (
               <span key={i}>
                 <b>
-                  {event.state} · {event.by}
+                  {stepName(event.state)} · {event.by}
                 </b>
                 {event.note && <span className="rv-note">{event.note}</span>}
               </span>

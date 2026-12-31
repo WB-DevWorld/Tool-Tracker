@@ -20,7 +20,7 @@ import {
   advance,
 } from '../lib/tracker'
 import { type Item, id, when } from '../lib/types'
-import { Logo, calendar, relative } from './Overview'
+import { Logo, calendar, relative, moment } from './Overview'
 import { Modal, Icon, TypeIcon } from './Kit'
 import { RecordValues } from './RecordFields'
 import { EmailChoiceSection } from './ReminderEmails'
@@ -119,7 +119,7 @@ export function RecordDetail({
       </div>
       {row.kind === 'record' && reviewState(row) === 'Returned' && (
         <p className="review-note">
-          Returned by {row.reviews?.at(-1)?.by}: {row.reviews?.at(-1)?.note}
+          Returned by {row.reviews?.at(-1)?.by} on {moment(row.reviews!.at(-1)!.at)}: {row.reviews?.at(-1)?.note}
           {!readOnly && ' Edit it, then resubmit it under Review.'}
         </p>
       )}

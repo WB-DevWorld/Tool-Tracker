@@ -1,4 +1,4 @@
-import { day, shift, webAddress, type Field, type Entry, type Tool } from './tracker.ts'
+import { day, matches, shift, webAddress, type Field, type Entry, type Tool } from './tracker.ts'
 import { id, type Workspace, type Item } from './types.ts'
 import { fieldText, visibleField, computedValues } from './fields.ts'
 
@@ -133,7 +133,7 @@ function conditionMatches(
   return items.some((v) => {
     if (op === 'next7') return v >= today && v <= week
     if (op === 'overdue') return v < today
-    if (op === 'contains') return v.toLowerCase().includes(value.toLowerCase().trim())
+    if (op === 'contains') return matches(v, value)
     const n = compare(v, value.trim(), field)
     if (op === 'between') return n >= 0 && compare(v, end.trim(), field) <= 0
     if (op === 'gte') return n >= 0

@@ -358,9 +358,11 @@ export function Filters({ rows, query, change, close }: Controls & { close: () =
           </p>
         )}
         <footer className="vx-actions">
-          <button type="button" className="text-btn" onClick={() => set(emptyQuery())}>
-            Reset all
-          </button>
+          {JSON.stringify(q) !== JSON.stringify(emptyQuery()) && (
+            <button type="button" className="text-btn" onClick={() => set(emptyQuery())}>
+              Reset all
+            </button>
+          )}
           <button className="btn primary" disabled={!!inverted}>
             Show results ({applyQuery(rows, q).length})
           </button>
