@@ -43,7 +43,9 @@ async function bootstrap(): Promise<void> {
       refuseUnstorable,
     );
 
-  app.enableShutdownHooks();
+  // As the first program in its container, the API would ignore the signal that
+  // NestJS sends again after the clean-up.
+  app.enableShutdownHooks(undefined, { useProcessExit: true });
 
   const port = process.env.PORT ? Number(process.env.PORT) : 3001;
 
