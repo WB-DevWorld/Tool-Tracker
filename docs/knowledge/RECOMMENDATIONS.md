@@ -37,6 +37,8 @@ What we suggest next, in order of value. These are proposals. Work enters the pl
 | R-28 | Restore a backup on a server that has never held the app, with its own roles and settings, before the live site has real users | [From the CETECH shop](LESSONS_FROM_OTHER_TEAMS.md#worth-doing-not-done) | Small | Team |
 | R-29 | Done, in `staging` since 31 December: let the page server keep idle connections longer than the proxy in front of it, for example `server.keepAliveTimeout` of 120 seconds in `serve.mjs`, with a test | [KI-33](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md) | Small | Team |
 | R-30 | Done, in `staging` since 31 December: let the page server end by itself at the stop signal: take no new connections, shorten the idle time, finish the running answers, with a test that sends the signal while an answer is under way | [KI-34](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md) | Small | Team |
+| R-31 | Let the API end after its clean-up: `app.enableShutdownHooks(undefined, { useProcessExit: true })` in `main.ts`. In our trial it then stopped in 0.1 to 0.2 seconds, with the same number of running answers delivered | [KI-35](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md) | Small | Team |
+| R-32 | Ask about unsaved changes in the app's own dialog, with the focus on staying, and try it with Enter held down | [KI-36](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md) | Small | Team |
 
 ## When use grows
 
