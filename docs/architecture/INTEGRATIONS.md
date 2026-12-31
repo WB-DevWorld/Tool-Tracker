@@ -2,7 +2,7 @@
 
 Every outside service, what it is used for, and its true state. "Built, off" means the code is merged and tested against a stand-in we wrote, and has never spoken to the real service ([L-020](../knowledge/LESSONS_LEARNED.md#l-020-a-stand-in-proves-your-code-not-the-connection)).
 
-State on 2026-12-25:
+State on 2026-12-31, at `e36f955`:
 
 | Service | Used for | State | Turned on by | Code |
 | --- | --- | --- | --- | --- |
@@ -25,6 +25,38 @@ Tool Tracker works fully without the ones that are off. Reminder emails and file
 | Claude API | Only the text a person pastes and submits. Anthropic may keep it for up to 30 days | Suggested values with the words they came from | A clear message; nothing is saved |
 
 **Fill from text** accepts 12,000 characters at most, and allows 20 uses per person and 200 in all per day. Those counters are in memory and restart with the app, so the real ceiling is the spending limit set at the provider ([L-061](../knowledge/LESSONS_LEARNED.md#l-061-your-own-counter-is-not-a-spending-limit)). On staging the key is added with [`set-ai-key.sh`](../../deploy/staging-server/README.md#fill-from-text). The production compose file does not pass `ANTHROPIC_API_KEY` yet; that waits for its own approval.
+
+## How each connection behaves
+
+Read in the code on 2026-12-31. "Ours" means Tool Tracker's team.
+
+| Connection | Starts when | How often | Checked on arrival | Wait and repeat | Twice by mistake | How we notice | Who owns the other side |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Browser to our API | A person acts, or comes back to the page | Each action | Every field, session, role and revision | The page keeps what was typed | A key for each creation, a revision for each change | Error number | Ours |
+| AccessLobby | Sign-in, then use | About every 30 seconds of use | Signature, state, nonce, issuer | 3 to 8 seconds; a session holds for 90 seconds | Each renewal token once | People see "can't be reached" | AccessLobby team |
+| DonLoft | A file is added, opened or removed | Each time; an hourly clean-up | Size and identity of what was stored | A time limit on every call; the clean-up tries again | A lost answer stores nothing twice | Message on the item | DonLoft team |
+| Email | A chosen day arrives | Hourly look | The mail server's answer | Next hourly run, that day only (G-11) | One line for each person, reminder and day | A warning in the log | Whoever runs the account; none yet |
+| Claude API | A person pastes text | On request, limited per day | Every detail must quote the text | 25 seconds, 2 tries | Nothing is saved | Use is logged without the text | Provider |
+| GitHub to staging | A new commit on `staging` | Every few minutes | Its checks passed | The last version stays | One release at a time | Deploy log on the server | Ours |
+
+No connection is compared with the other side by a regular job, except the hourly file clean-up. None needs it while the others are off.
+
+## Who owns which fact
+
+One system may write a fact; others show or copy it. For our own facts this is checked in our code. For the shops' systems it is what those teams publish, not something we verified.
+
+| Fact | Owner | Tool Tracker |
+| --- | --- | --- |
+| Who a person is | AccessLobby | Keeps a link and a session |
+| Who belongs to a team here, with which role | Tool Tracker | Owns it |
+| Tools, subscriptions, expenses, records, forms, approvals | Tool Tracker | Owns them |
+| That a payment was made | The person who noted it | Keeps the note. The bank and the books hold the payment |
+| The bytes of a file | DonLoft | Keeps which file belongs to which item |
+| Prices, stock, orders and books of the shops | ERPNext | Nothing |
+| Product facts, words and pictures | The product information system | Nothing |
+| Baskets, checkout and online payment | The shop's engine | Nothing |
+
+Tool Tracker takes no product requests and holds no goods for sale: a second list would lead to buying twice. This is our team's position, which the product teams accepted; the owner has not ruled on it (BR-26).
 
 ## Setting them up
 
