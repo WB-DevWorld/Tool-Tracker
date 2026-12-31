@@ -7,11 +7,11 @@ import { after, before, test } from 'node:test'
 import { button, close, desk, open, phone, sound, visitor } from './app.mjs'
 import { readWording } from '../scripts/wording.mjs'
 
-const origin = 'http://localhost:3430'
+const origin = 'http://localhost:3480'
 const built = existsSync(new URL('../out/security.html', import.meta.url))
 const skip = built ? false : 'this build has no public pages'
 const { home, security } = built ? JSON.parse(await readWording()) : {}
-before(() => built && open(3430))
+before(() => built && open(3480))
 after(close)
 
 test('without scripts both pages can be read and lead to each other', { skip }, async () => {

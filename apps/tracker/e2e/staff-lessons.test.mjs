@@ -4,16 +4,16 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { after, before, test } from 'node:test'
-import { button, close, desk, dialog, main, open, phone, sound, view, visitor } from './app.mjs'
+import { button, close, desk, dialog, main, open, phone, signUp, sound, view, visitor } from './app.mjs'
 
-const origin = 'http://localhost:3450'
-before(() => open(3450))
+const origin = 'http://localhost:3490'
+before(() => open(3490))
 after(close)
 const shot = (page, name) =>
   process.env.SHOTS ? page.screenshot({ path: process.env.SHOTS + '/' + name + '.png' }) : undefined
 
 async function register(page, name) {
-  await button(page, 'Create a free account').click()
+  await button(page, signUp).click()
   await page.getByLabel('Name').fill(name)
   await page.getByLabel('Email').fill(randomUUID() + '@example.com')
   await page.getByLabel('Password').fill('lessons-' + randomUUID())
