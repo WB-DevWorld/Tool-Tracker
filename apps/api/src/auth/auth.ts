@@ -89,6 +89,18 @@ export const auth = betterAuth({
     enabled: passwords,
   },
 
+  // The limit counts each address, which a whole office can share, and its
+  // count starts over only after ten quiet seconds. Every page asks these two
+  // as it opens, so signed-in people were refused. The tracker's server counts
+  // them for each person instead (apps/tracker/scripts/serve.mjs). Signing in
+  // and signing up keep their own strict limits.
+  rateLimit: {
+    customRules: {
+      '/get-session': false,
+      '/accesslobby/options': false,
+    },
+  },
+
   plugins: [
     accessLobby({
       prisma: authPrisma,
