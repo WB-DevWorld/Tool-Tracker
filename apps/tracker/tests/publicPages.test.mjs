@@ -83,6 +83,8 @@ test('no wording means no public pages, and a faulty file stops the build', asyn
     'home.title',
     'home.jobs',
   ])
+  // The wording the owner approved must always fit.
+  assert.ok(await readWording())
   const folder = await mkdtemp(join(tmpdir(), 'tracker-wording-'))
   await writeFile(join(folder, 'bad.json'), '{}')
   await assert.rejects(readWording(join(folder, 'bad.json')), /home\.title/)

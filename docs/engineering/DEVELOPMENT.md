@@ -105,7 +105,7 @@ All settings come from the environment. Locally the API reads `.env` at the root
 | `ACCESSLOBBY_ISSUER`, `ACCESSLOBBY_API`, `ACCESSLOBBY_WEB` | With the client ID | Its addresses. Set in the compose files |
 | `PASSWORD_SIGN_IN` | No | `off` leaves AccessLobby as the only way in |
 | `ACCOUNT_DELETION_DAYS` | No | Days between asking for an account to be deleted and removing it. 30 |
-| `ACCOUNT_REMOVAL` | No | `on` really removes accounts whose days are over, for good. Off until the owner confirms the rule |
+| `ACCOUNT_REMOVAL` | No | `on` really removes accounts whose days are over, for good. Off without it. The staging and production compose files set `on`; `off` in a server's `.env` stops it |
 | `ACCOUNT_REMOVAL_EVERY_MS` | No | Time between removal runs. One hour |
 | `DONLOFT_URL`, `DONLOFT_ISSUER`, `DONLOFT_APP_ID`, `DONLOFT_PRIVATE_KEY` | No | All four turn attachments on |
 | `ATTACHMENT_SWEEP_EVERY_MS` | No | Time between clean-ups of removed files. One hour |

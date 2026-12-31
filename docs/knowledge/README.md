@@ -77,3 +77,4 @@ This repository is public. Leave out server addresses, credentials, personal nam
 | 2026-12-26 | PRs 105 to 108, the planned launch day, and the teams' shared page | L-046, L-086, L-090, L-091; KI-29, KI-30; R-23, R-24; history section 19; eight more entries from other teams |
 | 2026-12-27 | PRs 109 to 113, staging of 27 December, and the teams' shared page | L-047, L-048, L-087, L-092; KI-31; R-25, R-26; history section 20; twelve more entries from other teams |
 | 2026-12-28 | PRs 114 to 127, staging of 28 December, and the teams' shared page | L-049, L-057, L-088, L-093 to L-095, an addition to L-092; KI-32; R-27, R-28; history section 21; six more entries from other teams |
+| 2026-12-29 | PRs 124 to 130, staging of 29 December, and the teams' shared page | L-058, L-089, an addition to L-057; KI-32 closed, KI-33; R-29; history section 22; five more entries from other teams |

@@ -1211,6 +1211,20 @@ export class RecordsService {
           current.review === ReviewState.APPROVED
         )
           throw changed();
+      } else if (input.action === 'Withdraw') {
+        // Whoever sent it in may take it back until a supervisor answers.
+        if (current.review !== ReviewState.SUBMITTED) throw changed();
+        const sent = await tx.workspaceRecordReview.findFirst({
+          where: { recordId, state: ReviewState.SUBMITTED },
+          orderBy: { revision: 'desc' },
+          select: { byUserId: true },
+        });
+        if (sent?.byUserId !== userId)
+          throw new Problem(
+            403,
+            'SUBMITTED_BY_ANOTHER',
+            'Only the person who submitted this record can take it back.',
+          );
       } else {
         if (role !== WorkspaceRole.SUPERVISOR) throw new Problem(403);
         const from =
@@ -1227,12 +1241,13 @@ export class RecordsService {
           );
       }
       if (current.revision !== expectedRevision) throw new Problem(412);
-      const state =
-        input.action === 'Submit'
-          ? ReviewState.SUBMITTED
-          : input.action === 'Approve'
-            ? ReviewState.APPROVED
-            : ReviewState.RETURNED;
+      const state = {
+        Submit: ReviewState.SUBMITTED,
+        Approve: ReviewState.APPROVED,
+        Return: ReviewState.RETURNED,
+        Reopen: ReviewState.RETURNED,
+        Withdraw: ReviewState.OPEN,
+      }[input.action];
       // Staff who submit an unassigned record take it, as in the tracker.
       const takes =
         input.action === 'Submit' &&
@@ -1271,6 +1286,7 @@ export class RecordsService {
         Approve: 'approved',
         Return: 'returned',
         Reopen: 'reopened',
+        Withdraw: 'withdrawn',
       }[input.action];
       await recordActivity(tx, workspaceId, userId, `record.${verb}`, {
         kind: 'record',

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   NotYetAvailable,
+  reviewAction,
   distinctNames,
   fieldInput,
   serverStore,
@@ -203,7 +204,7 @@ function fakeApi({ team = false, others = [] } = {}) {
     if (parts[2] === 'records' && parts[4] === 'reviews') {
       const r = records.get(parts[3])
       if (r.revision !== init.revision) throw new ApiError('stale', 412)
-      const state = { Submit: 'Submitted', Approve: 'Approved', Return: 'Returned', Reopen: 'Returned' }[init.body.action]
+      const state = { Submit: 'Submitted', Approve: 'Approved', Return: 'Returned', Reopen: 'Returned', Withdraw: 'Open' }[init.body.action]
       r.reviews = [...(r.reviews ?? []), { state, note: init.body.note ?? '', byUserId: ME, revision: r.revision + 1, at: new Date().toISOString() }]
       r.revision += 1
       return { body: r }
@@ -1174,6 +1175,8 @@ test('sends each approval step for a team record and loads the history with name
   }
   state = withCatalog(state, [approved], [form])
   await store.save(state)
+  assert.equal(reviewAction('Submitted', 'Open'), 'Withdraw')
+  assert.throws(() => reviewAction('Approved', 'Open'), NotYetAvailable)
   const reopened = {
     ...approved,
     reviews: [...approved.reviews, { state: 'Returned', at: 3, by: 'Jo Lead', note: 'Fix the date' }],

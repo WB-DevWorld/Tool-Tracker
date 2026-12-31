@@ -411,6 +411,7 @@ export function reviewAction(from: ReviewState, to: ReviewState) {
   if (to === 'Submitted') return 'Submit'
   if (to === 'Approved') return 'Approve'
   if (to === 'Returned') return from === 'Approved' ? 'Reopen' : 'Return'
+  if (from === 'Submitted') return 'Withdraw'
   throw new NotYetAvailable('This review step is not available.')
 }
 

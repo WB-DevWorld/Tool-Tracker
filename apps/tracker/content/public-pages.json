@@ -1,0 +1,126 @@
+{
+  "home": {
+    "title": "Tool Tracker: subscriptions, renewals and expenses",
+    "description": "Keep tools, subscriptions, expenses and service records in one place. See what is due next, what you paid before and who looks after it.",
+    "heading": ["Track your tools.", "Know what’s due."],
+    "intro": "Bring subscriptions, expenses and service records together. See the next payment, what you paid last time and who looks after it.",
+    "action": "Create an account",
+    "jobs": [
+      {
+        "title": "See what is coming",
+        "text": "Renewals, bills and service visits share one calendar. Reminders in the app come before the date, not after it."
+      },
+      {
+        "title": "Know what you really paid",
+        "text": "Record full or part payments and compare them with what you expected. Cedis, dollars, euros, pounds and naira are never mixed together."
+      },
+      {
+        "title": "Keep the history of each job",
+        "text": "Design a form for a generator service, a vehicle check or a site visit. Every visit stays with its parts, cost and next date."
+      }
+    ],
+    "steps": {
+      "title": "How it works",
+      "items": [
+        {
+          "title": "Add what you pay for",
+          "text": "Type in a tool, a subscription or an expense with its cost and next date, or import a spreadsheet saved as CSV."
+        },
+        {
+          "title": "See what needs doing",
+          "text": "The overview shows what is due soon and what is late. Record a payment and Tool Tracker works out the next date."
+        },
+        {
+          "title": "Share the work",
+          "text": "Start a team, invite people with a link and choose what each person can do. Supervisors approve the records that staff send in."
+        }
+      ]
+    },
+    "questions": {
+      "title": "Good to know",
+      "items": [
+        {
+          "title": "Does Tool Tracker take payments?",
+          "text": "No. It never moves money and isn’t connected to your bank or card. You pay the way you do now, then note it here."
+        },
+        {
+          "title": "Is it only for software?",
+          "text": "No. Rent, insurance, permits, vehicles and equipment work the same way as an app subscription."
+        },
+        {
+          "title": "Can I use it alone?",
+          "text": "Yes. Everyone has a personal workspace. A team is separate, and you start or join one only if you want to."
+        },
+        {
+          "title": "Can I take my information out?",
+          "text": "Yes. Download your lists as spreadsheet files, or a backup of the whole workspace."
+        }
+      ]
+    }
+  },
+  "security": {
+    "title": "How Tool Tracker protects your information",
+    "description": "Who can see what you save in Tool Tracker, how sign-in and payment history work, what we collect, and what is not in place yet.",
+    "heading": "How we protect your information",
+    "intro": "This page says in plain words who can see what you save, how it is protected and what we have not done yet.",
+    "sections": [
+      {
+        "title": "Who can see it",
+        "points": [
+          "Other users can’t open your personal workspace.",
+          "In a team, supervisors see everything. Staff and viewers see items in their own branch and items that belong to no branch.",
+          "Our server checks these rules every time something is opened or changed. Hiding a button is never the only protection.",
+          "If a collection is shared by link, anyone with the link sees its name and the names and categories of its tools. Nothing else is shown, and the link can be turned off."
+        ]
+      },
+      {
+        "title": "Signing in",
+        "points": [
+          "You sign in with AccessLobby, which keeps your password. Tool Tracker never sees it.",
+          "On a shared device, choose “Sign out of all connected apps”. Signing out of Tool Tracker alone leaves AccessLobby signed in.",
+          "A team invitation link works once, runs out after seven days and can be cancelled."
+        ]
+      },
+      {
+        "title": "Payments and history",
+        "points": [
+          "Tool Tracker never moves money and isn’t connected to your bank or card.",
+          "A recorded payment can’t be edited. A mistake is reversed with a second entry, so the history shows both.",
+          "An approved record stays locked until a supervisor reopens it and says why."
+        ]
+      },
+      {
+        "title": "What we keep",
+        "points": [
+          "Your name and email, what you save, and who changed it and when.",
+          "For each sign-in, the internet address and the browser used, to protect your account.",
+          "There is no advertising and no visitor tracking in Tool Tracker.",
+          "You can delete your account under Preferences. After 30 days to change your mind, it goes for good. Teams keep their work without your name. Older backups keep it until they are deleted."
+        ]
+      },
+      {
+        "title": "How it is protected",
+        "points": [
+          "The connection between your browser and Tool Tracker is encrypted.",
+          "The database can’t be reached from the internet, only by Tool Tracker itself.",
+          "Too many requests in a short time are refused, so a flood of them can’t crowd out everyone else.",
+          "Every change to the software is checked for known weaknesses and leaked passwords before it is released."
+        ]
+      },
+      {
+        "title": "Your own copy",
+        "points": [
+          "You can download a backup of your personal workspace at any time. Supervisors can do the same for their team.",
+          "Backup files aren’t encrypted, so keep them somewhere safe."
+        ]
+      },
+      {
+        "title": "What is not in place yet",
+        "points": [
+          "No outside security company has tested Tool Tracker yet.",
+          "The people who run our server can reach stored information when they maintain it."
+        ]
+      }
+    ]
+  }
+}

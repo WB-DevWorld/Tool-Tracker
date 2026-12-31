@@ -4,14 +4,14 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { after, before, test } from 'node:test'
-import { button, close, desk, dialog, main, open, phone, sound, view, visitor } from './app.mjs'
+import { button, close, desk, dialog, main, open, phone, signUp, sound, view, visitor } from './app.mjs'
 
 const origin = 'http://localhost:3430'
 before(() => open(3430))
 after(close)
 
 async function register(page, name) {
-  await button(page, 'Create a free account').click()
+  await button(page, signUp).click()
   await page.getByLabel('Name').fill(name)
   await page.getByLabel('Email').fill(randomUUID() + '@example.com')
   await page.getByLabel('Password').fill('places-' + randomUUID())
@@ -232,11 +232,11 @@ test('returned and approved work reaches the person who sent it', async () => {
   await staff.setViewportSize(phone)
   await button(staff, 'Profile menu').click()
   await button(staff, 'Notifications (1)').click()
-  await dialog(staff).getByText('Returned by Kofi Lead: Add the meter reading').waitFor()
+  await dialog(staff).getByText(/^Returned by Kofi Lead on .+ \d\d:\d\d: Add the meter reading$/).waitFor()
   await sound(staff, 'Notifications')
   await button(staff, 'Close').click()
   await notice.click()
-  await dialog(staff).getByText('Returned by Kofi Lead: Add the meter reading').waitFor()
+  await dialog(staff).getByText(/^Returned by Kofi Lead on .+ \d\d:\d\d: Add the meter reading/).waitFor()
   await sound(staff, 'Returned record')
   await button(staff, 'Resubmit').click()
   await dialog(staff).getByText('Waiting for a supervisor').waitFor()

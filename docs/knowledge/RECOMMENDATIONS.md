@@ -25,7 +25,7 @@ What we suggest next, in order of value. These are proposals. Work enters the pl
 | R-16 | Prepared on 24 December: [an alarm](../../deploy/alarm/README.md) that watches production from another server. Start it with the first install | [KI-25 and KI-26](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md) | Small | Team |
 | R-17 | Generate the API contract from the code and compare it in CI | [KI-23](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md) | Medium | Team |
 | R-18 | Choose a licence or make the repository private | [KI-24](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md) | Small | **owner** |
-| R-19 | Agree a retention period, a privacy notice and what deleting an account does | [KI-27](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md), [assessment](../standards/STANDARDS_ASSESSMENT.md#data-protection) | Small to decide, medium to build | **owner** |
+| R-19 | Agree a retention period and a privacy notice. What deleting an account does was agreed on 29 December | [assessment](../standards/STANDARDS_ASSESSMENT.md#data-protection) | Small to decide, medium to build | **owner** |
 | R-20 | Keep a small record of what was ended (members, invitations, links, deletions) beside the backups, and apply it after a restore. DonLoft has a working example | [KI-28](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md), [L-044](LESSONS_LEARNED.md#l-044-a-restore-brings-back-what-people-ended) | Medium | Team, after the launch |
 | R-21 | Run the first-visit browser test in a second engine too (Firefox or WebKit) | [From DonLoft](LESSONS_FROM_OTHER_TEAMS.md#worth-doing-not-done) | Small | Team |
 | R-22 | Set up and test a second way to reach the servers | [L-035](LESSONS_LEARNED.md#l-035-never-run-a-deployment-from-a-personal-computer) | Small | **owner** |
@@ -35,6 +35,7 @@ What we suggest next, in order of value. These are proposals. Work enters the pl
 | R-26 | Use the workspace's time zone for "today" in fill from text and as the first date in the payment form | [KI-31](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md) | Small | Team |
 | R-27 | Let the test commands stop at once when Node is not the version in `.node-version` | [L-093](LESSONS_LEARNED.md#l-093-test-with-the-version-you-ship) | Small | Team |
 | R-28 | Restore a backup on a server that has never held the app, with its own roles and settings, before the live site has real users | [From the CETECH shop](LESSONS_FROM_OTHER_TEAMS.md#worth-doing-not-done) | Small | Team |
+| R-29 | Done on 29 December, waits for the next staging build: let the page server keep idle connections longer than the proxy in front of it, for example `server.keepAliveTimeout` of 120 seconds in `serve.mjs`, with a test | [KI-33](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md) | Small | Team |
 
 ## When use grows
 

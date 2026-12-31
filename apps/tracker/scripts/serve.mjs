@@ -516,12 +516,26 @@ export async function start(settings = config(), root) {
       res.destroy()
     }),
   )
+  // Longer than the proxy in front keeps an idle connection (90 seconds), so the proxy
+  // never sends a request into one that we are just closing.
+  server.keepAliveTimeout = 120_000
   await new Promise((done) => server.listen(settings.port, settings.host, done))
   return server
 }
 
+// As the first program in its container this gets no default for the stop signal:
+// without this it would take new requests until Docker kills it, answers and all.
+export function endOnStop(server) {
+  process.once('SIGTERM', () => {
+    // A connection that has just had its answer must not hold up the end.
+    server.keepAliveTimeout = 1
+    server.close(() => process.exit(0))
+  })
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const settings = config()
-  await start(settings)
+  const server = await start(settings)
+  endOnStop(server)
   console.log('Tool Tracker · listening on ' + settings.host + ':' + settings.port)
 }

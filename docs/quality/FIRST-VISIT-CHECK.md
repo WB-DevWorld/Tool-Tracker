@@ -52,6 +52,24 @@ The walk was repeated on 24 December on `c237ee7`, with `PASSWORD_SIGN_IN=off` a
 | Tools, subscriptions, payments, records, approvals, import, trash | As supervisor and staff | Pass |
 | Every main page | As viewer: nothing offered that a viewer can't do | Pass |
 
+## Checked again on 31 December against a staff test elsewhere
+
+Another of our products was tried by staff without guidance. Its general lessons were checked here on `081202b` with a supervisor, a staff member and a viewer of one team. "Tried" means done in the running app, "read" means checked in the code.
+
+| Lesson | How | Result |
+| --- | --- | --- |
+| Every visible control does something | Tried: a script pressed every button and link on each main page, and those in the windows they open, in each role | No dead button. Reset all did nothing when no filter was set (EA-036) |
+| A refusal says why and what to do next | Read, then tried | Fell short (EA-032) |
+| One honest total | Read | Overview, Subscriptions and Insights use the same sum. Two names for it (EA-034) |
+| Every waiting step has a way out | Read, then tried | Invitations, account deletion and payments had one. A submitted record did not (EA-031) |
+| Notices carry the item, the time and a direct link | Read, then tried | Fell short (EA-033). The activity list has times but no links yet |
+| Each place keeps one name | Read | Fell short (EA-034) |
+| Page and server follow the same rule about who may edit | Read, and the route test in `apps/api/test/permissions.e2e-spec.ts` | Same rule |
+| A link to a part of a page works when that part loads late | Tried with the new item links | The link waits for the workspace, and for signing in |
+| Other spellings find the same thing | Read, then tried | Fell short (EA-035) |
+| Help and rules are finished before people are invited | Read | No sample or draft text in the build for real accounts. The terms and the privacy notice are not final |
+| Watch people who have never seen the product | Not done | Still recommendation 7 below |
+
 ## Left as recommendations
 
 1. **Shorten the record and expense form.** Done for expenses, subscriptions and tools on 28 December (EA-028). Other records still show every field, because the fields are the work.
@@ -71,6 +89,8 @@ The walk was repeated on 24 December on `c237ee7`, with `PASSWORD_SIGN_IN=off` a
 `apps/tracker/e2e/crash.test.mjs` covers a page that crashes: the message, its error number, what is sent, and the way back.
 
 `apps/tracker/e2e/places.test.mjs` covers returned and approved work reaching the person who sent it, and lists that keep their filter, place and open item.
+
+`apps/tracker/e2e/staff-lessons.test.mjs` covers taking back a submitted record, a link straight to an item, a used invitation link and a search in another spelling.
 
 `apps/tracker/e2e/first-visit.test.mjs` repeats the main journey in CI: a newcomer on a phone saves a first tool and expense and finds them after a reload; a team is started, a viewer is invited, joins and stays in it. It also checks sideways scrolling, script errors and serious accessibility faults. Both journeys fail on `8286d87`.
 

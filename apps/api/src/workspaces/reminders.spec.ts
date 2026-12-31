@@ -92,7 +92,14 @@ describe('what a subscription is reminded of', () => {
 
   it('says in the email what happens on the day', () => {
     const kind = TargetKind.SUBSCRIPTION;
-    const base = { kind, name: 'Figma', due: '2027-01-29' };
+    const base = {
+      kind,
+      id: 'item-1',
+      workspaceId: 'team-1',
+      personal: false,
+      name: 'Figma',
+      due: '2027-01-29',
+    };
     const cancel = message({ ...base, event: 'cancel' }, -7, '');
     expect(cancel.subject).toBe('Figma: last day to cancel is in 7 days');
     expect(cancel.text).toContain(
@@ -179,11 +186,14 @@ describe('when a record is due', () => {
 describe('the reminder email', () => {
   const item = {
     kind: TargetKind.SUBSCRIPTION,
+    id: 'item-1',
+    workspaceId: 'team-1',
+    personal: false,
     name: 'Design suite',
     due: '2026-12-30',
   };
 
-  it('says when it is due, with a link to the calendar', () => {
+  it('says when it is due, with a link to the item', () => {
     expect(message(item, -7, 'https://example.test').subject).toBe(
       'Design suite: renewal is due in 7 days',
     );
@@ -196,6 +206,10 @@ describe('the reminder email', () => {
       'https://example.test',
     );
     expect(late.subject).toBe('Design suite: follow-up was due 1 day ago');
-    expect(late.text).toContain('https://example.test/#/calendar');
+    expect(late.text).toContain('(2026-12-30)');
+    expect(late.text).toContain('https://example.test/#/open/team-1/item-1');
+    expect(
+      message({ ...item, personal: true }, 0, 'https://example.test').text,
+    ).toContain('https://example.test/#/open/personal/item-1');
   });
 });
