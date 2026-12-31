@@ -61,6 +61,13 @@ test('a first subscription takes one question and three answers', async () => {
   await page.getByLabel('Next renewal').fill(ahead(20))
   await dialog(page).getByRole('button', { name: 'Add subscription' }).click()
   await page.getByRole('heading', { name: 'Subscription details' }).waitFor()
+  // File storage has no settings here: the place shows, and offers nothing that can't work.
+  const files = dialog(page).getByRole('region', { name: 'Files' })
+  await files.getByText('File storage isn’t connected yet.').waitFor()
+  assert.equal(await files.getByRole('button').count(), 0)
+  assert.equal(await files.locator('input').count(), 0)
+  await files.scrollIntoViewIfNeeded()
+  await shot(page, 'files-off')
   await sound(page, 'A saved subscription')
   await page.reload()
   await view(page, 'overview')

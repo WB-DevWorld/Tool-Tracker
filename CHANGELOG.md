@@ -10,6 +10,7 @@ Everything since v0.1.4, on `staging` and not yet released under a version numbe
 - The tracker (`apps/tracker`) as the product frontend, with real accounts.
 - Personal and team workspaces with roles, branches, invitations and handover of open work.
 - Tools, subscriptions, part payments, waivers, reversals and renewals.
+- A Files heading on every item. Until file storage is connected, it says so.
 - Templates, records with earlier versions, approvals, expenses and expense import.
 - A last day to cancel, the end of a trial and automatic renewal on subscriptions. Reminders count from the last day to cancel.
 - Calendar, reminders in the app, insights, favourites, Trash, backup and restore.

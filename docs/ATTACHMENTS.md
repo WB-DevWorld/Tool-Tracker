@@ -2,7 +2,7 @@
 
 People can keep files with a tool, subscription or record, and a receipt with one payment. The files are stored in DonLoft. Tool Tracker's database keeps only where each file is and what it belongs to.
 
-**State on 23 December 2026:** built and switched off. DonLoft offers app storage on staging only, so attachments can't be used in production yet.
+**State on 23 December 2026:** built and switched off. DonLoft offers app storage on staging only, so attachments can't be used in production yet. Until it is set up, each item's details have a Files heading with a line saying that file storage isn't connected yet.
 
 ## Who can do what
 
