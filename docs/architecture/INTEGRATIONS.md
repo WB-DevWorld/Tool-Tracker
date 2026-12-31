@@ -13,7 +13,7 @@ State on 2026-12-25:
 | Claude API | Fill from text | Built, off | `ANTHROPIC_API_KEY` | [`ai.ts`](../../apps/api/src/ai.ts), [`drafts.service.ts`](../../apps/api/src/workspaces/drafts.service.ts) |
 | GitHub | Code, CI, checks read by the staging deployer | In use | Always | [Operations](../operations/OPERATIONS.md) |
 
-Tool Tracker works fully without the ones that are off. The screens hide what is off.
+Tool Tracker works fully without the ones that are off. Reminder emails and file storage stay visible with a line saying that they are not set up yet, as the owner asked on 17 December. The screens hide the others.
 
 ## What each one receives
 
