@@ -56,7 +56,7 @@ Fix a fault by reproducing it in a test first. Never delete, skip or loosen a te
 - Browser and server copies of the same rule are not compared (KI-08).
 - One browser journey only. Payments, approvals and repeating rows are tested through the API, not on screen in CI.
 - Safari, Firefox, real phones and screen readers.
-- Speed under load. No load test has ever been run.
+- Speed under load on staging or a live server. One load test was run by hand on a local copy, on 31 December 2026 ([PR 134](https://github.com/WB-DevWorld/Tool-Tracker/pull/134)); none runs in CI.
 - Coverage is not measured in CI. `pnpm --dir apps/api test:cov` shows it for the API.
 
 Numbers refer to [known issues](../knowledge/KNOWN_ISSUES_AND_TECHNICAL_DEBT.md).

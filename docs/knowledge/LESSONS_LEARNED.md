@@ -392,6 +392,18 @@ The numbers of the first testing group are used up, so it continues here.
 **Task:** checking [PR 120](https://github.com/WB-DevWorld/Tool-Tracker/pull/120) on staging, 28 December. **What it found:** right after saving an item, the app sometimes asked whether to discard unsaved changes. The item was saved. All browser tests had passed, because they never looked for a question that should not be there. Locally it came in 1 of 4 runs ([PR 127](https://github.com/WB-DevWorld/Tool-Tracker/pull/127)).
 **Do:** after each build, do the new thing once by hand with an invented account, and let tests fail on any question or message they did not expect.
 
+### L-096 Try how your server stops
+**Task:** 30 December, after a hint from the Matlao team. **Problem:** the first program in a container ignores the stop signal unless it handles it itself. Our page server did not. In a trial as first program, with Node 22 and 24, it went on taking requests after the signal, and a request that was still running when it was ended by force, as Docker does after 10 seconds, got no answer. Every test had passed, because the tests end the server in their own way.
+**Do:** start the server the way the container does, send the stop signal while a request is running, and check three things: the answer arrives, nothing new is accepted, and the program ends by itself. When you raise the idle time of connections, lower it again at the signal, or the end waits for it ([KI-34](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md)).
+
+### L-097 A good refusal can get lost on the way to the page
+**Task:** checking our messages against another team's staff test, 31 December. **Problem:** the server gave an exact reason for many refusals. The page chose its words by status number alone, so people read general ones: a used invitation link told them to reload. Each side looked right by itself.
+**Do:** choose the words by the reason, not by the number. Let a test read every reason that the server can give for a 403 or 409, and fail when the page has no words for one ([PR 132](https://github.com/WB-DevWorld/Tool-Tracker/pull/132)).
+
+### L-098 Test with many people behind one address
+**Task:** the first test with many people at once, 31 December. **Problem:** our sign-in library allowed 100 session checks for each internet address, and began again only after ten quiet seconds. A busy office never has ten quiet seconds, so people who were signed in were refused. We had written the same lesson for our own limits ([L-048](#l-048-a-limit-for-each-visitor-needs-the-right-idea-of-a-visitor)) and had not looked at the library's.
+**Do:** list the limits that your libraries bring along, what each one counts, and when it begins again. Send many signed-in people from one address in a test. Count signed-in people by session, and keep the strict limit for password guesses ([PR 134](https://github.com/WB-DevWorld/Tool-Tracker/pull/134)).
+
 ## Working together, people and agents
 
 ### L-070 Merged is not live
