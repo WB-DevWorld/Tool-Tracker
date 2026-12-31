@@ -1,6 +1,6 @@
 # Tool Tracker launch status
 
-**Target:** January 2027 (owner, 28 December); no exact day yet · **Last updated:** 2026-12-31 09:41 UTC
+**Target:** January 2027 (owner, 28 December); no exact day yet · **Last updated:** 2026-12-31 10:37 UTC
 
 > The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). A scheduled check refreshes it once an hour until the live site is installed, which is the most often the scheduler allows. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
 
@@ -84,6 +84,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 | Time (UTC) | Update |
 | --- | --- |
+| 2026-12-31 10:37 | All checks passed on the joined build, PR 133 at 3767f59. Staging answers. Three other teams go first on the shared server this evening, so ours stays planned for 1 January |
 | 2026-12-31 09:43 | The joined build is open as PR 133, on hold until our turn on the shared server. A security notice published for `js-yaml`, which only our deployment checks use and the running app doesn't, stopped every new pull request; updated to 4.3.3, and the deployment tests pass with it |
 | 2026-12-31 09:41 | PR 132 joined Friday's build: staff can take back a record they sent in, refusals say what helps, and search forgives spelling. Joining it showed that four browser test files shared two ports and could stop each other; each has its own now. The joined build passes here with Node 24: 125 API, 231 tracker, 70 database and 24 browser tests |
 | 2026-12-31 01:37 | Asked the teams for our turn on the shared staging server on Friday 1 January. It depends on their "free" after the shops' opening and on a fresh reading of the free space; several teams are in the same queue |
