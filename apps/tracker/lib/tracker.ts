@@ -3,6 +3,24 @@ export type Money = 'GHS' | 'USD' | 'EUR' | 'GBP' | 'NGN'
 export const currencies: Money[] = ['GHS', 'USD', 'EUR', 'GBP', 'NGN']
 // The server files every item under a category. One left blank is Other.
 export const categoryOf = (category: string) => category.trim() || 'Other'
+// Text as people search for it: without accents and capitals.
+const plain = (text: string) => text.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()
+const joined = (text: string) => text.replace(/[\s_'’-]+/g, '')
+// Every word is in the text, in any order, or the text writes the same thing
+// with other spaces or hyphens: "e commerce" finds "E-commerce".
+export function matches(text: string, query: string) {
+  const all = plain(text),
+    asked = plain(query).trim()
+  return (
+    asked.split(/\s+/).every((word) => all.includes(word)) ||
+    (joined(asked).length > 2 && joined(all).includes(joined(asked)))
+  )
+}
+// One spelling for one name: "design" joins the "Design" already in use.
+export function sameSpelling(value: string, used: (string | undefined)[]) {
+  const key = joined(plain(value))
+  return (key && used.find((name) => name && joined(plain(name)) === key)?.trim()) || value
+}
 // People type canva.com, not https://canva.com.
 export const webAddress = (value: string) =>
   /^[^\s:/?#@]+\.[^\s:/?#@]+([/?#]\S*)?$/.test(value.trim()) ? 'https://' + value.trim() : value.trim()

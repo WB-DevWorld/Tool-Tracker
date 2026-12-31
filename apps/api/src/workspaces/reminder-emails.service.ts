@@ -16,6 +16,7 @@ import {
   ReviewState,
   SubscriptionStatus,
   TargetKind,
+  WorkspaceKind,
 } from '../generated/prisma/client.js';
 
 import { kindFromDb } from './activity.js';
@@ -43,6 +44,8 @@ const BATCH = 500;
 
 type Reminder = {
   workspaceId: string;
+  // It is in the person's own workspace, not a team's.
+  personal: boolean;
   kind: TargetKind;
   id: string;
   name: string;
@@ -305,7 +308,7 @@ export class ReminderEmailsService
         createdById: true,
       },
     });
-    const zones = new Map(
+    const spaces = new Map(
       (
         await this.prisma.workspace.findMany({
           where: {
@@ -317,9 +320,15 @@ export class ReminderEmailsService
               ],
             },
           },
-          select: { id: true, timeZone: true },
+          select: { id: true, timeZone: true, kind: true },
         })
-      ).map((w) => [w.id, today(now, w.timeZone)]),
+      ).map((w) => [
+        w.id,
+        {
+          on: today(now, w.timeZone),
+          personal: w.kind === WorkspaceKind.PERSONAL,
+        },
+      ]),
     );
     const day = (date: Date) => date.toISOString().slice(0, 10);
     const common = (row: (typeof records | typeof subscriptions)[number]) => ({
@@ -328,7 +337,10 @@ export class ReminderEmailsService
       name: row.name,
       branch: row.branch,
       responsible: row.assigneeId ?? row.createdById,
-      on: zones.get(row.workspaceId) ?? today(now, 'UTC'),
+      ...(spaces.get(row.workspaceId) ?? {
+        on: today(now, 'UTC'),
+        personal: false,
+      }),
     });
     return [
       ...records.flatMap((r) => {
@@ -496,7 +508,10 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 // The email itself: plain text, with no amounts, notes or other people.
 export function message(
-  reminder: Pick<Reminder, 'kind' | 'name' | 'due' | 'event'>,
+  reminder: Pick<
+    Reminder,
+    'kind' | 'id' | 'name' | 'due' | 'event' | 'workspaceId' | 'personal'
+  >,
   offset: number,
   origin: string,
 ) {
@@ -523,10 +538,13 @@ export function message(
             `${reminder.kind === TargetKind.SUBSCRIPTION ? 'renewal' : 'follow-up'} ${due}`,
             `${reminder.name} ${due}`,
           ];
+  const place = reminder.personal ? 'personal' : reminder.workspaceId;
   const subject = `${reminder.name}: ${title}`;
   const text = [
     `${line} (${reminder.due}).`,
-    ...(origin ? ['', `Open your calendar: ${origin}/#/calendar`] : []),
+    ...(origin
+      ? ['', `Open it: ${origin}/#/open/${place}/${reminder.id}`]
+      : []),
     '',
     'To change which reminder emails you get, open Preferences, then Reminders, in Tool Tracker.',
   ].join('\n');

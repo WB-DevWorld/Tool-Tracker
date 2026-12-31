@@ -18,6 +18,9 @@ Everything since v0.1.4, on `staging` and not yet released under a version numbe
 - A daily storage report for shared servers that removes nothing. Not installed yet.
 - A health address that also asks the database, for monitoring from outside.
 - A notice for the person whose work a supervisor returned or approved.
+- A way to take back a submitted record until a supervisor answers it.
+- Reminder emails that open the item itself.
+- Search that forgives spaces, hyphens, accents and word order.
 - A title for each view in the browser tab, and a request to search engines not to list the site yet.
 - An error log: a failure shows a number, and the number finds it on the server. It holds nothing about people.
 - A page that crashes says so, with an error number and a way back, instead of the framework's own message.

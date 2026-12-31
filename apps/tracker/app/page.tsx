@@ -4,7 +4,7 @@ import { useState, useRef, useEffect } from 'react'
 import { seed, spaces } from '../lib/seed'
 import { type State, type Workspace, type Item, LIMIT, ROOT } from '../lib/types'
 import { total } from '../lib/model'
-import { selectStore } from '../lib/store'
+import { lastingId, selectStore } from '../lib/store'
 import {
   type Account,
   accountsEnabled,
@@ -24,7 +24,7 @@ import { roleOf } from '../lib/team'
 import { starterTemplates } from '../components/RecordFields'
 import { JOIN_KEY } from '../components/Team'
 import { watchCrashes } from '../lib/crash'
-import { forgetPlaces, resumePlace } from '../lib/place'
+import { forgetPlaces, itemOpened, resumePlace } from '../lib/place'
 import type { Catalog } from '../lib/tracker'
 import WorkspaceApp from '../components/WorkspaceApp'
 import { StaticHome } from '../components/PublicPages'
@@ -40,6 +40,12 @@ const accounts = accountsEnabled()
 const PUBLIC = ['s', 'collection-preview']
 function route() {
   return location.hash.slice(2).split('/')
+}
+// The item a link in a reminder email leads to, until the workspace is loaded.
+const LINK_KEY = 'tt03-link'
+type ItemLink = { place: string; item: string }
+function itemLink(): ItemLink | undefined {
+  return JSON.parse(sessionStorage.getItem(LINK_KEY) ?? 'null') ?? undefined
 }
 // How the person came back from AccessLobby, if this page load is that return.
 const arrived = accounts && typeof window !== 'undefined' ? arrival(location.search) : undefined
@@ -119,6 +125,14 @@ export default function Home() {
         choose('team')
         path = ['team']
       }
+      // A link to one item: keep it until the person is signed in and the
+      // workspace is loaded. The page starts over to open the right team.
+      if (accounts && path[0] === 'open' && path[1] && path[2]) {
+        sessionStorage.setItem(LINK_KEY, JSON.stringify({ place: path[1], item: path[2] } satisfies ItemLink))
+        history.replaceState(history.state, '', '#/overview')
+        if (event) return location.reload()
+        path = ['overview']
+      }
       // Only leaving a page of the app for the welcome page signs out. Someone
       // whose tab opens on that address is still signed in; the load below
       // brings the welcome page back if they aren't.
@@ -139,6 +153,24 @@ export default function Home() {
       )
       window.scrollTo(0, 0)
     }
+    // Goes to the item a link named, now that everything it needs is here.
+    function followLink(next: State) {
+      const link = itemLink()
+      if (!link) return
+      sessionStorage.removeItem(LINK_KEY)
+      const space = link.place === 'personal' ? 'personal' : 'team'
+      const item = next.catalog?.entries.find(
+        (x) => x.workspace === space && !x.deleted && lastingId(x.id) === link.item,
+      )
+      if (!item || (space === 'team' && store.team?.current() !== link.place))
+        return notify('The item in this link is in Trash or gone, or this account can’t see it.')
+      const page = { tool: 'tools', subscription: 'subscriptions', record: 'records' }[item.kind]
+      choose(space)
+      localStorage.setItem(SCOPE, space)
+      history.replaceState(null, '', '#/' + page)
+      itemOpened(space, link.item)
+      go([page])
+    }
     // `replace` takes the loaded workspace even when its revision is not
     // newer, as after sign-in replaces the signed-out placeholder.
     function load(replace = false) {
@@ -156,6 +188,7 @@ export default function Home() {
             arriving.current = false
             if (!next.catalog?.team && !sessionStorage.getItem(JOIN_KEY)) choose('personal')
           }
+          if (account) followLink(next)
           setData((old) => (replace || !old || next.revision > old.revision ? next : old))
         })
         .catch((e) => {
@@ -206,7 +239,8 @@ export default function Home() {
             : 'team',
       )
       // The load above asks for the list of teams first, so this is in time.
-      store.team?.choose(localStorage.getItem(TEAM) ?? undefined)
+      const wanted = route()[0] === 'open' ? route()[1] : itemLink()?.place
+      store.team?.choose((wanted !== 'personal' && wanted) || (localStorage.getItem(TEAM) ?? undefined))
       navigate()
     } catch {
       fail('Site storage is unavailable. Enable storage and reload.')

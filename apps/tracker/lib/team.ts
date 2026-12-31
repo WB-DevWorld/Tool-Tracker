@@ -299,10 +299,20 @@ export function addBranch(c: Catalog, value: string) {
   return stamp(c, { ...t, branches: [...t.branches, name] }, 'Created branch ' + name)
 }
 
+// Whoever sent a record in may take it back until a supervisor answers.
+export function canWithdraw(c: Catalog, item: RecordItem) {
+  const me = identity(c)
+  return (
+    me.role !== 'Viewer' &&
+    me.state === 'Active' &&
+    reviewState(item) === 'Submitted' &&
+    item.reviews?.at(-1)?.by === me.name
+  )
+}
 export function reviewRecord(
   c: Catalog,
   key: string,
-  action: 'Submit' | 'Approve' | 'Return' | 'Reopen',
+  action: 'Submit' | 'Approve' | 'Return' | 'Reopen' | 'Withdraw',
   text = '',
 ) {
   const item = c.entries.find((e) => e.id === key && !e.deleted && e.workspace === 'team')
@@ -313,6 +323,9 @@ export function reviewRecord(
   if (action === 'Submit') {
     if (!canEdit(c, item)) throw Error('This profile cannot submit the record.')
     if (item.status !== 'Complete') throw Error('Complete this record before submitting it.')
+  } else if (action === 'Withdraw') {
+    if (state !== 'Submitted') throw Error('This review has already changed.')
+    if (!canWithdraw(c, item)) throw Error('Only the person who submitted this record can take it back.')
   } else {
     supervisor(c)
     if (action === 'Reopen' ? state !== 'Approved' : state !== 'Submitted')
@@ -320,8 +333,9 @@ export function reviewRecord(
     if ((action === 'Return' || action === 'Reopen') && !note)
       throw Error('Describe the changes needed.')
   }
-  const next: ReviewState =
-    action === 'Submit' ? 'Submitted' : action === 'Approve' ? 'Approved' : 'Returned'
+  const next = (
+    { Submit: 'Submitted', Approve: 'Approved', Return: 'Returned', Reopen: 'Returned', Withdraw: 'Open' } as const
+  )[action]
   const record: RecordItem = {
     ...item,
     modified: Date.now(),

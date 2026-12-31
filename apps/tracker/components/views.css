@@ -134,6 +134,9 @@
 .vx-tags button[aria-pressed='true'] {
   border-color: currentColor;
 }
+.modal .vx-actions > .primary {
+  margin-left: auto;
+}
 .modal .vx-actions {
   position: sticky;
   bottom: -1px;

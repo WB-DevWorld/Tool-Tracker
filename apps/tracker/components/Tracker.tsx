@@ -64,11 +64,13 @@ import {
   monthly,
   shift,
   categoryOf,
+  matches,
+  sameSpelling,
 } from '../lib/tracker'
 import { recordText, activeSubs, palette, collectionPublic } from '../lib/catalog'
 import { spaces, photo } from '../lib/seed'
 import { visible, importFiles } from '../lib/model'
-import { Overview, Logo, calendar, relative } from './Overview'
+import { Overview, Logo, calendar, relative, moment } from './Overview'
 import { Brand, Modal, Icon, Selection } from './Kit'
 import { RecordDetail } from './RecordDetail'
 import Editor from './Editor'
@@ -147,8 +149,24 @@ type Dialog = {
   name?: string
 }
 // A category left blank is kept as Other, as the server does.
-const filed = <T extends Entry>(x: T): T =>
-  enabled.demo ? x : { ...x, category: categoryOf(x.category) }
+// A name already in use in another spelling keeps that spelling, so that lists
+// and totals don't split it in two.
+const filed = <T extends Entry>(x: T, entries: Entry[]): T => {
+  const old = entries.find((e) => e.id === x.id)
+  const others = entries.filter((e) => e.id !== x.id && e.workspace === x.workspace && !e.deleted)
+  const settle = (name: string) =>
+    sameSpelling(name, others.flatMap((e) => [...(e.departments ?? []), e.department]))
+  const category =
+    x.category === old?.category ? x.category : sameSpelling(x.category, others.map((e) => e.category))
+  const placed = JSON.stringify([x.department, x.departments])
+  const moved = placed !== JSON.stringify([old?.department, old?.departments])
+  return {
+    ...x,
+    category: enabled.demo ? category : categoryOf(category),
+    ...(moved && x.department ? { department: settle(x.department) } : {}),
+    ...(moved && x.departments ? { departments: [...new Set(x.departments.map(settle))] } : {}),
+  }
+}
 const sortName = (order: string) =>
   order === 'Name' ? 'Name A–Z' : order === 'Latest' ? 'Recently updated' : order
 const nav = [
@@ -746,8 +764,8 @@ export default function Tracker({
   }
   async function importRows(items: Entry[]) {
     if (readOnly || !items.length) return
-    const edits = items.map((x) => ({
-      ...filed(x),
+    const edits = items.map((x, i) => ({
+      ...filed(x, [...whole.entries, ...items.slice(0, i)]),
       created: x.created ?? x.modified,
       ...(manager ? {} : { assignee: person.name, branch: person.branch }),
     }))
@@ -790,7 +808,7 @@ export default function Tracker({
       .slice(data.items.length)
       .filter((f) => !f.tint)
       .map((f) => f.id)
-    row = pinEvidence({ ...filed(row), attachments: [...row.attachments, ...newIds] }, next)
+    row = pinEvidence({ ...filed(row, whole.entries), attachments: [...row.attachments, ...newIds] }, next)
     const templates =
       row.kind === 'record' &&
       manager &&
@@ -833,7 +851,7 @@ export default function Tracker({
       () => {},
     )
   const base = isSearch
-    ? rows.filter((x) => recordText(x).includes(q.trim().toLowerCase()))
+    ? rows.filter((x) => matches(recordText(x), q))
     : home
       ? rows.filter((x) => x.kind === recent)
       : inTrash
@@ -1480,7 +1498,7 @@ export default function Tracker({
             <div className="totals">
               {choices.map((m) => (
                 <div className="panel" key={m}>
-                  <small>Monthly forecast · All active plans</small>
+                  <small>Monthly plan cost · All active plans</small>
                   <h2>
                     {money(
                       plans.filter((x) => x.currency === m).reduce((n, s) => n + monthly(s), 0),
@@ -1780,7 +1798,7 @@ export default function Tracker({
                 <Bell />,
                 () => modal('Notifications'),
               )}
-              {menuButton('Profile & appearance', <SlidersHorizontal />, () => modal('Profile'))}
+              {menuButton('Preferences', <SlidersHorizontal />, () => modal('Profile'))}
               {enabled.connections && menuButton('Connections', <Link2 />, () => modal('Connections'))}
               <hr />
               {menuButton('Settings', <Settings />, () => modal('Settings'))}
@@ -2233,7 +2251,7 @@ export default function Tracker({
                   Totals include plans in the selected currency. No exchange rates are applied.
                 </small>
                 <button className="wide metric" onClick={() => modal('Profile')}>
-                  Profile and appearance <ChevronRight size={17} />
+                  Preferences <ChevronRight size={17} />
                 </button>
                 {enabled.connections && (
                   <button className="wide metric" onClick={() => modal('Connections')}>
@@ -2298,7 +2316,7 @@ export default function Tracker({
                     <span>
                       {row.name}
                       <small>
-                        {answer.state} by {answer.by}
+                        {answer.state} by {answer.by} on {moment(answer.at)}
                         {answer.note && ': ' + answer.note}
                       </small>
                     </span>
@@ -2308,14 +2326,10 @@ export default function Tracker({
                 <p>Due now and inside your reminder windows</p>
                 {soon.map(({ entry: x, date, detail, event }) => (
                   <button className="metric wide" key={x.id + (event ?? '')} onClick={() => open(x)}>
-                    {event ? (
-                      <span>
-                        {x.name}
-                        <small>{detail}</small>
-                      </span>
-                    ) : (
-                      x.name
-                    )}
+                    <span>
+                      {x.name}
+                      <small>{event ? detail + ' · ' + calendar(date) : calendar(date)}</small>
+                    </span>
                     <b>{relative(date)}</b>
                   </button>
                 ))}

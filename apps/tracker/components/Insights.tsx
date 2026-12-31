@@ -153,7 +153,7 @@ export function Insights({ rows, ledger, currency, setCurrency, drill, open }: P
       </div>
       <div className="insight-facts">
         <button className="panel" onClick={() => drill('subscriptions', { status: 'Active', currency })}>
-          <small>Monthly forecast</small>
+          <small>Monthly plan cost</small>
           <strong>{money(monthlyCost, currency)}</strong>
           <small>{plans.length} active plans</small>
         </button>
