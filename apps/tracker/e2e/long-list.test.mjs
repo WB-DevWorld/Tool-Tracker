@@ -5,8 +5,8 @@ import { randomUUID } from 'node:crypto'
 import { after, before, test } from 'node:test'
 import { button, close, main, open, phone, sound, view, visitor } from './app.mjs'
 
-const origin = 'http://localhost:3450'
-before(() => open(3450))
+const origin = 'http://localhost:3500'
+before(() => open(3500))
 after(close)
 
 test('a list of 150 tools shows them all as someone scrolls, and search finds any', async () => {
