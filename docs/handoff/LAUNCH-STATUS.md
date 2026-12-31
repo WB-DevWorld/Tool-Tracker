@@ -84,6 +84,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 | Time (UTC) | Update |
 | --- | --- |
+| 2026-12-31 09:43 | The joined build is open as PR 133, on hold until our turn on the shared server. A security notice published for `js-yaml`, which only our deployment checks use and the running app doesn't, stopped every new pull request; updated to 4.3.3, and the deployment tests pass with it |
 | 2026-12-31 09:41 | PR 132 joined Friday's build: staff can take back a record they sent in, refusals say what helps, and search forgives spelling. Joining it showed that four browser test files shared two ports and could stop each other; each has its own now. The joined build passes here with Node 24: 125 API, 231 tracker, 70 database and 24 browser tests |
 | 2026-12-31 01:37 | Asked the teams for our turn on the shared staging server on Friday 1 January. It depends on their "free" after the shops' opening and on a fresh reading of the free space; several teams are in the same queue |
 | 2026-12-30 20:29 | One more repair in Friday's joined build: when a new version replaces the page server, it now finishes the answers it is working on and ends, instead of being cut off after ten seconds. With a test that fails without the repair; all 227 tracker tests pass here. Not tried in Docker yet; Friday's build on staging is the first |
