@@ -1023,8 +1023,7 @@ function RevokeHandover({ catalog, target }: { catalog: Catalog; target: Member 
         </select>
       </label>
       <small className="muted">
-        Items in a branch the chosen person cannot work in stay unassigned. Each item keeps a record of the
-        handover.
+        Items in a branch the chosen person cannot work in stay unassigned.
       </small>
     </>
   )
