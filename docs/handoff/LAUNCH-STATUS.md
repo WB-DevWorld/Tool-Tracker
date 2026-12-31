@@ -1,6 +1,6 @@
 # Tool Tracker launch status
 
-**Target:** January 2027 (owner, 28 December); no exact day yet · **Last updated:** 2026-12-31 08:37 UTC
+**Target:** January 2027 (owner, 28 December); no exact day yet · **Last updated:** 2026-12-31 09:41 UTC
 
 > The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). A scheduled check refreshes it once an hour until the live site is installed, which is the most often the scheduler allows. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
 
@@ -84,6 +84,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 | Time (UTC) | Update |
 | --- | --- |
+| 2026-12-31 09:41 | PR 132 joined Friday's build: staff can take back a record they sent in, refusals say what helps, and search forgives spelling. Joining it showed that four browser test files shared two ports and could stop each other; each has its own now. The joined build passes here with Node 24: 125 API, 231 tracker, 70 database and 24 browser tests |
 | 2026-12-31 01:37 | Asked the teams for our turn on the shared staging server on Friday 1 January. It depends on their "free" after the shops' opening and on a fresh reading of the free space; several teams are in the same queue |
 | 2026-12-30 20:29 | One more repair in Friday's joined build: when a new version replaces the page server, it now finishes the answers it is working on and ends, instead of being cut off after ten seconds. With a test that fails without the repair; all 227 tracker tests pass here. Not tried in Docker yet; Friday's build on staging is the first |
 | 2026-12-29 20:33 | Friday's build is joined on this branch: PRs 129, 130 and 131, the sign-in library 1.7.32 (PRs 99 and 100), and the page server now keeps an idle connection longer than the proxy in front of it. Passed here with Node 24: lint, 125 API, 226 tracker, 70 database and 23 browser tests, and 93 of 94 deployment tests, with one left out because it needs a Docker of its own. Not on staging yet |
