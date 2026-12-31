@@ -9,6 +9,8 @@ const INDEX = 'PROJECT_KNOWLEDGE_INDEX.md';
 const DATABASE = 'docs/architecture/DATABASE.md';
 const API = 'docs/architecture/API.md';
 const SETTINGS = 'docs/engineering/DEVELOPMENT.md';
+const REQUIREMENTS = 'docs/project/REQUIREMENTS.md';
+const MATRIX = 'docs/project/TRACEABILITY.md';
 // Read by GitHub or by coding tools, not by people browsing the documents.
 const NOT_INDEXED = ['.github/pull_request_template.md'];
 // The staging address was published here before the rule existed, and its
@@ -137,6 +139,20 @@ export function missingNames(names, page, file, what) {
     .map((name) => `${file}: ${what} ${name} is missing`);
 }
 
+// Each requirement must be compared with the code, and each comparison must
+// belong to a requirement.
+export function compareRequirements(requirements, matrix) {
+  const rows = (text) => [...text.matchAll(/^\| (BR-\d+) \|/gm)].map((m) => m[1]);
+  const [wanted, compared] = [rows(requirements), rows(matrix)];
+  const twice = (list) => [...new Set(list.filter((id, i) => list.indexOf(id) !== i))];
+  return [
+    ...twice(wanted).map((id) => `${REQUIREMENTS}: ${id} is there twice`),
+    ...twice(compared).map((id) => `${MATRIX}: ${id} is there twice`),
+    ...wanted.filter((id) => !compared.includes(id)).map((id) => `${MATRIX}: ${id} is missing`),
+    ...new Set(compared.filter((id) => !wanted.includes(id)).map((id) => `${MATRIX}: ${id} is not a requirement`)),
+  ];
+}
+
 export function check(root = '.') {
   const git = (...patterns) =>
     execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '-z', '--', ...patterns], {
@@ -160,6 +176,7 @@ export function check(root = '.') {
     ...[...documents].flatMap(([file, text]) => checkPrivate(file, text)),
     ...missingNames(tables, documents.get(DATABASE) ?? '', DATABASE, 'table'),
     ...missingNames(settings, documents.get(SETTINGS) ?? '', SETTINGS, 'setting'),
+    ...compareRequirements(documents.get(REQUIREMENTS) ?? '', documents.get(MATRIX) ?? ''),
     ...compareRoutes(git('apps/api/src/*.controller.ts').flatMap((file) => routes(read(file))), documents.get(API) ?? ''),
   ];
 }

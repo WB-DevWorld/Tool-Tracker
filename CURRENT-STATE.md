@@ -1,6 +1,6 @@
 # ToolTrack current state
 
-**Launch on 26 December 2026:** see [launch status](docs/handoff/LAUNCH-STATUS.md).
+**Launch in January 2027:** see [launch status](docs/handoff/LAUNCH-STATUS.md).
 
 Everything else is in the [project knowledge index](PROJECT_KNOWLEDGE_INDEX.md).
 
