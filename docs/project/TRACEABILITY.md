@@ -11,7 +11,8 @@ Each [requirement](REQUIREMENTS.md) against what the code does. Checked on 2026-
 | Not proven | Built, but only ever run against a stand-in, or never measured |
 | Partial | Some of it is missing |
 | Different | Built otherwise than asked |
-| Missing | Not built |
+| Missing | Not built, or not there yet |
+| Kept | A rule about what not to build, confirmed in the code |
 
 "Seen on staging" comes from the [launch status](../handoff/LAUNCH-STATUS.md) and the [first-visit check](../quality/FIRST-VISIT-CHECK.md), not from a new visit.
 
@@ -44,6 +45,6 @@ Each [requirement](REQUIREMENTS.md) against what the code does. Checked on 2026-
 | BR-23 | Staging deploys by itself after CI and goes back when a check fails | [`deploy.sh`](../../deploy/staging-server/deploy.sh), `migration-first.test.mjs` | Verified | |
 | BR-24 | A check refuses a pull request without the ten answers | [Quality gate](../quality/QUALITY-GATE.md) | Partial | The check can be passed over when merging (KI-10) |
 | BR-25 | One index, checked documents, daily and weekly reviews | [Maintenance](../../DOCUMENTATION_MAINTENANCE.md), [`docs-check.mjs`](../../deploy/scripts/docs-check.mjs) | Tested | No check can tell whether a sentence is true |
-| BR-26 | No product requests, stock or shop connection in the code | [Integrations](../architecture/INTEGRATIONS.md) | Verified | |
+| BR-26 | No product requests, stock or shop connection in the code | [Integrations](../architecture/INTEGRATIONS.md) | Kept | |
 
 A requirement without a row, or a row without a requirement, fails CI.
