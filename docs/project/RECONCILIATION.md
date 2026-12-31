@@ -19,10 +19,10 @@ Where the [requirements](REQUIREMENTS.md), the code and the [decisions](../hando
 
 | No. | Gap | Evidence | For the business | For the system | Depends on | Do this | Effort | Owner's yes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| G-02 | File storage is unseen while off, though the owner asked not to hide it | BR-16, D-11, [`Attachments.tsx`](../../apps/tracker/components/Attachments.tsx) | People don't know files are coming | None | None | One line where files will be, as email has, or finish G-03 first | Small | No, D-11 covers it |
+| G-02 | File storage is unseen while off, though the owner asked not to hide it | BR-16, D-11, PR 137 | People don't know files are coming | None | PR 137 | Built there, not merged: a Files heading that says storage isn't connected yet. Merge it, look at it on staging, then close this | Small | No, D-11 covers it |
 | G-04 | Speed with several visitors at once is unknown | BR-22 | Slow pages lose people | The limit of one server is unknown | A quiet hour on a test server | Measure pages and saving, then compare with the target | A day | No |
 | G-07 | Money and visibility rules are written twice | KI-08, R-05 | Screen and server could disagree about a bill | Every rule change is made twice | None | One table of examples run against both | Small, then medium | No |
-| G-08 | 28 experience fixes still say "awaiting recheck on staging" | [Audit](../quality/EXPERIENCE-AUDIT.md) | "Fixed" is not yet known to be true for people | The list hides what is really open | The build of 31 December | One walk through staging, and close them | Half a day | No |
+| G-08 | Some experience findings are open, or were not fully rechecked on staging | [Audit](../quality/EXPERIENCE-AUDIT.md). In part: EA-001, EA-019. Not tried: EA-021, EA-022. Open: EA-005, EA-006, EA-007, EA-008, EA-037, EA-038, EA-039 | Mostly words that confuse at rare moments | The list says which part was not tried | An AccessLobby account for tests; EA-005 needs file storage and EA-008 is G-16 | Correct the small open ones, then look at the rest when the live site is installed | A day | No |
 | G-13 | A merge can pass over the quality gate | KI-10, R-09 | The agreed standard is only advice | | Branch rules | Make it a required check | Minutes | Yes |
 | G-14 | The first app is still built, tested and kept safe | KI-17 to KI-19 | Time spent on something nobody uses | Two of everything | Q-06 | Decide on its data, then remove it | Medium | Yes |
 | G-16 | No check with a screen reader, a real phone, Safari or Firefox | BR-14, EA-008 | Some people may be shut out | | Devices | One recorded pass, and a second browser in CI (R-21) | A day | No |
@@ -45,9 +45,9 @@ Where the [requirements](REQUIREMENTS.md), the code and the [decisions](../hando
 
 ## Order of work
 
-1. **Now:** G-01, with the decision on the server. G-08 with the build that is on its way.
+1. **Now:** G-01, with the decision on the server. G-02, with the next staging build.
 2. **Before the public:** G-03 (email first, then files), G-11, G-06, G-17.
-3. **With the first users:** G-05, G-04, G-02, G-16.
+3. **With the first users:** G-05, G-04, G-08, G-16.
 4. **Then:** G-07, G-13, G-14, G-15, G-12.
 
 This order is RECOMMENDED. The [roadmap](ROADMAP.md) holds what was agreed.
@@ -94,7 +94,7 @@ This order is RECOMMENDED. The [roadmap](ROADMAP.md) holds what was agreed.
 | 11 Status | This table | Living |
 | 12 Report | Delivered to the owner | Private document |
 
-**Next:** walk through staging once the build of 31 December runs, and close or reopen the lines of G-08.
+**Next:** see PR 137 on staging and close G-02. Then what G-08 names.
 
 ## How a review goes
 
@@ -109,3 +109,4 @@ This order is RECOMMENDED. The [roadmap](ROADMAP.md) holds what was agreed.
 | Date | Commit | Looked at | Found |
 | --- | --- | --- | --- |
 | 2026-12-31 | `e36f955` | Everything named above | G-01 to G-17; two of them closed the same day |
+| 2026-12-31, evening | `e36f955` on staging | The lines of G-08, tried with invented accounts | Results stand beside each line of the audit; EA-037 to EA-039 are new |

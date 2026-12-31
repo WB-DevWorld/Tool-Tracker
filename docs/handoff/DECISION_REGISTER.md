@@ -20,7 +20,7 @@ Compiled on 2026-12-31 from the owner's messages of 17 to 31 December, the log a
 | D-08 | 17 Dec | Staff may log follow-ups on an approved record; approved fields stay locked; a supervisor reopens with a reason | Work goes on after approval | Active | Built |
 | D-09 | 17 Dec | Only a collection's owner edits or deletes. Switches let others add, and let anyone comment | Any signed-in person could edit public collections | Active | Built 24 Dec, after a first version differed (KI-01) |
 | D-10 | 17 Dec | Connect each feature to proper server tables, one at a time, with team permissions on the server | Chosen over saving one whole copy ([TD-04](../knowledge/TECHNICAL_DECISIONS.md#td-04-proper-tables-not-one-saved-copy)) | Active | Built |
-| D-11 | 17 Dec | Don't hide file storage or email. The owner arranges those accounts | They are part of the product | Active | Email: yes. Files: no (G-02) |
+| D-11 | 17 Dec | Don't hide file storage or email. The owner arranges those accounts | They are part of the product | Active | Email: yes. Files: built in PR 137, not merged yet (G-02) |
 | D-12 | 17 Dec | Reminders in the app and optional email: at most 5 before and 3 after, per reminder, with account defaults | People differ in how much they want | Active | Built. Email waits for an account |
 | D-13 | 21 Dec | Keep our own accounts and plan the move to AccessLobby | Work while the shared service matured | Replaced by D-18 | |
 | D-14 | 21 Dec | Staging deploys by itself after CI. Production needs the owner's approval | Speed where it is safe | Active | In use |
@@ -62,7 +62,7 @@ Compiled on 2026-12-31 from the owner's messages of 17 to 31 December, the log a
 | Q-04 | Which email account sends reminders? | Owner | Reminder emails |
 | Q-05 | May a supervisor approve a record they submitted themselves? Today they may | Owner | Nothing blocked |
 | Q-06 | What happens to data in the first app and in the older installation? | Owner | Removing old parts |
-| Q-07 | Should file storage be announced on screen before it works, or stay unseen? D-11 says it should not be hidden | Owner, if the team can't settle it | G-02 |
+| Q-07 | Should file storage be announced on screen before it works, or stay unseen? D-11 says it should not be hidden | No new decision needed: the owner's words in D-11 already say so. PR 137 builds it, and this line closes when it is merged | G-02 |
 | Q-08 | A licence, or a private repository? | Owner | Reuse by others |
 
 ## Keeping this page
