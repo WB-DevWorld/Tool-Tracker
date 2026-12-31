@@ -28,7 +28,7 @@ This is a public page. Open gaps are described only by effect; the owner has the
 
 ## Limits for each visitor
 
-The tracker's server counts `/api/v2` requests for a minute at a time:
+The tracker's server counts `/api/v2` requests, and the two questions of `/api/auth` that every page asks (`get-session` and `accesslobby/options`), for a minute at a time:
 
 | Who | Counted by | A minute |
 | --- | --- | --- |
@@ -37,7 +37,7 @@ The tracker's server counts `/api/v2` requests for a minute at a time:
 | `/api/v2/health` | The same, with a count of its own | 600 |
 
 - **Why so high:** saving a large import or a restored backup sends one request for each item. Opening a workspace no longer needs many.
-- **Not counted here:** pages and their files, and sign-in (`/api/auth`), which has the API's own limits.
+- **Not counted here:** pages and their files, and the rest of `/api/auth`, such as signing in, which has the API's own limits for each address.
 - **When it is reached:** the answer is 429 with `Retry-After`. The page says so and keeps what was typed.
 - The counts live in memory. A restart starts them again. Addresses are used only for counting and are not written down. `TRUST_PROXY` must match the proxies in front.
 

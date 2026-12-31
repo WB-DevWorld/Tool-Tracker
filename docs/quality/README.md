@@ -31,6 +31,23 @@ These are starting points to calibrate against real staging measurements, not pr
 | Largest Contentful Paint (p75) | 2.5 s or less |
 | Interaction to Next Paint (p75) | 200 ms or less |
 | Cumulative Layout Shift (p75) | 0.1 or less |
-| First-load compressed transfer for an ordinary route | 400 KB or less |
+| First-load compressed transfer for an ordinary route | 400 KB or less; scripts, styles and page together 290 KB or less, checked with the offline test |
+| An answer after an action that needs the server, such as saving or searching | about 1 s, 2 s at most (a recommendation, not a standard) |
 | Local feedback after an action | under 100 ms where realistic; never confused with the final result |
 | Critical blockers (permission bypass, data loss, critical accessibility failure) | zero |
+
+### Measured on 31 December 2026
+
+On a local copy, not on staging or a real phone. The phone is simulated: a processor four times slower, 1.6 Mbps and 150 ms for each trip. Times are the middle one of three visits, in seconds, and vary by about 0.2 between runs.
+
+| Step | Target | Before | After |
+| --- | --- | --- | --- |
+| Welcome page, first visit | 2.5 | 2.3 to 2.4 | 2.0 to 2.1 |
+| Signed in, nothing kept on the phone, 50 tools and 50 subscriptions | 2.5 | 2.6 to 2.7 | 2.1 to 2.2 |
+| The same with 500 and 500 | 2.5 | 2.8 | 2.3 to 2.5 |
+| Opening again | 2.5 | 0.7 to 0.8 | 0.5 to 0.7 |
+| Opening the list of 500 tools | 1 | 1.8 | 0.4 to 0.6 |
+| Slowest reaction while typing a search in 500 tools | 0.2 | 1.1 | 0.2 |
+| Saving a new tool in a list of 500 | 1 | 1.7 | 0.8 to 1.0 |
+
+Many people at once: 100 people, each opening, saving and coming back every two seconds or so, with one processor core each for the API, the page server and the database, and no simulated connection. 95 of 100 openings took 0.36 seconds or less and 95 of 100 saves 0.09 seconds or less. When 50 people opened the app in the same instant, the last one waited 1.1 seconds. The production kit gives the page server half a core; it used about a seventh of one.

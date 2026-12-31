@@ -47,6 +47,8 @@ Everything since v0.1.4, on `staging` and not yet released under a version numbe
 - The production kit's backup log is readable for root only and never repeats a row that a restore refused.
 - Someone with nothing yet sees one question instead of an empty overview. The subscription, expense and tool forms ask for the main things and fold the rest away.
 - A new expense starts as Complete instead of Draft.
+- The first page is a fifth smaller to download, its data is asked for while it downloads, and long lists are drawn a part at a time.
+- People who share one address, such as an office, are no longer refused when many of them open the app.
 - Opening a workspace takes a handful of requests instead of one for each subscription, and returning to the page sends nothing again unless something changed.
 - People with real accounts no longer download the demonstration's sample pictures and film.
 

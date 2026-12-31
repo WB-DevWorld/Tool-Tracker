@@ -7,6 +7,7 @@ import { total } from '../lib/model'
 import { lastingId, selectStore } from '../lib/store'
 import {
   type Account,
+  JOIN_KEY,
   accountsEnabled,
   arrival,
   currentAccount,
@@ -21,19 +22,19 @@ import Tracker, { CollectionPreview } from '../components/Tracker'
 import { demoCatalog, resetStudio } from '../lib/demo'
 import { useAppearance } from '../lib/appearance'
 import { roleOf } from '../lib/team'
-import { starterTemplates } from '../components/RecordFields'
-import { JOIN_KEY } from '../components/Team'
+import { starterTemplates } from '../lib/starters'
+import { fetchParts, later } from '../components/later'
 import { watchCrashes } from '../lib/crash'
+import { TEAM } from '../lib/early'
 import { forgetPlaces, itemOpened, resumePlace } from '../lib/place'
 import type { Catalog } from '../lib/tracker'
-import WorkspaceApp from '../components/WorkspaceApp'
+// Its rules shape every page, so it can't wait for the part it belongs to.
+import '../components/workspace.css'
 import { StaticHome } from '../components/PublicPages'
 import { viewTitle, wording } from '../lib/publicPages'
 import { X, WifiOff, RefreshCw } from 'lucide-react'
 
 const SCOPE = 'tt03-workspace'
-// The team that was open last, for someone who belongs to several.
-const TEAM = 'tt03-team'
 const store = selectStore(process.env.NEXT_PUBLIC_TRACKER_STORE)
 const accounts = accountsEnabled()
 // Pages that open without signing in.
@@ -47,6 +48,8 @@ type ItemLink = { place: string; item: string }
 function itemLink(): ItemLink | undefined {
   return JSON.parse(sessionStorage.getItem(LINK_KEY) ?? 'null') ?? undefined
 }
+const WorkspaceApp = later(() => import('../components/WorkspaceApp').then((x) => x.default))
+
 // How the person came back from AccessLobby, if this page load is that return.
 const arrived = accounts && typeof window !== 'undefined' ? arrival(location.search) : undefined
 // Applies it, then tidies the address so a reload doesn't repeat it.
@@ -100,7 +103,9 @@ export default function Home() {
     // The next load may move someone without a team out of the team workspace.
     arriving = useRef(accounts),
     // A workspace has loaded and is on the page.
-    opened = useRef(false)
+    opened = useRef(false),
+    // What the last load brought.
+    seen = useRef<State>(undefined)
   const notify = (s: string) => {
     say(s)
     clearTimeout(toast.current)
@@ -171,17 +176,29 @@ export default function Home() {
       itemOpened(space, link.item)
       go([page])
     }
+    // Asked once for the first load and the check below.
+    const who = accounts ? currentAccount() : undefined
     // `replace` takes the loaded workspace even when its revision is not
     // newer, as after sign-in replaces the signed-out placeholder.
-    function load(replace = false) {
-      return Promise.all([
-        store.load(accounts ? accountData : initialData),
-        // Without a name the profile says "Your account"; the workspace still opens.
-        accounts ? currentAccount().catch(() => undefined) : undefined,
-      ])
-        .then(([next, account]) => {
+    function load(replace = false, first?: typeof who) {
+      const take = (next: State) =>
+        setData((old) => (replace || !old || next.revision > old.revision ? next : old))
+      // Coming back to an open page asks who this is only if something changed.
+      const again = opened.current && !replace
+      const asked = first ?? (accounts && !again ? currentAccount() : undefined)
+      // Without a name the profile says "Your account"; the workspace still
+      // opens. A name that is already here stays.
+      const name = asked?.catch(() => null)
+      return store
+        .load(accounts ? accountData : initialData)
+        .then(async (next) => {
+          // The same workspace, unchanged: then the person is the same too.
+          if (again && next === seen.current) return
+          seen.current = next
+          if (again) take(next)
+          const account = accounts ? await (name ?? currentAccount().catch(() => null)) : undefined
           opened.current = true
-          setMe(account)
+          if (account !== null) setMe(account)
           const team = store.team?.current()
           if (team) localStorage.setItem(TEAM, team)
           if (arriving.current) {
@@ -189,7 +206,7 @@ export default function Home() {
             if (!next.catalog?.team && !sessionStorage.getItem(JOIN_KEY)) choose('personal')
           }
           if (account) followLink(next)
-          setData((old) => (replace || !old || next.revision > old.revision ? next : old))
+          take(next)
         })
         .catch((e) => {
           if (mayKeepPage(e, opened.current)) return notify(e.message)
@@ -212,13 +229,17 @@ export default function Home() {
       }
       setOffline(!navigator.onLine)
     }
-    load()
+    load(false, who).then(() => {
+      // What the first page didn't need, once the browser has a moment.
+      if ('requestIdleCallback' in window) requestIdleCallback(fetchParts, { timeout: 3000 })
+      else setTimeout(fetchParts, 1000)
+    })
     network()
     if (arrived?.step === 'connect')
       notify(arrived.result === 'done' ? 'AccessLobby connected' : refusalMessage(arrived.result))
     // Server builds open the workspace only for a signed-in account.
-    if (accounts)
-      currentAccount()
+    if (who)
+      who
         .then((account) => {
           if (account) return
           sessionStorage.setItem('tt03-signed-out', 'yes')

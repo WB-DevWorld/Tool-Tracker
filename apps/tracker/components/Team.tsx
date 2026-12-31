@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useState, useRef, type FormEvent } from 'react'
 import { useKept } from '../lib/place'
+import { JOIN_KEY } from '../lib/account'
 import {
   Check,
   ClipboardCheck,
@@ -69,7 +70,6 @@ export type TeamServer = {
   adding: boolean
   added: () => void
 }
-export const JOIN_KEY = 'tt03-join'
 
 const labels = {
   Supervisor: 'Manage members, oversee all branches and review submissions.',

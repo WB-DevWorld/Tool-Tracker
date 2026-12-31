@@ -46,6 +46,7 @@ import {
 } from '../lib/schedule'
 import { visibleField } from '../lib/fields'
 import { Icon } from './Kit'
+import { Growing } from './Growing'
 import './schedule.css'
 
 const label = (s: string) =>
@@ -656,7 +657,9 @@ export function Calendar({ workspace, rows, open, pay, save, readOnly, canAct }:
                           .slice(0, 2)
                           .map(
                             (x) =>
-                              (x.projected ? 'Projected ' : '') + x.title + (x.event ? ', ' + x.detail : ''),
+                              (x.projected ? 'Projected ' : '') +
+                              x.title +
+                              (x.event ? ', ' + x.detail : ''),
                           ),
                       ].join(' · ')}
                       onClick={() => {
@@ -727,23 +730,25 @@ export function Calendar({ workspace, rows, open, pay, save, readOnly, canAct }:
             </div>
           )}
         </div>
-        {history
-          ? lines.map(({ entry, date, description, note }, i) => (
-              <div className="sc-line" key={i}>
-                <button className="sc-info" onClick={() => open(entry)}>
-                  <time dateTime={date}>{label(date)}</time>
-                  <span>
-                    <b>
-                      {entry.name}
-                      {entry.deleted ? ' · Archived' : ''}
-                    </b>
-                    <small>{description}</small>
-                    {note && <small>{note}</small>}
-                  </span>
-                </button>
-              </div>
-            ))
-          : visible.map((x) => {
+        {history ? (
+          lines.map(({ entry, date, description, note }, i) => (
+            <div className="sc-line" key={i}>
+              <button className="sc-info" onClick={() => open(entry)}>
+                <time dateTime={date}>{label(date)}</time>
+                <span>
+                  <b>
+                    {entry.name}
+                    {entry.deleted ? ' · Archived' : ''}
+                  </b>
+                  <small>{description}</small>
+                  {note && <small>{note}</small>}
+                </span>
+              </button>
+            </div>
+          ))
+        ) : (
+          <Growing rows={visible} list={mode + owner + (selected ?? '') + late}>
+            {(x) => {
               const e = x.entry
               const s = e.kind === 'record' ? scheduleOf(e) : undefined
               return (
@@ -792,7 +797,9 @@ export function Calendar({ workspace, rows, open, pay, save, readOnly, canAct }:
                     ))}
                 </div>
               )
-            })}
+            }}
+          </Growing>
+        )}
         {(history ? !lines.length : !visible.length) && (
           <div className="sc-empty">
             <CalendarDays size={25} />
