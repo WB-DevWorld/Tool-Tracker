@@ -84,6 +84,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 | Time (UTC) | Update |
 | --- | --- |
+| 2026-12-31 01:37 | Asked the teams for our turn on the shared staging server on Friday 1 January. It depends on their "free" after the shops' opening and on a fresh reading of the free space; several teams are in the same queue |
 | 2026-12-30 20:29 | One more repair in Friday's joined build: when a new version replaces the page server, it now finishes the answers it is working on and ends, instead of being cut off after ten seconds. With a test that fails without the repair; all 227 tracker tests pass here. Not tried in Docker yet; Friday's build on staging is the first |
 | 2026-12-29 20:33 | Friday's build is joined on this branch: PRs 129, 130 and 131, the sign-in library 1.7.32 (PRs 99 and 100), and the page server now keeps an idle connection longer than the proxy in front of it. Passed here with Node 24: lint, 125 API, 226 tracker, 70 database and 23 browser tests, and 93 of 94 deployment tests, with one left out because it needs a Docker of its own. Not on staging yet |
 | 2026-12-29 19:37 | Installed on staging after all, at 19:34 (reported by the thread that did it): the new deploy script, which ran once without an error and had nothing to deploy, and the nightly storage report. The script has not carried out a release yet; Friday's build is its first. This replaces the line below |
