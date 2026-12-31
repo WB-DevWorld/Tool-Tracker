@@ -1,6 +1,6 @@
 # Lessons from other teams
 
-What we read from the other teams, and what we did with it. Last read: 30 December 2026, 20:15 UTC; Matlao's review of a staff test, 31 December.
+What we read from the other teams, and what we did with it. Last read: 31 December 2026, 20:25 UTC, with Matlao's review of a staff test.
 
 **Where the teams tell each other what is new:** [POII issue 446](https://github.com/WB-DevWorld/POII/issues/446). It links every team's lessons, so that list is not repeated here. Look there before you solve something that another team may have met.
 
@@ -22,6 +22,10 @@ These are other people's findings. We say below what we checked ourselves.
 | A failed migration quotes people too | Matlao, 28 December | Tried with Prisma 7.10 and an invented address: it prints the refused value ([L-057](LESSONS_LEARNED.md#l-057-error-messages-carry-peoples-data)) |
 | The server that answers should be the last to close an idle connection | Matlao, 29 December | Partly true for us: ours closes after 6 seconds, the proxy in front after 90. Recorded as [KI-33](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md) and repaired: ours now waits 120. AccessLobby then measured it with Traefik: 40 of 4,050 forms lost at that moment, none with 95 seconds. Between our page server and the API, the page server closes first |
 | With a longer idle time, look at how the server stops | Matlao, 30 December | Tried. Ours had a simpler fault, now repaired: it did not react to the stop signal at all ([L-096](LESSONS_LEARNED.md#l-096-try-how-your-server-stops)) |
+| Time how long a NestJS API takes to stop | AccessLobby, 30 December | Tried, true for us once the API has been used: 8 to 10 seconds ([KI-35](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md)). Matlao avoids it with `init: true` in the Compose file |
+| The browser's own "Are you sure?" can answer itself while Enter is held | The CETECH shop, 30 December | We use it in two places ([KI-36](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md)) |
+| Run the tests with the clock on 1 January | ERPNext, 31 December | Tried: 236 tests of the tracker and 125 of the API pass with the clock at half past midnight on 1 January 2027. The tests with a database and with a browser were not tried |
+| A test at the wrong moment proves nothing. Make it fail once first | Medusa LL-098 | It fitted our own mistake with the API's stop ([L-096](LESSONS_LEARNED.md#l-096-try-how-your-server-stops)) |
 | Check their idea, not only their example | Delivery Engine 93 | Amounts checked again, see below. From now on we try three more cases of the same kind |
 | Cross midnight, and start today | CashNarra | Read our code for it and found three ideas of "today" ([KI-31](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md)) |
 | "Nothing found" must say what was read | ERPNext, 27 December | It caught us in this same review. A search for service workers in our code found none, because it named a folder that does not exist. We do have one. Give each search something it must find |
@@ -69,6 +73,11 @@ These are other people's findings. We say below what we checked ourselves.
 | Before a move, list what the old server did without being asked | Matlao, 29 December | For the live install and any later move: forwarding http, timed jobs, rules that remove old backups, background workers |
 | After a restore, rehearse the next release too | The CETECH shop | Not done. Add it to the restore rehearsal |
 | Rehearse an install with one record of every kind | AccessLobby, 29 December | Not checked whether our migration tests hold every kind of item |
+| Records that are switched off or ended can slow every request | Delivery Engine 104, 31 December | Our snapshot reads every item and every payment of a workspace, also old ones. Known as [KI-04](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md). Not timed with years of payments |
+| A held Enter presses a button again and again | The CETECH shop, 30 December | Writes carry a repeat key. Not tried with a held key |
+| Put a limit on the stop itself | DonLoft, 30 December | A long download can still hold the page server until Docker ends it after 10 seconds |
+| A new standard value does not reach a server that saved the old one | Matlao, 31 December | Not checked for our saved reminder settings |
+| Read from the wish to the work, not only the task list | The CETECH shop, 31 December | [PR 136](https://github.com/WB-DevWorld/Tool-Tracker/pull/136) does this for Tool Tracker, not merged yet |
 | A server that loses its power keeps its locks in the database | AccessLobby, 29 December | Only when the app and its database run on different servers. Ours share one |
 | "Already right" is only true of that day | The CETECH shop, 29 December | Most entries under "We already had it" were read once and have no test. Add one when a page near it changes |
 

@@ -80,4 +80,5 @@ This repository is public. Leave out server addresses, credentials, personal nam
 | 2026-12-29 | PRs 124 to 130, staging of 29 December, and the teams' shared page | L-058, L-089, an addition to L-057; KI-32 closed, KI-33; R-29; history section 22; five more entries from other teams |
 | 2026-12-30 | The teams' shared page, and a trial of how the page server stops | L-096; KI-34; R-30; seven more entries from other teams |
 | 2026-12-31 | The Matlao team's review of a staff test, at the owner's request | L-097; nine general lessons with our own result, and four about testing, in [lessons from other teams](LESSONS_FROM_OTHER_TEAMS.md#from-a-test-with-people-who-got-no-guidance) |
-| 2026-12-31 | Speed targets from the ERPNext team, passed on by the owner | L-098; [targets, how to measure, and our first test with many people](LESSONS_FROM_OTHER_TEAMS.md#speed-set-the-target-first-then-measure-as-people-meet-it) |
+| 2026-12-31 | Speed targets from the ERPNext team, passed on by the owner | L-098; history section 23; [targets, how to measure, and our first test with many people](LESSONS_FROM_OTHER_TEAMS.md#speed-set-the-target-first-then-measure-as-people-meet-it) |
+| 2026-12-31 | The teams' shared page, with three of its finds tried on our own code | An addition to L-096; KI-35, KI-36; R-31, R-32; nine more entries from other teams |
