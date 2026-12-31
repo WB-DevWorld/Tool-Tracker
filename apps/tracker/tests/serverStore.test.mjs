@@ -996,6 +996,37 @@ test('publishes template edits, keeps record-only forms off the list, and archiv
   assert.deepEqual([record.template.version, record.template.localOnly], [3, true])
 })
 
+test('a payment whose answer got lost is not blamed on someone else when it is sent again', async () => {
+  const api = fakeApi()
+  let lost = false
+  const store = serverStore(async (path, init) => {
+    const answer = await api.call(path, init)
+    if (lost && path.endsWith('/settlements')) throw new ApiError('Tool Tracker is unreachable.', 0)
+    return answer
+  })
+  const start = await store.load(seed)
+  const seats = plan({})
+  const saved = withEntries(start, [seats])
+  await store.save(saved)
+  const pay = () => withEntries(saved, [settle(seats, { date: '2026-11-01', amount: 40 })])
+
+  lost = true
+  await assert.rejects(store.save(pay()), /unreachable/)
+  lost = false
+  await assert.rejects(store.save(pay()), /may already be saved/)
+  assert.equal([...api.ledgers.values()][0].length, 1)
+
+  // Without a lost answer, a newer version is still someone's change.
+  const other = serverStore(api.call)
+  const state = await other.load(seed)
+  const mine = state.catalog.entries.find((x) => x.kind === 'subscription')
+  ;[...api.plans.values()][0].revision += 1
+  await assert.rejects(
+    other.save(withEntries(state, [settle(mine, { date: '2026-11-02', amount: 10 })])),
+    /stale/,
+  )
+})
+
 test('pays an expense record on the server and loads its ledger back', async () => {
   const api = fakeApi()
   const store = serverStore(api.call)
