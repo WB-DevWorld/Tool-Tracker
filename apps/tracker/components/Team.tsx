@@ -36,14 +36,16 @@ import {
   reviewSignature,
   reviewState,
   canAddTo,
+  canWithdraw,
   changeCollection,
   ownsCollection,
   publishedTools,
 } from '../lib/team'
-import type { Catalog, Collection, Entry, RecordItem, Tool } from '../lib/tracker'
+import { matches, type Catalog, type Collection, type Entry, type RecordItem, type Tool } from '../lib/tracker'
+import { ApiError } from '../lib/api'
 import { Modal } from './Kit'
 import { Revisions } from './Revisions'
-import { reviewTimeline } from '../lib/revisions'
+import { reviewTimeline, stepName } from '../lib/revisions'
 import type { Item } from '../lib/types'
 import type { CollectionComment, CollectionComments, TeamApi } from '../lib/serverStore'
 import { collectionComments } from '../lib/store'
@@ -120,6 +122,9 @@ export function joinToken(text: string) {
   return value.match(/#\/join\/([A-Za-z0-9_-]+)/)?.[1] ?? value
 }
 
+// The server answers the same for a wrong, used, cancelled or expired link.
+const LINK_ENDED =
+  'This invitation link doesn’t work any more. It may be used, cancelled or expired. Ask a supervisor of the team for a new one.'
 // Start a team, or join one with an invitation link from a supervisor. Shown
 // before the person belongs to a team, and when they add one more.
 function TeamSetup({ server, team }: { server: TeamServer; team?: string }) {
@@ -142,7 +147,9 @@ function TeamSetup({ server, team }: { server: TeamServer; team?: string }) {
           e.preventDefault()
           const token = joinToken(link)
           act(async () => {
-            await server.api.accept(token)
+            await server.api.accept(token).catch((e: unknown) => {
+              throw e instanceof ApiError && e.status === 404 ? Error(LINK_ENDED) : e
+            })
             server.added()
             await server.reload()
           })
@@ -310,12 +317,13 @@ export function Workflow({
   const { versions, visible } = reviewTimeline(row, supervisor ? undefined : current.branch)
   const history = visible.reverse()
   const stale = acknowledged !== reviewSignature(row)
-  function act(action: 'Submit' | 'Approve' | 'Return' | 'Reopen') {
+  function act(action: 'Submit' | 'Approve' | 'Return' | 'Reopen' | 'Withdraw') {
     const verb = {
       Submit: 'Submitted',
       Approve: 'Approved',
       Return: 'Returned',
       Reopen: 'Reopened',
+      Withdraw: 'Taken back',
     }[action]
     let saved = ''
     run(
@@ -372,7 +380,18 @@ export function Workflow({
           </button>
         </div>
       ) : submitted && !supervisor ? (
-        <small>Waiting for a supervisor. This submission is locked.</small>
+        canWithdraw(catalog, row) ? (
+          <>
+            <small>Waiting for a supervisor. Take it back to change something first.</small>
+            <div className="tm-actions">
+              <button className="btn" disabled={busy} onClick={() => act('Withdraw')}>
+                Take back
+              </button>
+            </div>
+          </>
+        ) : (
+          <small>Waiting for a supervisor. Only {row.reviews?.at(-1)?.by} can take it back.</small>
+        )
       ) : approved && !supervisor ? (
         <small>Approved records are locked. A supervisor can reopen this record.</small>
       ) : !submitted && !approved && !editable ? (
@@ -432,7 +451,7 @@ export function Workflow({
           {history.map((event, i) => (
             <div className="tm-log" key={i}>
               <strong>
-                {event.state} · {event.by}
+                {stepName(event.state)} · {event.by}
               </strong>
               <small>{date(event.at)}</small>
               {event.note && <p>{event.note}</p>}
@@ -1148,7 +1167,7 @@ function CollectionSheet({
         !e.collections.includes(group.id) &&
         canEdit(catalog, e),
     )
-    .filter((e) => (e.name + ' ' + e.category).toLowerCase().includes(query.toLowerCase().trim()))
+    .filter((e) => matches(e.name + ' ' + e.category, query))
     .sort((a, b) => a.name.localeCompare(b.name))
   const chosen = candidates.find((e) => e.id === selected)
   const shareUrl = group.shareId ? '#/collection-preview/' + group.shareId : ''
@@ -1391,12 +1410,12 @@ export function Explore({
             catalog.entries.some((e) => e.id === x.tool && !e.deleted && e.collections.includes(g.id)),
         )),
   )
-  const q = query.toLowerCase().trim()
+  const q = query.trim()
   const matching = groups.filter(
     (g) =>
       !q ||
-      g.name.toLowerCase().includes(q) ||
-      publishedTools(catalog, g).some((x) => (x.name + ' ' + x.category).toLowerCase().includes(q)),
+      matches(g.name, q) ||
+      publishedTools(catalog, g).some((x) => matches(x.name + ' ' + x.category, q)),
   )
   const current = catalog.collections.find((g) => g.id === selected && (manager || g.listed))
   return (

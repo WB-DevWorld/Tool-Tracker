@@ -46,6 +46,7 @@ const messages: Record<string, string> = {
   FILE_BLOCKED: 'This file did not pass the virus check, so it can’t be opened.',
   FILE_REFUSED:
     'File storage refused it as unsafe: it is a program under another name, or opens into far too much data.',
+  UPLOAD_ENDED: 'This upload ended early. Add the file again.',
   IN_TRASH: 'Restore this item from Trash first.',
 }
 export function fileError(error: unknown) {

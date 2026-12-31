@@ -1,6 +1,6 @@
 # Tool Tracker launch status
 
-**Target:** January 2027 (owner, 28 December); no exact day yet · **Last updated:** 2026-12-28 20:27 UTC
+**Target:** January 2027 (owner, 28 December); no exact day yet · **Last updated:** 2026-12-31 15:37 UTC
 
 > The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). A scheduled check refreshes it once an hour until the live site is installed, which is the most often the scheduler allows. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
 
@@ -39,9 +39,9 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 ## In progress
 
-- The version of 28 December (PR 115) runs on staging and goes to `main` next (PR 125), the branch the live site is installed from, once the repair in PR 124 is on staging too. Real sign-in through AccessLobby has not been tried on it yet: that needs a person's account
-- PR 124, a repair in the page server and an hourly backup for the live site, restored every night as a test. Not merged and not installed: every merge starts a build on the shared server
-- Removing accounts for good is built and switched off, until the owner confirms the rule
+- `main` holds the version that runs on staging (081202b, PRs 115 and 124). The live site is installed from there. Real sign-in through AccessLobby has not been tried on it yet: that needs a person's account
+- PR 130 adds the approved wording of the public pages (welcome and security) and contains PR 129. Search engines stay shut out on staging
+- PR 129 switches on removing accounts 30 days after their owner asks. The owner confirmed the rule on 29 December. It goes to staging with our next joined build, planned for Friday 1 January
 
 ## Outstanding
 
@@ -84,6 +84,22 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 | Time (UTC) | Update |
 | --- | --- |
+| 2026-12-31 15:37 | Our turn on the shared staging server came. We let one team with a smaller build go first, because there is then room for both. PR 133 follows when that team is done |
+| 2026-12-31 13:37 | The shared staging server is free for builds again. Another team is building; two more go before us. We offered to take our turn with PR 133 this evening after them, or on 1 January if there isn't enough time or room |
+| 2026-12-31 10:37 | All checks passed on the joined build, PR 133 at 3767f59. Staging answers. Three other teams go first on the shared server this evening, so ours stays planned for 1 January |
+| 2026-12-31 09:43 | The joined build is open as PR 133, on hold until our turn on the shared server. A security notice published for `js-yaml`, which only our deployment checks use and the running app doesn't, stopped every new pull request; updated to 4.3.3, and the deployment tests pass with it |
+| 2026-12-31 09:41 | PR 132 joined Friday's build: staff can take back a record they sent in, refusals say what helps, and search forgives spelling. Joining it showed that four browser test files shared two ports and could stop each other; each has its own now. The joined build passes here with Node 24: 125 API, 231 tracker, 70 database and 24 browser tests |
+| 2026-12-31 01:37 | Asked the teams for our turn on the shared staging server on Friday 1 January. It depends on their "free" after the shops' opening and on a fresh reading of the free space; several teams are in the same queue |
+| 2026-12-30 20:29 | One more repair in Friday's joined build: when a new version replaces the page server, it now finishes the answers it is working on and ends, instead of being cut off after ten seconds. With a test that fails without the repair; all 227 tracker tests pass here. Not tried in Docker yet; Friday's build on staging is the first |
+| 2026-12-29 20:33 | Friday's build is joined on this branch: PRs 129, 130 and 131, the sign-in library 1.7.32 (PRs 99 and 100), and the page server now keeps an idle connection longer than the proxy in front of it. Passed here with Node 24: lint, 125 API, 226 tracker, 70 database and 23 browser tests, and 93 of 94 deployment tests, with one left out because it needs a Docker of its own. Not on staging yet |
+| 2026-12-29 19:37 | Installed on staging after all, at 19:34 (reported by the thread that did it): the new deploy script, which ran once without an error and had nothing to deploy, and the nightly storage report. The script has not carried out a release yet; Friday's build is its first. This replaces the line below |
+| 2026-12-29 19:37 | The install of the new deploy script and the storage report on staging has not happened yet: it was called off at 19:15 because one confirmation was missing, and it follows in a later gap before Wednesday 18:45 UTC. AccessLobby plans about a minute of maintenance on its live sign-in on Wednesday at 09:30 UTC; our live site isn't installed yet, so nobody of ours is affected |
+| 2026-12-29 19:03 | PRs 129 and 130 are read and all their required checks passed. Both wait for our joined staging build of Friday 1 January, together with two small updates of the sign-in library (PRs 99 and 100) if our tests pass with them |
+| 2026-12-29 18:46 | The owner confirmed how accounts are deleted: 30 days to change one's mind, then the account goes for good and shared teams keep the work. PR 129 switches it on; read, its checks are running. The owner also approved our new deploy script and the storage report for staging; they are being installed tonight, and until that is done nothing is merged into `staging` |
+| 2026-12-29 08:37 | AccessLobby updated its staging three times this morning; its sign-in page still opens for our app from our staging site (signing in with a person's account not tried). Our build of this morning used about 5 GB on the shared staging server, build cache included, so building in separate layers shows no saving there yet |
+| 2026-12-29 06:37 | GitHub's checks on `main` (d8d6e73) passed after the merge, and staging answers. The shared staging server has room again for one large build of another team (AccessLobby's reading of 05:48). We plan no build there today. No team asks anything new of us |
+| 2026-12-29 05:41 | PR 125 merged into `main` (d8d6e73) with all required checks green, so `main` and staging hold the same files. Before that, checked on staging with invented accounts: the page after a crash, with its error number and the way back, and nine saves without the false question about unsaved changes. The live site is still not installed; it waits for the owner's choice of server |
+| 2026-12-29 05:38 | PR 124 merged into `staging` at 05:20 (081202b) with PRs 126, 127 and 128 in it, and live there since 05:38 at the latest. Checked in a browser: sign-up, a first subscription kept after a reload and seen in a second browser, AccessLobby's sign-in page. We also broke off requests before their answer, and the server went on answering; that doesn't prove the repair there, because the web service in front may hide it. The automatic test does. Free space before the build: 20 GB |
 | 2026-12-28 20:27 | PR 124 passed all required checks at 18:35. For Tuesday's build it now also joins the lessons of 28 December (PR 128, documents only) and a small change to both deploy scripts: only root can read their log. GitHub tests it again |
 | 2026-12-28 18:10 | PR 127 joined PR 124: saving a new item no longer asks now and then whether to discard it. Tested together: 125 API, 225 tracker, 93 deployment and 21 browser tests pass. **Correction to 17:02:** one of the 93 deployment tests had failed in the last run before that entry. We didn't keep its name. It didn't fail again in more than 15 full runs, so the cause is unknown; GitHub's runs passed. Other teams on the shared server: our turn is on Tuesday after Matlao's, before DonLoft's |
 | 2026-12-28 17:02 | PR 124 with the repair passed all required checks in GitHub. It now also joins PR 126, an error number for crashes of the page, and a daily backup schedule beside the hourly one. Tested together on our own machine with Node 24, the version in our images: 125 API, 225 tracker, 93 deployment, 70 database and 21 browser tests pass; 2 for the public pages, which are off, are skipped. Next turn on the shared staging server: Tuesday morning |

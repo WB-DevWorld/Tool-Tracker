@@ -1,6 +1,6 @@
 import type { Entry, Field, RecordItem, Values } from './tracker.ts'
 import type { Item } from './types.ts'
-import type { ReviewEvent } from './team.ts'
+import type { ReviewEvent, ReviewState } from './team.ts'
 import { computedValues, fieldText, visibleField } from './fields.ts'
 
 export type SubmissionSnapshot = Omit<RecordItem, 'reviews' | 'expenseLedger' | 'progress'>
@@ -18,6 +18,10 @@ export type Revision = {
   submission?: ReviewEvent
   decisions: ReviewEvent[]
 }
+
+// A step in the review history, in words. A record is open again only after
+// someone took it back.
+export const stepName = (state: ReviewState) => (state === 'Open' ? 'Taken back' : state)
 
 // A branch transfer must not reveal an earlier branch’s notes or evidence.
 // Keep pre-v0.3 review events readable without inventing snapshots.
@@ -47,8 +51,8 @@ export function reviewTimeline(row: RecordItem, branch?: string) {
   if (
     active &&
     accessible &&
-    visible.at(-1)?.state === 'Returned' &&
-    row.reviews?.at(-1)?.state === 'Returned'
+    ['Returned', 'Open'].includes(visible.at(-1)?.state ?? '') &&
+    visible.at(-1) === row.reviews?.at(-1)
   ) {
     versions.push({ title: 'Current edit', snapshot: captureSubmission(row), decisions: [] })
   }

@@ -1,11 +1,19 @@
 import test from 'node:test'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { createServer } from 'node:http'
+import { Agent, createServer, request } from 'node:http'
 import { mkdtemp, mkdir, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { clientIp, config, household, limiter, origin, pagePolicy, start } from '../scripts/serve.mjs'
+
+// Open connections would keep the test process alive for two minutes.
+function stop(server) {
+  server.close()
+  server.closeAllConnections()
+}
 
 async function listen(server) {
   await new Promise((done) => server.listen(0, '127.0.0.1', done))
@@ -46,7 +54,7 @@ test('serves the export and forwards only auth and v2 to the API', async (t) => 
     root,
   )
   t.after(() => {
-    server.close()
+    stop(server)
     api.close()
   })
   const base = 'http://127.0.0.1:' + server.address().port
@@ -106,7 +114,7 @@ test('reports a missing API as unavailable', async (t) => {
     },
     root,
   )
-  t.after(() => server.close())
+  t.after(() => stop(server))
   const written = t.mock.method(console, 'error', () => {})
   const response = await fetch(
     'http://127.0.0.1:' + server.address().port + '/api/auth/reset/Ab3dE?email=ama@example.com',
@@ -150,7 +158,7 @@ test('compresses larger text assets for clients that accept it', async (t) => {
     { port: 0, host: '127.0.0.1', api: 'http://127.0.0.1:9', public: 'https://t.example' },
     root,
   )
-  t.after(() => server.close())
+  t.after(() => stop(server))
   // node's fetch decompresses on its own, so read the raw bytes.
   const raw = (path, headers) =>
     new Promise((done, failed) =>
@@ -223,7 +231,7 @@ test('passes files through unchanged, both ways', async (t) => {
     root,
   )
   t.after(() => {
-    server.close()
+    stop(server)
     api.close()
   })
   const reply = await fetch(
@@ -313,7 +321,7 @@ test('tells two visitors behind one proxy apart, and leaves pages and sign-in al
     root,
   )
   t.after(() => {
-    server.close()
+    stop(server)
     api.close()
   })
   const ask = (path, forwarded) =>
@@ -366,7 +374,7 @@ test('tells the browser to run only the scripts that the build wrote', async (t)
       },
       root,
     )
-    t.after(() => server.close())
+    t.after(() => stop(server))
     return 'http://127.0.0.1:' + server.address().port
   }
   t.after(() => api.close())
@@ -400,7 +408,7 @@ test('compresses a whole workspace, and passes "nothing changed" on without a bo
     root,
   )
   t.after(() => {
-    server.close()
+    stop(server)
     api.close()
   })
   const get = (path, headers) =>
@@ -459,7 +467,7 @@ test('goes on serving when a visitor leaves before the API has answered', async 
     root,
   )
   t.after(() => {
-    server.close()
+    stop(server)
     api.closeAllConnections()
     api.close()
   })
@@ -467,4 +475,61 @@ test('goes on serving when a visitor leaves before the API has answered', async 
   await assert.rejects(fetch(base + '/api/v2/slow', { signal: visitor.signal }), { name: 'AbortError' })
   await answered.promise
   assert.deepEqual(await (await fetch(base + '/api/v2/next')).json(), { ok: true })
+})
+
+test('keeps an idle connection open longer than the proxy in front does', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'tracker-serve-'))
+  await writeFile(join(root, 'index.html'), '<!doctype html><p>tracker</p>')
+  const server = await start(
+    { port: 0, host: '127.0.0.1', api: 'http://127.0.0.1:9', public: 'https://tracker.example' },
+    root,
+  )
+  t.after(() => stop(server))
+  const agent = new Agent({ keepAlive: true })
+  t.after(() => agent.destroy())
+  const headers = await new Promise((done, fail) =>
+    request({ port: server.address().port, host: '127.0.0.1', agent }, (res) => {
+      res.resume()
+      done(res.headers)
+    })
+      .on('error', fail)
+      .end(),
+  )
+  assert.equal(headers['keep-alive'], 'timeout=120')
+})
+
+test('a stop signal lets a running answer finish, takes no new ones and ends', async (t) => {
+  const asked = Promise.withResolvers()
+  const api = createServer((req, res) => {
+    asked.resolve()
+    setTimeout(() => res.end('{"saved":true}'), 500)
+  })
+  const apiPort = await listen(api)
+  t.after(() => stop(api))
+  const root = await mkdtemp(join(tmpdir(), 'tracker-serve-'))
+  await writeFile(join(root, 'index.html'), '<!doctype html><p>tracker</p>')
+  const code = `
+    const { endOnStop, start } = await import(${JSON.stringify(new URL('../scripts/serve.mjs', import.meta.url).href)})
+    const server = await start(${JSON.stringify({
+      port: 0,
+      host: '127.0.0.1',
+      api: 'http://127.0.0.1:' + apiPort,
+      public: 'http://tracker.example',
+    })}, ${JSON.stringify(root)})
+    endOnStop(server)
+    console.log(server.address().port)`
+  const child = spawn(process.execPath, ['--input-type=module', '-e', code], {
+    stdio: ['ignore', 'pipe', 'inherit'],
+  })
+  t.after(() => child.kill('SIGKILL'))
+  const ended = once(child, 'exit')
+  const [port] = await once(child.stdout, 'data')
+  const base = 'http://127.0.0.1:' + String(port).trim()
+  const answer = fetch(base + '/api/v2/save')
+  await asked.promise
+  child.kill('SIGTERM')
+  await new Promise((done) => setTimeout(done, 100))
+  await assert.rejects(fetch(base + '/healthz', { headers: { connection: 'close' } }))
+  assert.deepEqual(await (await answer).json(), { saved: true })
+  assert.deepEqual(await ended, [0, null])
 })

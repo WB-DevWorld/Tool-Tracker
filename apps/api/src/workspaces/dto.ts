@@ -830,6 +830,7 @@ export const REVIEW_ACTIONS = [
   'Approve',
   'Return',
   'Reopen',
+  'Withdraw',
 ] as const;
 export const REVIEW_STATES = [
   'Open',

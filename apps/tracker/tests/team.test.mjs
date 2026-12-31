@@ -18,11 +18,13 @@ import {
   reviewRecord,
   reviewSignature,
   reviewState,
+  canWithdraw,
   roleOf,
   switchMember,
   teamSeed,
   visibleToMember,
 } from '../lib/team.ts'
+import { stepName } from '../lib/revisions.ts'
 import { collectionPublic } from '../lib/catalog.ts'
 
 const sample = () => {
@@ -99,6 +101,20 @@ test('staff submit, supervisor returns, staff resubmit, supervisor approves and 
   assert.equal(record(c).reviews[2].by, 'Ama Mensah')
   assert.equal(record(c).reviews[3].by, 'Alex Morgan')
   assert.equal(reviewState(record(start)), 'Open')
+})
+test('whoever submitted a record can take it back until it is answered', () => {
+  let c = reviewRecord(switchMember(sample(), 'ama'), 'r', 'Submit')
+  assert.equal(canWithdraw(c, record(c)), true)
+  assert.throws(() => reviewRecord(switchMember(c, 'alex'), 'r', 'Withdraw'), /Only the person/)
+  assert.throws(() => reviewRecord(switchMember(c, 'ben'), 'r', 'Withdraw'), /Only the person/)
+  c = reviewRecord(c, 'r', 'Withdraw')
+  assert.equal(reviewState(record(c)), 'Open')
+  assert.equal(stepName(record(c).reviews.at(-1).state), 'Taken back')
+  assert.equal(canEdit(c, record(c)), true)
+  assert.throws(() => reviewRecord(c, 'r', 'Withdraw'), /changed/)
+  c = reviewRecord(c, 'r', 'Submit')
+  c = reviewRecord(switchMember(c, 'alex'), 'r', 'Approve')
+  assert.throws(() => reviewRecord(switchMember(c, 'ama'), 'r', 'Withdraw'), /changed/)
 })
 test('branch context and record assignment restrict editing. Incomplete and deleted records stay out of review', () => {
   const c = sample()

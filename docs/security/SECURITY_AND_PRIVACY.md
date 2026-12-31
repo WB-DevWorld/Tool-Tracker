@@ -61,7 +61,7 @@ A copy of the app's own files is kept in the browser for speed. Real-user builds
 
 ## Deleting an account
 
-A person asks under Preferences. For a waiting period (30 days unless set otherwise) everything keeps working, every page shows the request, and one button withdraws it. Then the account is removed for good. **Removing is switched off** (`ACCOUNT_REMOVAL`) until the owner confirms this rule; until then requests are only kept, and the page says so.
+A person asks under Preferences. For a waiting period (30 days unless set otherwise) everything keeps working, every page shows the request, and one button withdraws it. Then the account is removed for good. The owner confirmed this rule on 29 December. `ACCOUNT_REMOVAL=off` on a server stops removing; requests are then only kept, and the page says so.
 
 | Goes | Stays |
 | --- | --- |
@@ -80,7 +80,6 @@ A person asks under Preferences. For a waiting period (30 days unless set otherw
 | Gap | Effect | Status |
 | --- | --- | --- |
 | No password reset, and email addresses are not confirmed | A person who forgets a password needs help | AccessLobby will settle it |
-| Account deletion takes requests but removes nothing | Must be done by hand on request | Built; the owner confirms the rule, then switches it on (KI-27) |
 | No export of everything about one person | A person can export a workspace backup | Open |
 | No written retention period | Trash and history are kept without end | Owner's decision |
 | Only a short privacy and storage note, not a full privacy notice | Needed before the public is invited | Owner's decision |

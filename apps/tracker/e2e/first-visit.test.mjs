@@ -8,14 +8,14 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { after, before, test } from 'node:test'
-import { button, close, desk, dialog, main, open, phone, sound, view, visitor } from './app.mjs'
+import { button, close, desk, dialog, main, open, phone, signUp, sound, view, visitor } from './app.mjs'
 
 const origin = 'http://localhost:3410'
 before(() => open(3410))
 after(close)
 
 async function register(page, name) {
-  await button(page, 'Create a free account').click()
+  await button(page, signUp).click()
   await page.getByLabel('Name').fill(name)
   await page.getByLabel('Email').fill(randomUUID() + '@example.com')
   await page.getByLabel('Password').fill('first-visit-' + randomUUID())
@@ -199,12 +199,12 @@ test('opening the welcome address keeps a sign-in; signing out ends it', async (
   const session = () => page.evaluate(() => fetch('/api/auth/get-session').then((r) => r.json()))
   assert.ok(await session())
   await tab.evaluate(() => (location.hash = '/welcome'))
-  await tab.getByRole('button', { name: 'Create a free account' }).first().waitFor()
+  await tab.getByRole('button', { name: signUp }).first().waitFor()
   while (await session()) await tab.waitForTimeout(50)
   // Signed out, the address shows the welcome page.
   const last = await page.context().newPage()
   await last.goto(origin + '/#/welcome')
-  await last.getByRole('button', { name: 'Create a free account' }).first().waitFor()
+  await last.getByRole('button', { name: signUp }).first().waitFor()
 })
 
 test('Fill from text works from the keyboard and says when it is reading', async () => {

@@ -19,7 +19,7 @@ import {
   Wrench,
 } from 'lucide-react'
 import { id, type Workspace } from '../lib/types'
-import type { Catalog, Template, Values } from '../lib/tracker'
+import { matches, type Catalog, type Template, type Values } from '../lib/tracker'
 import { TemplateDesigner, RecordFields, clean, validateRecord } from './RecordFields'
 import { Icon, Modal } from './Kit'
 import './recordFields.css'
@@ -75,10 +75,7 @@ export function Templates({
   const list = templates.filter(
     (t) =>
       !!t.archived === archived &&
-      [t.name, ...t.fields.map((f) => f.label)]
-        .join(' ')
-        .toLowerCase()
-        .includes(query.trim().toLowerCase()),
+      matches([t.name, ...t.fields.map((f) => f.label)].join(' '), query),
   )
   const existing = templates.find((t) => t.id === draft?.id)
   useUnsavedGuard(dirty && !busy)

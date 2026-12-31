@@ -3393,23 +3393,41 @@ describe('compiled API against disposable PostgreSQL', () => {
     expect(submitted.body).toMatchObject({ review: 'Submitted' });
     expect(submitted.body.assigneeId).toEqual(expect.any(String));
 
+    // Whoever sent it in can take it back until a supervisor answers.
+    expect(
+      (await review(lead, submitted.etag, { action: 'Withdraw' })).body.code,
+    ).toBe('SUBMITTED_BY_ANOTHER');
+    const back = await review(kofi, submitted.etag, { action: 'Withdraw' });
+    expect(back.body).toMatchObject({ review: 'Open' });
+    expect(
+      (await review(kofi, back.etag, { action: 'Withdraw' })).body.code,
+    ).toBe('REVIEW_CHANGED');
+    const changed = await call(recordAt, kofi, {
+      method: 'PUT',
+      body: input({ status: 'Complete', name: 'Boiler check' }),
+      ifMatch: back.etag,
+    });
+    expect(changed.status).toBe(200);
+    const resubmitted = await review(kofi, changed.etag, { action: 'Submit' });
+    expect(resubmitted.body).toMatchObject({ review: 'Submitted' });
+
     // Nothing changes while it waits, and staff cannot decide.
     expect(
       (
         await call(recordAt, kofi, {
           method: 'PUT',
           body: input({ status: 'Complete', name: 'Changed' }),
-          ifMatch: submitted.etag,
+          ifMatch: resubmitted.etag,
         })
       ).body.code,
     ).toBe('RECORD_SUBMITTED');
     expect(
-      (await review(kofi, submitted.etag, { action: 'Approve' })).status,
+      (await review(kofi, resubmitted.etag, { action: 'Approve' })).status,
     ).toBe(403);
     expect(
-      (await review(lead, submitted.etag, { action: 'Return' })).status,
+      (await review(lead, resubmitted.etag, { action: 'Return' })).status,
     ).toBe(422);
-    const returned = await review(lead, submitted.etag, {
+    const returned = await review(lead, resubmitted.etag, {
       action: 'Return',
       note: 'Add the gauge reading.',
     });
@@ -3430,7 +3448,14 @@ describe('compiled API against disposable PostgreSQL', () => {
       (approved.body.reviews as { state: string; revision: number }[]).map(
         (entry) => entry.state,
       ),
-    ).toEqual(['Submitted', 'Returned', 'Submitted', 'Approved']);
+    ).toEqual([
+      'Submitted',
+      'Open',
+      'Submitted',
+      'Returned',
+      'Submitted',
+      'Approved',
+    ]);
     expect(
       (await call(`${at}/records?review=Approved`, lead)).body.entries,
     ).toHaveLength(1);
