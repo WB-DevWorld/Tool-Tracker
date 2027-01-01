@@ -42,6 +42,7 @@ Compiled on 2026-12-31 from the owner's messages of 17 to 31 December, the log a
 | D-30 | 31 Dec | Learn from a sister product's test with staff | Same mistakes are likely here | Done | PR 132 |
 | D-31 | 31 Dec | Aim for the speed another team set: 2.5 seconds a page, about 1 second an action, tested with several visitors | Slow pages lose people | Active. Passed on by the owner | Being measured |
 | D-32 | 31 Dec | Keep three sources of truth and reconcile them continuously. `CLAUDE.md` is the way in. New architecture waits for the owner's approval | An audit must not have to be repeated | Active | [Reconciliation](../project/RECONCILIATION.md) |
+| D-33 | 1 Jan | One way for all projects to take safe software updates automatically and on a schedule. Each project keeps its own rules and releases | One shared capability, with an overview of all projects | Active. The shared design is a proposal, not approved | Not started here, on purpose |
 
 ## Proposed, not approved
 

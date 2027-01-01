@@ -2,6 +2,10 @@
 
 The story by date. For the state of each decision, its number and what is still open, see the [register](DECISION_REGISTER.md).
 
+## 2027-01-01
+
+- **Automatic updates.** The owner asked for one way, in all projects, to find software updates and take the safe ones automatically and on a schedule. Each project keeps its own rules, tests and releases; large changes and database changes need a person's approval. Another team leads the design, and its [proposal](https://github.com/WB-DevWorld/Monitoring-Stack/pull/16) is not approved yet. Nothing changes in Tool Tracker until then: Dependabot proposes, and people or the launch work merge.
+
 ## 2026-12-31
 
 - **Three sources of truth.** The owner asked for a complete reorientation and a record that never has to be rebuilt: what the business wants, what the code does, and why, kept apart and compared continuously. The latest code must not overwrite the original intention. `CLAUDE.md` is the way in. It began read-only; new architecture waits for the owner's approval. It is documentation work, so `PAUSED` does not stop it, and it does not pause the approved launch work.

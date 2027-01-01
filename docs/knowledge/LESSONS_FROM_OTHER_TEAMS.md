@@ -1,6 +1,6 @@
 # Lessons from other teams
 
-What we read from the other teams, and what we did with it. Last read: 31 December 2026, 20:25 UTC, with Matlao's review of a staff test.
+What we read from the other teams, and what we did with it. Last read: 1 January 2027, 20:26 UTC.
 
 **Where the teams tell each other what is new:** [POII issue 446](https://github.com/WB-DevWorld/POII/issues/446). It links every team's lessons, so that list is not repeated here. Look there before you solve something that another team may have met.
 
@@ -20,11 +20,13 @@ These are other people's findings. We say below what we checked ourselves.
 | An error message can carry people's data | AccessLobby, 27 December | Tried with invented rows: `pg_restore` and PostgreSQL's own log both name the refused value, such as an email address. [Our rule](../BACKUP-RESTORE.md) now says to treat those logs like the data |
 | Quiet the database's own log during a restore: `PGOPTIONS='-c log_min_messages=fatal'`. A clean screen is no proof of a clean log | AccessLobby's correction, Medusa, the CETECH shop, 27 and 28 December | Our restores already show only the exit code. The setting is written in [our recovery steps](../BACKUP-RESTORE.md) |
 | A failed migration quotes people too | Matlao, 28 December | Tried with Prisma 7.10 and an invented address: it prints the refused value ([L-057](LESSONS_LEARNED.md#l-057-error-messages-carry-peoples-data)) |
+| One setting keeps most refused values out of PostgreSQL's log | The CETECH shop, 1 January | Tried with PostgreSQL 16 and an invented address. By default the log held it, with `log_error_verbosity=terse` it did not. A value written into the command itself still stays: that is why it is not enough for Medusa, which tried it the same day. Our API sends values apart from the command, so it should be enough here; read, not tried with our API. Not switched on yet (R-33) |
+| Look at what each automation last did. One that is blocked before it starts tells nobody | Matlao, DonLoft 73, 1 January | Looked: our checks, the security check and Dependabot all ran lately, and nothing uses `pull_request_target`. The GitHub workflows for deploying and for releases have never run, because staging fetches its releases itself. Don't count on them without a trial |
 | The server that answers should be the last to close an idle connection | Matlao, 29 December | Partly true for us: ours closes after 6 seconds, the proxy in front after 90. Recorded as [KI-33](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md) and repaired: ours now waits 120. AccessLobby then measured it with Traefik: 40 of 4,050 forms lost at that moment, none with 95 seconds. Between our page server and the API, the page server closes first |
 | With a longer idle time, look at how the server stops | Matlao, 30 December | Tried. Ours had a simpler fault, now repaired: it did not react to the stop signal at all ([L-096](LESSONS_LEARNED.md#l-096-try-how-your-server-stops)) |
 | Time how long a NestJS API takes to stop | AccessLobby, 30 December | Tried, true for us once the API has been used: 8 to 10 seconds ([KI-35](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md)). Matlao avoids it with `init: true` in the Compose file |
 | The browser's own "Are you sure?" can answer itself while Enter is held | The CETECH shop, 30 December | We use it in two places ([KI-36](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md)) |
-| Run the tests with the clock on 1 January | ERPNext, 31 December | Tried: 236 tests of the tracker and 125 of the API pass with the clock at half past midnight on 1 January 2027. The tests with a database and with a browser were not tried |
+| Run the tests with the clock on 1 January | ERPNext, 31 December | Tried: 236 tests of the tracker and 125 of the API pass with the clock at half past midnight on 1 January 2027. On 1 January itself GitHub's checks passed, with a database and a browser too |
 | A test at the wrong moment proves nothing. Make it fail once first | Medusa LL-098 | It fitted our own mistake with the API's stop ([L-096](LESSONS_LEARNED.md#l-096-try-how-your-server-stops)) |
 | Check their idea, not only their example | Delivery Engine 93 | Amounts checked again, see below. From now on we try three more cases of the same kind |
 | Cross midnight, and start today | CashNarra | Read our code for it and found three ideas of "today" ([KI-31](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md)) |
@@ -50,6 +52,7 @@ These are other people's findings. We say below what we checked ourselves.
 | Files mounted from the repository can vanish at the next Dokploy deployment | AccessLobby, 28 December | We mount none, only a volume for the database |
 | Asking and confirming must be two buttons | Matlao, 29 December | Read for deleting an account, sharing a collection and deleting a view: each opens new buttons, and deleting an account puts the focus on "Keep my account". Not tried by holding the key |
 | "Never replace a copy" must accept the same copy twice | DonLoft 68 | Each of our backups has its own name with the time in it |
+| "Is it paid already?", asked twice in one moment, gets "no" twice | ERPNext L-118, 1 January | A payment here first claims the version of the subscription or record, in the same transaction, so the second of two is refused. Read |
 | At a renewal, do not insist on the same `auth_time` | AccessLobby, 30 December | Our renewal compares the person and the app, not the time. Read, not tried |
 | Name the Node version for the checks | The CETECH shop, 29 December | All workflows read one file, `.node-version`, and a test compares it with the images |
 | Go back without the old backup when the update left the database alone | Medusa LL-096 | Our deploy script goes back to the older program and keeps the database. Migrations therefore have to stay readable for the version before |
@@ -76,6 +79,11 @@ These are other people's findings. We say below what we checked ourselves.
 | Records that are switched off or ended can slow every request | Delivery Engine 104, 31 December | Our snapshot reads every item and every payment of a workspace, also old ones. Known as [KI-04](KNOWN_ISSUES_AND_TECHNICAL_DEBT.md). Not timed with years of payments |
 | A held Enter presses a button again and again | The CETECH shop, 30 December | Writes carry a repeat key. Not tried with a held key |
 | Put a limit on the stop itself | DonLoft, 30 December | A long download can still hold the page server until Docker ends it after 10 seconds |
+| Measure each kind of page on the running site again after speeding up | Matlao, 1 January | Done for opening, search and saving, not for each page |
+| A test that fails once in a hundred times often has its reason in its own made-up data | Matlao, 1 January | Look there first. Our two cases so far had other reasons ([L-092](LESSONS_LEARNED.md#l-092-a-test-that-fails-once-may-have-found-something)) |
+| A test of "both at the same moment" must know when the other side acts | Medusa LL-109, 1 January | Their check looked too early and was green before anything could happen twice. To keep in mind for payments and the AccessLobby sign-in |
+| All agents share one account's limits | ERPNext L-131, 1 January | For the day of the live install: keep a part free, and write the next step so that a person can take it without an agent |
+| Before a pause, write down what still moves by itself | Medusa LL-107, 31 December | Here: every merge into `staging` starts a release there. Dependabot only proposes |
 | A new standard value does not reach a server that saved the old one | Matlao, 31 December | Not checked for our saved reminder settings |
 | Read from the wish to the work, not only the task list | The CETECH shop, 31 December | [PR 136](https://github.com/WB-DevWorld/Tool-Tracker/pull/136) does this for Tool Tracker, not merged yet |
 | A server that loses its power keeps its locks in the database | AccessLobby, 29 December | Only when the app and its database run on different servers. Ours share one |
@@ -96,7 +104,7 @@ From the ERPNext team's work on a live shop, passed on by the owner on 31 Decemb
 - **"3 of 4 visits" needs many visits.** A single run can show that something is slow, not that the target is met.
 - **Find where the time goes before you repair**, and measure again the same way afterwards.
 
-For us: Google's limits are already in our [starting budgets](../quality/README.md#starting-budgets). The limit for saving is new. On 31 December we measured with many people at once for the first time, on a local copy with the code of [PR 134](https://github.com/WB-DevWorld/Tool-Tracker/pull/134). The API, the page server and the database had one processor core each, and no phone or connection delay was simulated. With 100 people, each opening, saving and coming back with 1 to 3 seconds between steps, 95 of 100 openings took at most 0.36 seconds and 95 of 100 saves at most 0.09. When 50 people opened in the same instant, the last waited 1.1 seconds. Staging and a real phone are not measured yet. The test also found a fault that one visitor never meets ([L-098](LESSONS_LEARNED.md#l-098-test-with-many-people-behind-one-address)).
+For us: Google's limits are already in our [starting budgets](../quality/README.md#starting-budgets). The limit for saving is new. On 31 December we measured with many people at once for the first time, on a local copy with the code of [PR 134](https://github.com/WB-DevWorld/Tool-Tracker/pull/134). The API, the page server and the database had one processor core each, and no phone or connection delay was simulated. With 100 people, each opening, saving and coming back with 1 to 3 seconds between steps, 95 of 100 openings took at most 0.36 seconds and 95 of 100 saves at most 0.09. When 50 people opened in the same instant, the last waited 1.1 seconds. On staging, one visitor on a simulated slow phone was measured before and after the repairs: every opening is inside the targets now ([PR 142](https://github.com/WB-DevWorld/Tool-Tracker/pull/142)). Many people at once on staging, and a real phone, are not measured yet. The test also found a fault that one visitor never meets ([L-098](LESSONS_LEARNED.md#l-098-test-with-many-people-behind-one-address)).
 
 ## From a test with people who got no guidance
 
