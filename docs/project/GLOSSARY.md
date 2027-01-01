@@ -68,4 +68,4 @@ Words as this project uses them. The words people see on screen follow the [desi
 
 ## Number series
 
-`L-` lesson · `TD-` technical decision · `KI-` known issue · `R-` recommendation · `RK-` risk · `EA-` experience finding · `Q01` to `Q10` quality gate · `PR` pull request. A number is never reused.
+`L-` lesson · `TD-` technical decision · `KI-` known issue · `R-` recommendation · `RK-` risk · `EA-` experience finding · `BR-` requirement · `D-` owner's decision · `Q-` open question · `W-` workflow · `G-` gap between intention and code · `Q01` to `Q10` quality gate · `PR` pull request. A number is never reused.

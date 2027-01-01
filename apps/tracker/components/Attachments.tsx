@@ -145,7 +145,7 @@ function FileRow({ file, shelf, removed }: { file: Attachment; shelf: Shelf; rem
 }
 
 // The files of an item, or with `payment` the receipts of that payment.
-// Nothing shows while file storage is off, unless there are files already.
+// While file storage is off, the item says so once and its payments say nothing.
 export function FileSection({ shelf, payment }: { shelf?: Shelf; payment?: string }) {
   const [sending, send] = useState('')
   const [error, fail] = useState('')
@@ -168,7 +168,7 @@ export function FileSection({ shelf, payment }: { shelf?: Shelf; payment?: strin
     ) : null
   const rows = list.entries.filter((file) => file.paymentId === payment)
   const mayAdd = list.enabled && (payment ? list.canAddReceipt : list.canAdd)
-  if (!rows.length && !mayAdd) return null
+  if (!rows.length && !mayAdd && (list.enabled || payment)) return null
 
   async function add(file: File, key = id()) {
     const problem = fileProblem(file, list!.maxBytes)
@@ -204,7 +204,11 @@ export function FileSection({ shelf, payment }: { shelf?: Shelf; payment?: strin
         </ul>
       )}
       {!list.enabled && !payment && (
-        <small>File storage is switched off right now, so these files can’t be opened.</small>
+        <small>
+          {rows.length
+            ? 'File storage is switched off right now, so these files can’t be opened.'
+            : 'File storage isn’t connected yet. Once it is, files and receipts can be added here.'}
+        </small>
       )}
       {mayAdd && (
         <>

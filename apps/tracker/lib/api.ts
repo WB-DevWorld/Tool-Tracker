@@ -1,3 +1,5 @@
+import { fetchEarly } from './early.ts'
+
 // Minimal client for the same-origin /api/v2 contract (docs/openapi.json).
 export class ApiError extends Error {
   readonly status: number
@@ -107,7 +109,7 @@ function refusedField(body: unknown) {
   return field && 'Check the ' + field + ' and try again.'
 }
 
-export function client(fetcher: Fetcher = (...args) => fetch(...args)): Call {
+export function client(fetcher: Fetcher = fetchEarly): Call {
   return async (path, init = {}) => {
     const headers: Record<string, string> = {}
     if (init.body !== undefined) headers['content-type'] = 'application/json'

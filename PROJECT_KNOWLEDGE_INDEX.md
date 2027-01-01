@@ -11,8 +11,10 @@ This is a living index. The rules that keep it true are in [documentation mainte
 | Understand the product in two minutes | [README](README.md) |
 | Know what is live and what blocks the launch | [Launch status](docs/handoff/LAUNCH-STATUS.md) |
 | Run it on my computer | [Development guide](docs/engineering/DEVELOPMENT.md) |
+| Know what the business wants, and whether we do it | [Requirements](docs/project/REQUIREMENTS.md), [traceability matrix](docs/project/TRACEABILITY.md) |
+| Know where intention, code and decisions disagree | [Reconciliation](docs/project/RECONCILIATION.md) |
 | Change something | [Contributing](CONTRIBUTING.md) |
-| Continue as an AI agent | [Working agreement](AGENTS.md), [agent guide](docs/knowledge/AI_AGENT_GUIDE.md) |
+| Continue as an AI agent | [`CLAUDE.md`](CLAUDE.md), [Working agreement](AGENTS.md), [agent guide](docs/knowledge/AI_AGENT_GUIDE.md) |
 | Fix a broken server | [Operations](docs/operations/OPERATIONS.md#when-something-is-wrong) |
 | Restore data | [Backup and restore](docs/BACKUP-RESTORE.md) |
 | Report a weakness | [Security](SECURITY.md) |
@@ -23,6 +25,9 @@ This is a living index. The rules that keep it true are in [documentation mainte
 | Page | Holds |
 | --- | --- |
 | [Overview](docs/project/OVERVIEW.md) | Vision, objectives, who it is for, scope |
+| [Requirements](docs/project/REQUIREMENTS.md) | What it must do, and who said so (`BR-`). Changed only by the owner |
+| [Workflows](docs/project/WORKFLOWS.md) | How work moves from start to end, who does it, exceptions (`W-`) |
+| [Traceability matrix](docs/project/TRACEABILITY.md) | Each requirement against the code, with evidence |
 | [Glossary](docs/project/GLOSSARY.md) | What our words and number series mean |
 | [Implementation status](docs/handoff/IMPLEMENTATION_STATUS.md) | What each feature does today and how to undo it |
 | [Product study](apps/tracker/docs/product.md) | HISTORICAL. Users, needs and requirements before the server existed |
@@ -72,6 +77,7 @@ This is a living index. The rules that keep it true are in [documentation mainte
 | Page | Holds |
 | --- | --- |
 | [Launch status](docs/handoff/LAUNCH-STATUS.md) | Today's state. The only place for it |
+| [Reconciliation](docs/project/RECONCILIATION.md) | Gaps by priority (`G-`), what was inspected and what was not, review log |
 | [Roadmap](docs/project/ROADMAP.md) | Stages and what each waits for |
 | [Queue](docs/handoff/QUEUE.md) | What to do next |
 | [Recommendations](docs/knowledge/RECOMMENDATIONS.md) | What we suggest and who decides (`R-`) |
@@ -83,6 +89,7 @@ This is a living index. The rules that keep it true are in [documentation mainte
 
 | Page | Holds |
 | --- | --- |
+| [Decision register](docs/handoff/DECISION_REGISTER.md) | Every owner decision with its state (`D-`), proposals and open questions (`Q-`) |
 | [Decision log](docs/handoff/DECISIONS_LOG.md) | What the owner decided, by date |
 | [Technical decisions](docs/knowledge/TECHNICAL_DECISIONS.md) | Choices, alternatives, when to reconsider (`TD-`) |
 | [November decisions](docs/DECISIONS.md) | HISTORICAL. Release and hosting of the first app |
@@ -134,3 +141,12 @@ For someone looking for a page by its common name. One fact has one home, so sev
 | BEST_PRACTICES, REUSABLE_PATTERNS | [Knowledge for other teams](docs/knowledge/TEAM_KNOWLEDGE_TRANSFER.md) |
 | REFERENCES | Each page links its own sources. Standards are named in the [assessment](docs/standards/STANDARDS_ASSESSMENT.md) |
 | RELEASE_NOTES | [Changelog](CHANGELOG.md). Nothing has been released to users under a version since v0.1.4 |
+| 00-START-HERE, CLAUDE | [`CLAUDE.md`](CLAUDE.md), then this index |
+| PROJECT_INVENTORY, PROJECT_AUDIT_STATUS, GAP_ANALYSIS | [Reconciliation](docs/project/RECONCILIATION.md) |
+| DECISION_REGISTER, OPEN_QUESTIONS | [Decision register](docs/handoff/DECISION_REGISTER.md) |
+| HISTORICAL_CONTEXT_AND_REQUIREMENTS | [Requirements](docs/project/REQUIREMENTS.md), [early requirements](apps/tracker/docs/history.md), [project history](docs/knowledge/PROJECT_HISTORY.md) |
+| REQUIREMENTS_TRACEABILITY | [Traceability matrix](docs/project/TRACEABILITY.md) |
+| END_TO_END_WORKFLOWS, RESPONSIBILITY_MATRIX | [Workflows](docs/project/WORKFLOWS.md), [roles](docs/architecture/API.md#roles) |
+| DATA_OWNERSHIP, SOURCE_OF_TRUTH, INTEGRATION_REGISTER | [Integrations](docs/architecture/INTEGRATIONS.md) |
+| SECURITY_REVIEW, TECHNICAL_AUDIT | [Security and privacy](docs/security/SECURITY_AND_PRIVACY.md), [known issues](docs/knowledge/KNOWN_ISSUES_AND_TECHNICAL_DEBT.md), [reconciliation](docs/project/RECONCILIATION.md) |
+| BUSINESS_ECOSYSTEM, COMPANY_AND_ENTITY_REGISTER, STOREFRONT_REGISTER, BUSINESS_RELATIONSHIP_MAP | Private, in the owner's project files. The public part is [who owns which fact](docs/architecture/INTEGRATIONS.md#who-owns-which-fact) |

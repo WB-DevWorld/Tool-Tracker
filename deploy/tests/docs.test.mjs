@@ -6,6 +6,7 @@ import {
   check,
   checkLinks,
   checkPrivate,
+  compareRequirements,
   compareRoutes,
   missingNames,
   routes,
@@ -65,4 +66,15 @@ test('routes, tables and settings missing from their pages are reported', () => 
     'docs/architecture/API.md: DELETE /old no longer exists',
   ]);
   assert.deepEqual(missingNames(['ToolTag', 'Tool'], '| ToolTag |', 'page.md', 'table'), ['page.md: table Tool is missing']);
+});
+
+test('a requirement nobody compared with the code is reported, and so is a stray row', () => {
+  assert.deepEqual(
+    compareRequirements('| BR-01 | a |\n| BR-02 | b |', '| BR-01 | x |\n| BR-01 | y |\n| BR-03 | z |'),
+    [
+      'docs/project/TRACEABILITY.md: BR-01 is there twice',
+      'docs/project/TRACEABILITY.md: BR-02 is missing',
+      'docs/project/TRACEABILITY.md: BR-03 is not a requirement',
+    ],
+  );
 });

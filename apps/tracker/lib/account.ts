@@ -2,6 +2,7 @@
 // the same origin (see scripts/serve.mjs). Browser-only builds keep the
 // sample sign-in; accounts turn on with NEXT_PUBLIC_TRACKER_STORE=server.
 import { wentWrong } from './api.ts'
+import { fetchEarly } from './early.ts'
 import type { Member } from './team.ts'
 
 export type Account = { id: string; name: string; email: string }
@@ -27,7 +28,7 @@ const messages: Record<string, string> = {
   INVALID_EMAIL: 'Enter a valid email address.',
 }
 
-async function call(path: string, body?: object, fetcher: typeof fetch = fetch) {
+async function call(path: string, body?: object, fetcher: typeof fetch = fetchEarly) {
   let response: Response
   try {
     response = await fetcher('/api/auth/' + path, {
@@ -69,6 +70,9 @@ export const accountMember = (user?: Account): Member => ({
   branch: '',
   state: 'Active',
 })
+
+// Where an invitation waits until the person is signed in.
+export const JOIN_KEY = 'tt03-join'
 
 export async function currentAccount(fetcher?: typeof fetch) {
   return account(await call('get-session', undefined, fetcher))

@@ -1129,3 +1129,12 @@
 .metric.wide > span {
   text-align: start;
 }
+.rows > .show-more,
+.vx-compact > .show-more,
+section > .show-more {
+  margin: 12px 20px 16px;
+}
+.entity-grid > .show-more {
+  grid-column: 1 / -1;
+  justify-self: center;
+}

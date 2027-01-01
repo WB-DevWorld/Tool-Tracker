@@ -1,6 +1,6 @@
 # Roadmap
 
-The order in which we expect to work, and what each step waits for. Single tasks are in the [queue](../handoff/QUEUE.md); reasons are in the [recommendations](../knowledge/RECOMMENDATIONS.md). Written 2026-12-24. Everything after "Launch" is RECOMMENDED: the owner has agreed to the direction, not to the dates or the order.
+The order in which we expect to work, and what each step waits for. Single tasks are in the [queue](../handoff/QUEUE.md); reasons are in the [recommendations](../knowledge/RECOMMENDATIONS.md). Written 2026-12-24, checked 2026-12-31. The order we suggest for known gaps is in [reconciliation](RECONCILIATION.md#order-of-work). Everything after "Launch" is RECOMMENDED: the owner has agreed to the direction, not to the dates or the order.
 
 | Stage | What | Waits for | Done when |
 | --- | --- | --- | --- |
@@ -15,9 +15,7 @@ The order in which we expect to work, and what each step waits for. Single tasks
 
 Collected from the first-visit check and earlier design work. Nobody has agreed to them.
 
-- A shorter form for a first record or expense, and hiding filters on empty lists.
-- Starting a new expense as a draft.
-- Notice periods for cancelling, and reviews of unused seats.
+- Hiding filters on empty lists, and reviews of unused seats. (A shorter first form, and a last day to cancel, were built on 28 December.)
 - File fields in forms, file shares, and files in backups.
 - AI spending history with a monthly budget.
 - Exchanging data with other products beyond sign-in and files.

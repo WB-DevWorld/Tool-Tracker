@@ -338,8 +338,11 @@ test('tells two visitors behind one proxy apart, and leaves pages and sign-in al
   assert.ok(Number(refused.headers.get('retry-after')) > 0)
   assert.equal((await refused.json()).code, 'RATE_LIMITED')
   assert.equal((await ask(link, '203.0.113.8')).status, 200)
-  for (const path of ['/', '/healthz', '/api/v2/health', '/api/auth/get-session', '/api/auth/callback'])
+  for (const path of ['/', '/healthz', '/api/v2/health', '/api/auth/callback', '/api/auth/get-session/x'])
     assert.equal((await ask(path, '203.0.113.7')).status, 200, path)
+  // What every page asks as it opens is counted here, not by the API.
+  for (const path of ['/api/auth/get-session', '/api/auth/accesslobby/options'])
+    assert.equal((await ask(path, '203.0.113.7')).status, 429, path)
 })
 
 test('tells the browser to run only the scripts that the build wrote', async (t) => {

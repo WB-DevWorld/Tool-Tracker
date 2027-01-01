@@ -116,10 +116,11 @@ export function clientIp(req, proxies = 0) {
   return found && isIP(found) ? found : direct
 }
 
-// How many /api/v2 requests one visitor may send in a minute. Saving a large
-// import or a restored backup sends one request for each item. /api/auth has
-// the API's own limits.
+// How many requests one visitor may send in a minute. Saving a large import or
+// a restored backup sends one request for each item. Signing in and the rest of
+// /api/auth have the API's own limits, except for what every page asks.
 export const LIMITS = { guest: 600, member: 6000 }
+const LIMITED = /^\/api\/(v2(\/|$)|auth\/(get-session|accesslobby\/options)$)/
 const MINUTE = 60_000
 // Beyond this many visitors in a minute, the oldest are forgotten.
 const REMEMBER = 50_000
@@ -241,7 +242,7 @@ async function proxy(req, res, settings, path, limit) {
   if (unsafe && req.headers.origin && req.headers.origin !== settings.public)
     return send(res, 403, { error: 'Untrusted origin' })
   const ip = clientIp(req, settings.proxies)
-  const visitor = path.startsWith('/api/v2') ? limit.check(req, path, ip) : undefined
+  const visitor = LIMITED.test(path) ? limit.check(req, path, ip) : undefined
   if (visitor?.wait) return tooMany(res, visitor.wait)
   const connection = String(req.headers.connection || '')
     .split(',')

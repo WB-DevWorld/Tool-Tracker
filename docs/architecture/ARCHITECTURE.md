@@ -130,7 +130,7 @@ sequenceDiagram
 4. Payments are added or reversed, never edited.
 5. A published form version never changes.
 6. An activity line is written in the same transaction as the change.
-7. An outside service is off until its settings exist, and the screens hide it.
+7. An outside service is off until its settings exist. Email and file storage show that they are not set up yet, as the owner asked on 17 December; the screens hide the others.
 8. A real-user build shows a feature only when the server saves it.
 
 ## Weak points to know about

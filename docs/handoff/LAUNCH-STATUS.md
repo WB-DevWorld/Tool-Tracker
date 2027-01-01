@@ -1,6 +1,6 @@
 # Tool Tracker launch status
 
-**Target:** January 2027 (owner, 28 December); no exact day yet · **Last updated:** 2026-12-31 15:37 UTC
+**Target:** January 2027 (owner, 28 December); no exact day yet · **Last updated:** 2027-01-01 03:37 UTC
 
 > The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). A scheduled check refreshes it once an hour until the live site is installed, which is the most often the scheduler allows. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
 
@@ -10,7 +10,7 @@
 
 | Area | State |
 | --- | --- |
-| App features for real accounts | Done, except file attachments |
+| App features for real accounts | Done. File attachments are built and off until the storage account is connected |
 | Staging | Built automatically from `staging` after CI passes. Checked on the public site between 05:38 and 05:44 on 24 December: a new version is running, with the collections change (PR 69) in it. Its welcome and sign-up pages pass a browser check at phone and desktop size. Signed in at 10:18: tools, an expense, a team, an invitation, a collection and its settings all save and are still there after a reload, and at 16:16 so do a first save and a team join right after sign-up, and a second member adding to a collection and commenting. All test accounts are deleted. Logs show no errors |
 | Production | Chosen for launch, not deployed. The address is ready. Waits on the owner's choice of server and backup storage. Read the shared server's issue before starting |
 
@@ -57,7 +57,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 - Email sending account (`SMTP_*` and `MAIL_FROM`)
 - Whether people need terms of use and a full privacy notice at sign-up. Today there is only a short privacy and storage note
 - AccessLobby approved our production registration at 19:10 on 24 December. The owner activates it once the live site answers
-- Registering Tool Tracker as a service in AccessLobby and connecting it in DonLoft, once our attachments are built
+- Registering Tool Tracker as a service in AccessLobby and connecting it in DonLoft. Our side has been built since 24 December (PR 65) and is off
 - AI key and privacy approval for Fill from text
 
 ## Dependencies on other teams
@@ -65,7 +65,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 | Team | What we need | What we saw on 23 December | Effect on launch |
 | --- | --- | --- | --- |
 | AccessLobby | A registered Tool Tracker client on staging, then one on production | Its onboarding guide starts with a signed-in person requesting the app. Its production still runs the 14 December release, and it asks for no staging installs during the teams' joint test on 24 December | **Launch dependency** since the owner's decision on 23 December |
-| DonLoft | A way for another app to store and read files | Built on 23 December, on its `main`: an app signs in through AccessLobby and gets its own storage. It works on staging first and no app has connected yet | Our attachments can now be built, but can't be live in production on 26 December, because DonLoft has no production yet |
+| DonLoft | A way for another app to store and read files | Built on 23 December, on its `main`: an app signs in through AccessLobby and gets its own storage. It works on staging first and no app has connected yet | Our attachments are built and off (PR 65). They can't be live in production yet, because DonLoft has no production yet |
 | Commerce repositories | A turn on the shared production server | No shared code or data. ERPNext finished its production update at 10:44 on 24 December and plans no other before the launch. Matlao's release there finished at 13:23. AccessLobby's sign-in step for Matlao finished at 16:04. The hosting maintenance finished at 18:49. No other team has work left there before our install | Our install is most likely on 25 December, and must finish before ERPNext's next production update on the morning of 27 December. We write on #117 when we start and finish, restart nothing shared and clean nothing up there |
 
 **Requests we posted on 24 December:** [AccessLobby #344](https://github.com/WB-DevWorld/AccessLobby/issues/344) (our two registrations, and word when the maintenance ends) and [CETECH-ERPNext #117](https://github.com/WB-DevWorld/CETECH-ERPNext/issues/117) (hours to stay off the shared production server).
@@ -84,6 +84,10 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 | Time (UTC) | Update |
 | --- | --- |
+| 2026-12-31 20:36 | PR 139 also holds a repair of the API's stop: once used, it took 10 seconds to end at a release, now 0.1 (tried as a container's first program on a local copy, not in Docker). PR 135 joined it once more with new lessons. Still planned for Friday 1 January at 10:15 UTC |
+| 2026-12-31 17:37 | All required checks passed on the joined build, PR 139 at b4fe0ac. The other teams agree with our turn on Friday 1 January at 10:15 UTC. The storefront team has no list of paid services and their renewals, so our offer to hold it stays open until our live site runs |
+| 2026-12-31 16:45 | The parts of the staging version were checked by the threads that built them, and it is in `main` (PR 138, 71b04d1); that deploys nothing. The next build is joined from PRs 134 to 137 plus three small corrections: clearer words after a payment's answer got lost, no promise of a handover note that no screen shows, and spoken day names on the welcome page. Its tests pass here: 125 API, 236 tracker, 73 database, 25 browser. We asked for a turn on Friday 1 January at 10:15 UTC |
+| 2026-12-31 16:26 | PR 133 merged at 16:01, checks passed at 16:17, and staging runs it since 16:24 (e36f955). The site was away for less than a minute. Checked from outside: the start page with its new wording, the security page, no listing by search engines, the health check, a new invented account with a first subscription that is still there after a reload and in a second browser, and AccessLobby's sign-in page. The threads now check their own parts; after that it goes to `main`. Waiting for the next build: PRs 134 (faster pages), 135, 136 (documents) and 137 (a Files heading that says storage isn't connected yet) |
 | 2026-12-31 15:37 | Our turn on the shared staging server came. We let one team with a smaller build go first, because there is then room for both. PR 133 follows when that team is done |
 | 2026-12-31 13:37 | The shared staging server is free for builds again. Another team is building; two more go before us. We offered to take our turn with PR 133 this evening after them, or on 1 January if there isn't enough time or room |
 | 2026-12-31 10:37 | All checks passed on the joined build, PR 133 at 3767f59. Staging answers. Three other teams go first on the shared server this evening, so ours stays planned for 1 January |

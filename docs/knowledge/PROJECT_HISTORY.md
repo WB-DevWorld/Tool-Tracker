@@ -188,3 +188,10 @@ DonLoft, the file service, added a way for other apps to store files that evenin
 - **Owner's decisions:** an account is removed 30 days after its owner asks, and shared teams keep the work without the name ([PR 129](https://github.com/WB-DevWorld/Tool-Tracker/pull/129)). The wording of the public pages is approved ([PR 130](https://github.com/WB-DevWorld/Tool-Tracker/pull/130)). Both wait for the next staging build.
 - **Staging server, 19:34 UTC:** the current deploy script and the storage report are installed. The report's first run removed nothing. The script has not carried out a release yet.
 - **State at 20:30 UTC:** the live site is not installed. It waits for the owner's choice of server.
+
+## 23. The last build of the year (31 December)
+
+- **On staging since about 16:24 UTC** ([PR 133](https://github.com/WB-DevWorld/Tool-Tracker/pull/133)) and on `main` since 16:38 ([PR 138](https://github.com/WB-DevWorld/Tool-Tracker/pull/138)): removing accounts after 30 days, the approved public pages, what we learned from a staff test at another team ([PR 132](https://github.com/WB-DevWorld/Tool-Tracker/pull/132)), and a page server that keeps idle connections longer and ends at the stop signal. The turn on the shared server came a day earlier than planned.
+- **First release by the new deploy script:** it ran without help. Seen from outside every 20 seconds, the start page was away for less than a minute.
+- **Speed targets:** the owner passed on targets for pages and for answers after a press. Tool Tracker was measured against them, on a local copy, and with 100 people at once for the first time ([PR 134](https://github.com/WB-DevWorld/Tool-Tracker/pull/134), not merged yet).
+- **State at 20:30 UTC:** the next joined build, [PR 139](https://github.com/WB-DevWorld/Tool-Tracker/pull/139), waits for its turn on 1 January. The live site is not installed.

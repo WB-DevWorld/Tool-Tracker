@@ -13,6 +13,14 @@ The owner's standing rule since 24 December 2026: this project's knowledge is ke
 7. **No empty pages.** Create a page when there is something true to put in it.
 8. **Keep history.** Decisions, lessons and issues are added to or marked as replaced. Their numbers are never reused.
 
+## Three sources of truth
+
+Since 31 December the owner asks for three kinds of truth, kept apart and compared: what the business wants ([requirements](docs/project/REQUIREMENTS.md), [workflows](docs/project/WORKFLOWS.md)), what the code does (the architecture pages and tests), and why ([decision register](docs/handoff/DECISION_REGISTER.md)). [`CLAUDE.md`](CLAUDE.md#when-sources-disagree) gives the order in which they win.
+
+- A code change never rewrites a requirement or a workflow. A difference goes into the [matrix](docs/project/TRACEABILITY.md) and [reconciliation](docs/project/RECONCILIATION.md).
+- Only the owner's decision changes a requirement, and the register names it.
+- A proposal stays under "Proposed" until the owner says yes.
+
 ## Labels
 
 | Label | Use when |
@@ -39,7 +47,9 @@ A page without labels states facts about the code at the date it gives.
 | A test suite | [Testing](docs/engineering/TESTING.md) |
 | Delivery, servers, backup, alarms | [Operations](docs/operations/OPERATIONS.md) and the server's own README |
 | What a person can do in the app | [Implementation status](docs/handoff/IMPLEMENTATION_STATUS.md), [changelog](CHANGELOG.md) |
-| The owner decided something | [Decision log](docs/handoff/DECISIONS_LOG.md), dated |
+| The owner decided something | [Decision log](docs/handoff/DECISIONS_LOG.md), dated, a line in the [register](docs/handoff/DECISION_REGISTER.md), and the [requirement](docs/project/REQUIREMENTS.md) it changes |
+| A requirement is met, or no longer met | [Traceability matrix](docs/project/TRACEABILITY.md) · that each has a row is checked by CI |
+| Code and requirement disagree | [Reconciliation](docs/project/RECONCILIATION.md), as a `G-` line |
 | A technical choice with alternatives | [Technical decisions](docs/knowledge/TECHNICAL_DECISIONS.md) |
 | Work was finished or found | [Queue](docs/handoff/QUEUE.md) |
 | A fault or debt was found or fixed | [Known issues](docs/knowledge/KNOWN_ISSUES_AND_TECHNICAL_DEBT.md) |
@@ -53,6 +63,7 @@ A page without labels states facts about the code at the date it gives.
 - a link to a file or heading in this repository is broken;
 - a page cannot be reached from the knowledge index;
 - a route, table or setting is missing from its page, or a listed route no longer exists;
+- a requirement has no row in the traceability matrix, or a row has no requirement;
 - a document holds a private key, a known kind of access token, a personal email address, a public server address or a path on someone's computer.
 
 Run it with `node deploy/scripts/docs-check.mjs`. It cannot tell whether a sentence is true, whether a name is private or whether a lesson is missing. Those need a reader.
@@ -63,6 +74,7 @@ Run it with `node deploy/scripts/docs-check.mjs`. It cannot tell whether a sente
 | --- | --- | --- |
 | Every pull request | Its author | The table above, and quality gate line Q10 |
 | Every day | A scheduled task | New lessons, issues, history and decisions since the last entry in the [update log](docs/knowledge/README.md#update-log). What [other teams](docs/knowledge/LESSONS_FROM_OTHER_TEAMS.md) published, and what they should hear from us |
+| Every week, on Sunday | A scheduled task | [Reconciliation](docs/project/RECONCILIATION.md#how-a-review-goes): what changed against requirements and decisions, open questions, and three rows of the matrix opened again |
 | Hourly until the launch | The launch work | [Launch status](docs/handoff/LAUNCH-STATUS.md) only. No other page repeats it |
 | Every release | Who releases | [Changelog](CHANGELOG.md), [operations](docs/operations/OPERATIONS.md) |
 | Every three months, or after a big change | A person or agent who did not write the pages | Follow the setup guide from nothing, read the index end to end, review the [standards assessment](docs/standards/STANDARDS_ASSESSMENT.md) and [risks](docs/project/RISKS_AND_MITIGATIONS.md) |

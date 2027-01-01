@@ -1,4 +1,5 @@
 // Unit-level simulation against real build bytes. No browser, cookies or live fetch.
+import { gzipSync } from 'node:zlib'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
@@ -67,6 +68,22 @@ assert.equal(ask('/api/v2/workspaces'), undefined)
 assert.equal(ask('/?credential=example'), undefined)
 assert.equal(ask('https://other.example/'), undefined)
 assert.equal(ask('/', 'navigate', { Authorization: 'example' }), undefined)
+
+// What a phone downloads before the first page works, against the budget in
+// docs/quality/README.md. A part that this page doesn't need goes through
+// components/later.tsx.
+const page = readFileSync('out/index.html', 'utf8')
+const first = [
+  ...page.matchAll(/<script\b(?![^>]*noModule)[^>]*\ssrc="([^"]+)"/gi),
+  ...page.matchAll(/<link\b[^>]*rel="stylesheet"[^>]*href="([^"]+)"/gi),
+].map(([, path]) => path)
+assert.ok(first.length > 5)
+const size = [...new Set(first), '/index.html'].reduce(
+  (sum, path) => sum + gzipSync(readFileSync('out' + path)).length,
+  0,
+)
+assert.ok(size <= 290_000, 'The first page needs ' + size + ' bytes, more than 290000')
+console.log('First page: ' + Math.round(size / 1000) + ' KB compressed.')
 console.log(
   'Offline model passed with ' +
     files.size +
