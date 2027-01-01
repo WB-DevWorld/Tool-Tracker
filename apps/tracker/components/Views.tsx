@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { Modal, Icon, Selection } from './Kit'
 import { Logo, calendar } from './Overview'
+import { Growing } from './Growing'
 import { day, type Entry } from '../lib/tracker'
 import { id, type Workspace, type Item } from '../lib/types'
 import { reviewState } from '../lib/team'
@@ -652,35 +653,47 @@ export function ColumnTable({
           </tr>
         </thead>
         <tbody>
-          {rows.map((x) => (
-            <tr key={x.id}>
-              {selection && (
+          <Growing
+            rows={rows}
+            list={JSON.stringify(query)}
+            wrap={(more) => (
+              <tr>
+                <td colSpan={columns.length + (selection ? 3 : 2)}>{more}</td>
+              </tr>
+            )}
+          >
+            {(x) => (
+              <tr key={x.id}>
+                {selection && (
+                  <td>
+                    <Selection
+                      checked={checked.includes(x.id)}
+                      label={'Select ' + x.name}
+                      onChange={() =>
+                        select(
+                          checked.includes(x.id)
+                            ? checked.filter((s) => s !== x.id)
+                            : [...checked, x.id],
+                        )
+                      }
+                    />
+                  </td>
+                )}
+                <th scope="row">
+                  <button onClick={() => open(x)}>
+                    <Logo row={x} />
+                    {x.name}
+                  </button>
+                </th>
+                {columns.map((f) => (
+                  <td key={keyOf(f)}>{columnValue(x, f, rows, files)}</td>
+                ))}
                 <td>
-                  <Selection
-                    checked={checked.includes(x.id)}
-                    label={'Select ' + x.name}
-                    onChange={() =>
-                      select(
-                        checked.includes(x.id) ? checked.filter((s) => s !== x.id) : [...checked, x.id],
-                      )
-                    }
-                  />
+                  <span className={'status ' + x.status}>{x.status}</span>
                 </td>
-              )}
-              <th scope="row">
-                <button onClick={() => open(x)}>
-                  <Logo row={x} />
-                  {x.name}
-                </button>
-              </th>
-              {columns.map((f) => (
-                <td key={keyOf(f)}>{columnValue(x, f, rows, files)}</td>
-              ))}
-              <td>
-                <span className={'status ' + x.status}>{x.status}</span>
-              </td>
-            </tr>
-          ))}
+              </tr>
+            )}
+          </Growing>
         </tbody>
       </table>
     </div>
@@ -711,7 +724,14 @@ export function OtherView({
       <span className={'status ' + x.status}>{x.status}</span>
     </button>
   )
-  if (mode === 'compact') return <div className="vx-compact">{rows.map(compact)}</div>
+  if (mode === 'compact')
+    return (
+      <div className="vx-compact">
+        <Growing rows={rows} list={mode}>
+          {compact}
+        </Growing>
+      </div>
+    )
   const timeline = mode === 'timeline'
   const sections = new Map<string, Entry[]>()
   for (const x of timeline ? [...rows].sort((a, b) => b.modified - a.modified) : rows) {
@@ -733,9 +753,13 @@ export function OtherView({
             {timeline ? calendar(k) : k}
             <span>{items.length}</span>
           </h3>
-          {timeline
-            ? items.map(compact)
-            : items.map((x) => (
+          {timeline ? (
+            <Growing rows={items} list={mode}>
+              {compact}
+            </Growing>
+          ) : (
+            <Growing rows={items} list={mode}>
+              {(x) => (
                 <button className="vx-tile" key={x.id} onClick={() => open(x)}>
                   <Logo row={x} />
                   <span>
@@ -744,7 +768,9 @@ export function OtherView({
                     {x.assignee && <small>{x.assignee}</small>}
                   </span>
                 </button>
-              ))}
+              )}
+            </Growing>
+          )}
         </section>
       ))}
     </div>

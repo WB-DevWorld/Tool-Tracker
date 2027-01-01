@@ -1,5 +1,12 @@
 # Decision log
 
+The story by date. For the state of each decision, its number and what is still open, see the [register](DECISION_REGISTER.md).
+
+## 2026-12-31
+
+- **Three sources of truth.** The owner asked for a complete reorientation and a record that never has to be rebuilt: what the business wants, what the code does, and why, kept apart and compared continuously. The latest code must not overwrite the original intention. `CLAUDE.md` is the way in. It began read-only; new architecture waits for the owner's approval. It is documentation work, so `PAUSED` does not stop it, and it does not pause the approved launch work.
+- **Speed.** The owner passed on another team's targets: a page within 2.5 seconds, an action within about 1 second, tested with several visitors at once.
+
 ## 2026-12-29
 
 - **Public pages.** The owner approved the wording of the welcome and security pages as written, including the list of what is not in place yet. The next decision made one sentence untrue, that an account can't be deleted in the app. The owner approved a new one the same day. It does not cover search engines, prices, the target audience, the terms or the privacy notice. See `docs/PUBLIC-PAGES.md`.
@@ -15,6 +22,7 @@
 
 ## 2026-12-24
 
+- **Live sign-in.** The owner chose that the live site is shown in AccessLobby's list of apps and that AccessLobby is its only way in. Entered here on 31 December.
 - **Fill from text.** The owner agreed to an Anthropic key with a spending limit for it, and to pasted text being kept by Anthropic for up to 30 days. It goes on staging first. This is not an approval for production.
 - **Project knowledge.** The owner asked for one complete, evidence-based body of knowledge in this repository, kept in step with the code as a permanent rule and not a one-off exercise. The way in is `PROJECT_KNOWLEDGE_INDEX.md`; the rules are in `DOCUMENTATION_MAINTENANCE.md`. Nothing confidential goes into this public repository, no standard is claimed without evidence, and local files are not overwritten before they are saved.
 - **Merging and record.** The owner asked that each finished piece is merged as soon as it is ready, tested and safe, and that the project record is kept both on GitHub and in the local project folder. Reporting must not replace the work itself. This is not an approval to install on production.
@@ -36,6 +44,12 @@
 
 ## 2026-12-17
 
+The first four lines were in the project chat only and were entered on 31 December.
+
+- **Server data.** The owner chose to connect each feature to proper server tables one at a time, with team permissions enforced on the server, over saving one whole copy.
+- **Collections.** Only the owner of a collection edits or deletes. The owner can let others add, and can let anyone comment.
+- **Files and email.** They are not to be hidden. The owner sets up those accounts.
+- **Reminders.** In the app, plus optional email. At most 5 emails before the date and 3 after, set for each reminder, with defaults for the account.
 - **Frontend.** The owner chose the Tool Tracker v0.3 review build (frontend evaluation 0.3.0, source revision `c33a853`) as the product frontend. It replaces `apps/web` progressively. It enters this repository as `apps/tracker` in its current browser-local demo mode, then moves to server data one feature at a time. `apps/web` stays until each capability it provides has a server-backed equivalent in `apps/tracker`.
 - **Delivery.** Work continuously in small PRs into staging. Every merged state must build, pass tests and remain usable if development pauses. Unfinished server features stay behind a switch until complete.
 - **Autonomy.** Routine work (UI, tests, documentation, fixes inside existing behavior, dependency patch and minor updates) may be merged by the operator after all required checks pass. The owner approves database migrations, authentication and permission changes, workflow and deployment configuration, major dependency upgrades, anything touching a live environment, and product-direction changes.

@@ -1,4 +1,4 @@
-import { client, type Call } from './api.ts'
+import { ApiError, client, type Call } from './api.ts'
 import { categoryOf } from './tracker.ts'
 import type { Catalog, Collection, Entry, Field, Payment, RecordItem, Subscription, Template, Tool, Values } from './tracker.ts'
 import type { State, Workspace } from './types.ts'
@@ -654,6 +654,8 @@ export function serverStore(call: Call = client()) {
   const local = new Map<string, string>()
   const paymentIds = new Map<string, string>()
   const localPayment = new Map<string, string>()
+  // Items whose last payment got no answer, so it may be saved already.
+  const unanswered = new Set<string>()
   // Tracker template id → server template; server template id → tracker id;
   // tracker template version (versionKey) → server version number.
   const templateRefs = new Map<string, Ref>()
@@ -1033,16 +1035,16 @@ export function serverStore(call: Call = client()) {
         key: UUID.test(p.id) ? p.id : crypto.randomUUID(),
         revision: ref.revision,
       }
-      const { body } =
+      const send = () =>
         p.action === 'Reversal'
-          ? await call<ServerPayment>(
+          ? call<ServerPayment>(
               path + '/payments/' + (paymentIds.get(p.reversalOf ?? '') ?? p.reversalOf) + '/reversals',
               {
                 ...options,
                 body: { date: p.date, reason: (p.note ?? '').trim().slice(0, 160) || 'Correction' },
               },
             )
-          : await call<ServerPayment>(path + '/settlements', {
+          : call<ServerPayment>(path + '/settlements', {
               ...options,
               body: {
                 date: p.date,
@@ -1053,6 +1055,14 @@ export function serverStore(call: Call = client()) {
                 ...(p.note ? { note: p.note } : {}),
               },
             })
+      const { body } = await send().catch((error: unknown) => {
+        const status = error instanceof ApiError ? error.status : undefined
+        if (status === 412 && unanswered.has(ref.id))
+          throw new ApiError('Your last try may already be saved. Reload to check before you try again.', 412)
+        if (status === 0 || (status !== undefined && status >= 500)) unanswered.add(ref.id)
+        throw error
+      })
+      unanswered.delete(ref.id)
       ref.revision += 1
       paymentIds.set(p.id, body.id)
       localPayment.set(body.id, p.id)

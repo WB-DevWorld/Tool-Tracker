@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useState, useRef, type FormEvent } from 'react'
 import { useKept } from '../lib/place'
+import { JOIN_KEY } from '../lib/account'
 import {
   Check,
   ClipboardCheck,
@@ -69,7 +70,6 @@ export type TeamServer = {
   adding: boolean
   added: () => void
 }
-export const JOIN_KEY = 'tt03-join'
 
 const labels = {
   Supervisor: 'Manage members, oversee all branches and review submissions.',
@@ -1023,8 +1023,7 @@ function RevokeHandover({ catalog, target }: { catalog: Catalog; target: Member 
         </select>
       </label>
       <small className="muted">
-        Items in a branch the chosen person cannot work in stay unassigned. Each item keeps a record of the
-        handover.
+        Items in a branch the chosen person cannot work in stay unassigned.
       </small>
     </>
   )

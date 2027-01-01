@@ -57,10 +57,11 @@ test('someone asks from a phone, sees it everywhere and changes their mind', asy
 
 test('a team’s only supervisor is told whom to ask first', async () => {
   const page = await visitor(desk)
-  await register(page, 'Kofi Lead')
+  // Before the page asks for the first time, or that answer can come last.
   await page.route('**/api/v2/me/deletion', (route) =>
     route.fulfill({ json: { days: 30, removing: true, request: null, handOver: [{ id: 'q', name: 'Quay' }] } }),
   )
+  await register(page, 'Kofi Lead')
   await preferences(page)
   await dialog(page).getByText('You are the only supervisor of Quay.').waitFor()
   assert.equal(await button(page, 'Delete my account').count(), 0)

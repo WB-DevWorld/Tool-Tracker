@@ -64,6 +64,7 @@ function WeekPreview() {
     return d
   })
   const short = (date: Date) => date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+  const weekday = (date: Date) => date.toLocaleDateString('en-GB', { weekday: 'short' })
   const rows = week.filter((x) => offset === undefined || x.offset === offset)
   return (
     <section className="tt-week" aria-label="Try the sample calendar">
@@ -82,12 +83,12 @@ function WeekPreview() {
               <button
                 key={i}
                 type="button"
-                aria-label={short(d) + (due ? ', one item due' : ', nothing due')}
+                aria-label={weekday(d) + ' ' + short(d) + (due ? ', one item due' : ', nothing due')}
                 aria-pressed={offset === i}
                 className={due ? 'has-due' : ''}
                 onClick={() => setOffset(i === offset ? undefined : i)}
               >
-                <span>{d.toLocaleDateString('en-GB', { weekday: 'short' })}</span>
+                <span>{weekday(d)}</span>
                 <b>{d.getDate()}</b>
               </button>
             )

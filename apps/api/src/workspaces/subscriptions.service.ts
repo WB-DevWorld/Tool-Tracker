@@ -74,13 +74,21 @@ const basisFromDb = Object.fromEntries(
 
 const currencies = new Set(Intl.supportedValuesOf('currency'));
 
+// Kept, because working one out is slow and every amount in a list needs it.
+const digitsOf = new Map<string, number | undefined>();
+
 // Minor-unit digits for an ISO 4217 currency, or undefined when unknown.
 export function currencyDigits(code: string) {
   if (!currencies.has(code)) return undefined;
-  return new Intl.NumberFormat('en', {
-    style: 'currency',
-    currency: code,
-  }).resolvedOptions().maximumFractionDigits;
+  if (!digitsOf.has(code))
+    digitsOf.set(
+      code,
+      new Intl.NumberFormat('en', {
+        style: 'currency',
+        currency: code,
+      }).resolvedOptions().maximumFractionDigits,
+    );
+  return digitsOf.get(code);
 }
 
 // A calendar date as stored in a DATE column (UTC midnight).

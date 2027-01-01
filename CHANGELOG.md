@@ -10,6 +10,7 @@ Everything since v0.1.4, on `staging` and not yet released under a version numbe
 - The tracker (`apps/tracker`) as the product frontend, with real accounts.
 - Personal and team workspaces with roles, branches, invitations and handover of open work.
 - Tools, subscriptions, part payments, waivers, reversals and renewals.
+- A Files heading on every item. Until file storage is connected, it says so.
 - Templates, records with earlier versions, approvals, expenses and expense import.
 - A last day to cancel, the end of a trial and automatic renewal on subscriptions. Reminders count from the last day to cancel.
 - Calendar, reminders in the app, insights, favourites, Trash, backup and restore.
@@ -47,6 +48,8 @@ Everything since v0.1.4, on `staging` and not yet released under a version numbe
 - The production kit's backup log is readable for root only and never repeats a row that a restore refused.
 - Someone with nothing yet sees one question instead of an empty overview. The subscription, expense and tool forms ask for the main things and fold the rest away.
 - A new expense starts as Complete instead of Draft.
+- The first page is a fifth smaller to download, its data is asked for while it downloads, and long lists are drawn a part at a time.
+- People who share one address, such as an office, are no longer refused when many of them open the app.
 - Opening a workspace takes a handful of requests instead of one for each subscription, and returning to the page sends nothing again unless something changed.
 - People with real accounts no longer download the demonstration's sample pictures and film.
 

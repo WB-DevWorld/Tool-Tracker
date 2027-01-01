@@ -72,17 +72,25 @@ import { spaces, photo } from '../lib/seed'
 import { visible, importFiles } from '../lib/model'
 import { Overview, Logo, calendar, relative, moment } from './Overview'
 import { Brand, Modal, Icon, Selection } from './Kit'
-import { RecordDetail } from './RecordDetail'
-import Editor from './Editor'
-import Detail from './Detail'
-import SharePanel from './SharePanel'
+import { later } from './later'
+import { Growing } from './Growing'
+// The order of these files decides which rule wins, so all of them stay here.
+import './finance.css'
+import './schedule.css'
+import './team.css'
+import './recordFields.css'
+import './reminderEmails.css'
+import './attachments.css'
+import './editor.css'
+import './fillFromText.css'
+import './viewer.css'
+import './share.css'
 import './tracker.css'
-import { Team, Explore, type TeamServer } from './Team'
+import type { TeamServer } from './Team'
 import { type Account, accountMember, signInOptions, signOutEverywhere } from '../lib/account'
 import { answeredReviews, roleOf, identity, canAddTo, canEdit, ownsCollection, reviewState } from '../lib/team'
 import { isolate, mergeScope, scoped, pinEvidence, planProtected } from '../lib/workspace'
 import { chargeLabel } from '../lib/finance'
-import { Calendar } from './Calendar'
 import { reminderItems } from '../lib/schedule'
 import { lastingId } from '../lib/store'
 import {
@@ -94,7 +102,6 @@ import {
   noteHere,
   stayAt,
 } from '../lib/place'
-import { Templates } from './Templates'
 import { featuredFields } from '../lib/fields'
 import { Filters, SavedViews, OtherView, ImportCSV, ColumnTable } from './Views'
 import {
@@ -106,17 +113,30 @@ import {
   type Mode,
   modes,
 } from '../lib/views'
-import { Preferences } from './Preferences'
+import './public.css'
 import { DeletionNotice, useAccountDeletion } from './AccountDeletion'
 import { Insights, exportLedger, Evidence } from './Insights'
 import './v02.css'
 import { ReceiptText, ArchiveRestore, RotateCcw as ResetIcon } from 'lucide-react'
-import { Backup } from './Backup'
-import { Expenses } from './Expenses'
-import { ExpenseImport } from './ExpenseImport'
+import './backup.css'
+import './expenses.css'
+import './expenseImport.css'
 import { ToolShortcuts, CategoryPicker, ResetDemo } from './Shortcuts'
 import { canLog, ledgerRows, isExpense, expensePlan } from '../lib/obligations'
 import './v03.css'
+
+const Editor = later(() => import('./Editor').then((x) => x.default))
+const RecordDetail = later(() => import('./RecordDetail').then((x) => x.RecordDetail))
+const Calendar = later(() => import('./Calendar').then((x) => x.Calendar))
+const Team = later(() => import('./Team').then((x) => x.Team))
+const Explore = later(() => import('./Team').then((x) => x.Explore))
+const Templates = later(() => import('./Templates').then((x) => x.Templates))
+const Expenses = later(() => import('./Expenses').then((x) => x.Expenses))
+const ExpenseImport = later(() => import('./ExpenseImport').then((x) => x.ExpenseImport))
+const Preferences = later(() => import('./Preferences').then((x) => x.Preferences))
+const Backup = later(() => import('./Backup').then((x) => x.Backup))
+const Detail = later(() => import('./Detail').then((x) => x.default))
+const SharePanel = later(() => import('./SharePanel').then((x) => x.default))
 const SEEN = 'tt03-seen-approvals'
 // A list as someone left it.
 type ListPlace = { query: Query; order: string; whenDue: string; q: string }
@@ -1678,7 +1698,9 @@ export default function Tracker({
                       <span />
                     </div>
                   )}
-                  {results.map(render)}
+                  <Growing rows={results} list={[view, collectionId, q, order, whenDue, JSON.stringify(query)].join('|')}>
+                    {render}
+                  </Growing>
                 </div>
               ) : (
                 <div className="empty">
