@@ -34,7 +34,7 @@ Compiled on 2026-12-31 from the owner's messages of 17 to 31 December, the log a
 | D-22 | 24 Dec | Merge all waiting pull requests within two windows of eight hours | Clear the queue | Done | |
 | D-23 | 24 Dec | The live site shows in AccessLobby's list, and AccessLobby is its only sign-in | One account across products | Active | Prepared, off until the install |
 | D-24 | 25 Dec | Audit first, then a roadmap, then changes in phases the owner approves | Improve on evidence | Active. D-27 started the first phase | First phase built |
-| D-25 | 24 Dec | Nothing is cleaned from a shared server before a report shows what would go, under eight safety points | Other teams' data is there too | Active | [Report](../../deploy/storage-report/README.md) built, not installed |
+| D-25 | 24 Dec | Nothing is cleaned from a shared server before a report shows what would go, under eight safety points | Other teams' data is there too | Active | [Report](../../deploy/storage-report/README.md) installed on staging on 29 December |
 | D-26 | 24 Dec | A finished piece is recorded on GitHub and in the owner's local folder | Neither may fall behind | Active | Local copy every 15 minutes |
 | D-27 | 28 Dec | January 2027 is the firm launch month for all projects. Replaces 26 December | First date passed without the install | Active | Waits on Q-01 |
 | D-28 | 29 Dec | The words of the welcome and security pages. Not search engines, prices or legal texts | Say only what is true | Active | Built, on staging's branch |
