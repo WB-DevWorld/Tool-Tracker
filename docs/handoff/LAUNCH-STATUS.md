@@ -1,6 +1,6 @@
 # Tool Tracker launch status
 
-**Target:** January 2027 (owner, 28 December); no exact day yet · **Last updated:** 2027-01-01 03:37 UTC
+**Target:** January 2027 (owner, 28 December); no exact day yet · **Last updated:** 2027-01-01 04:07 UTC
 
 > The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). A scheduled check refreshes it once an hour until the live site is installed, which is the most often the scheduler allows. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
 
@@ -84,6 +84,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 | Time (UTC) | Update |
 | --- | --- |
+| 2027-01-01 04:07 | The shared server was free, so PR 139 went onto staging in the night: merged at 03:47, checks passed at 03:59, and it runs since 04:05 (8652ec8). Visitors were cut off for at least 20 seconds, looked at from outside. Checked there: the start page, an invented account with a first subscription, a reload, a second browser, the Files heading, the spoken day names and AccessLobby's sign-in page. PRs 134 to 137 went in with it. Next: bring it to `main` |
 | 2026-12-31 20:36 | PR 139 also holds a repair of the API's stop: once used, it took 10 seconds to end at a release, now 0.1 (tried as a container's first program on a local copy, not in Docker). PR 135 joined it once more with new lessons. Still planned for Friday 1 January at 10:15 UTC |
 | 2026-12-31 17:37 | All required checks passed on the joined build, PR 139 at b4fe0ac. The other teams agree with our turn on Friday 1 January at 10:15 UTC. The storefront team has no list of paid services and their renewals, so our offer to hold it stays open until our live site runs |
 | 2026-12-31 16:45 | The parts of the staging version were checked by the threads that built them, and it is in `main` (PR 138, 71b04d1); that deploys nothing. The next build is joined from PRs 134 to 137 plus three small corrections: clearer words after a payment's answer got lost, no promise of a handover note that no screen shows, and spoken day names on the welcome page. Its tests pass here: 125 API, 236 tracker, 73 database, 25 browser. We asked for a turn on Friday 1 January at 10:15 UTC |
