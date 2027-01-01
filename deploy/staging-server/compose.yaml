@@ -9,6 +9,9 @@ x-logs: &logs
 services:
   postgres:
     image: postgres:17-alpine
+    # The log names the error, the table and the command, but not the refused
+    # value, which can be somebody's email address.
+    command: [postgres, -c, log_error_verbosity=terse]
     # After Docker itself crashes, "unless-stopped" can leave this stopped.
     restart: always
     logging: *logs
