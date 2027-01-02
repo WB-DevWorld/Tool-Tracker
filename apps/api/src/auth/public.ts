@@ -12,6 +12,22 @@ export async function profiles(
   return new Map(users.map((user) => [user.id, user]));
 }
 
+const DAY = 86_400_000;
+
+// Sign-ins and one-time codes that ended more than a day ago. The library
+// removes one only when somebody comes back with it. A session's AccessLobby
+// receipt goes with it.
+export const expiredRows = {
+  sessions: (prisma: Pick<PrismaClient, 'session'>, now: number) =>
+    prisma.session.deleteMany({
+      where: { expiresAt: { lt: new Date(now - DAY) } },
+    }),
+  codes: (prisma: Pick<PrismaClient, 'verification'>, now: number) =>
+    prisma.verification.deleteMany({
+      where: { expiresAt: { lt: new Date(now - DAY) } },
+    }),
+};
+
 // Deletes an account with its sessions and ways to sign in. Their
 // AccessLobby account is not ours and stays.
 export async function removeUser(tx: Prisma.TransactionClient, id: string) {

@@ -17,7 +17,7 @@ The choices that shape the system, why they were made, and when to reconsider. R
 | [TD-11](#td-11-accesslobby-beside-the-existing-sign-in) | AccessLobby beside existing sign-in | Built, off |
 | [TD-12](#td-12-files-stay-in-donlofts-care) | Files stay in DonLoft's care | In progress |
 | [TD-13](#td-13-ai-may-only-quote) | AI may only quote | Built, off |
-| [TD-14](#td-14-a-storage-report-before-any-clean-up) | A storage report before any clean-up | Built, not installed |
+| [TD-14](#td-14-a-storage-report-before-any-clean-up) | A storage report before any clean-up | On staging since 29 December 2026 |
 | [TD-15](#td-15-visitors-are-counted-by-session-first) | Visitors are counted by session first | In use after the next release |
 | [TD-16](#td-16-our-own-error-log-without-messages) | Our own error log, without messages | In use after the next release |
 | [TD-17](#td-17-one-answer-for-a-whole-workspace) | One answer for a whole workspace | In use after the next release |

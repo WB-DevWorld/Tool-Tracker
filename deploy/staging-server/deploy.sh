@@ -29,6 +29,17 @@ flock -n 9 || exit 0
 # For root only: a failing migration can print a row. No umask for the whole
 # script, because the images would take over the modes of the fetched files.
 touch "$STACK/deploy.log" && chmod 600 "$STACK/deploy.log"
+# Keeps the end of a log that has grown past 5 MB, in place: cron and a running
+# script may still be writing to it.
+trim() {
+  local file
+  for file in "$@"; do
+    [ "$(stat -c %s "$file" 2>/dev/null || echo 0)" -gt 5000000 ] || continue
+    (umask 077 && tail -c 1000000 "$file" >"$file.next") && cat "$file.next" >"$file"
+    rm -f "$file.next"
+  done
+}
+trim deploy.log build.log
 log() { echo "$(date -u +%FT%TZ) $*" | tee -a "$STACK/deploy.log"; }
 
 head=$(git ls-remote "https://github.com/$REPO.git" "refs/heads/$BRANCH" | cut -f1)

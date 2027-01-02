@@ -108,6 +108,7 @@ All settings come from the environment. Locally the API reads `.env` at the root
 | `ACCOUNT_REMOVAL` | No | `on` really removes accounts whose days are over, for good. Off without it. The staging and production compose files set `on`; `off` in a server's `.env` stops it |
 | `ACCOUNT_REMOVAL_EVERY_MS` | No | Time between removal runs. One hour |
 | `DONLOFT_URL`, `DONLOFT_ISSUER`, `DONLOFT_APP_ID`, `DONLOFT_PRIVATE_KEY` | No | All four turn attachments on |
+| `CLEAN_UP_EVERY_MS` | No | Time between [clean-ups](../operations/OPERATIONS.md#what-is-removed-by-itself) of rows past their date. One day |
 | `ATTACHMENT_SWEEP_EVERY_MS` | No | Time between clean-ups of removed files. One hour |
 | `NODE_ENV` | No | `production` on servers |
 

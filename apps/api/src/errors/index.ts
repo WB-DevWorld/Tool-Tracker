@@ -4,6 +4,7 @@ export {
   errorLog,
   noteError,
   notePageError,
+  removeOldErrors,
   requestNumber,
   safeLog,
 } from './errors.js';

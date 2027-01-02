@@ -20,6 +20,17 @@ flock -n 9 || { echo "another deploy is running" >&2; exit 1; }
 # For root only: a failing migration can print a row. No umask for the whole
 # script, because the images would take over the modes of the fetched files.
 touch deploy.log && chmod 600 deploy.log
+# Keeps the end of a log that has grown past 5 MB, in place: cron and a running
+# script may still be writing to it.
+trim() {
+  local file
+  for file in "$@"; do
+    [ "$(stat -c %s "$file" 2>/dev/null || echo 0)" -gt 5000000 ] || continue
+    (umask 077 && tail -c 1000000 "$file" >"$file.next") && cat "$file.next" >"$file"
+    rm -f "$file.next"
+  done
+}
+trim deploy.log build.log
 log() { echo "$(date -u +%FT%TZ) $*" | tee -a deploy.log; }
 value() { sed -n "s/^$1=//p" .env | tail -1; }
 host=$(value HOST) tag=${sha:0:12} previous=$(value IMAGE_TAG)
@@ -81,7 +92,19 @@ healthy() {
 }
 if switch "$tag" "$next_compose" && healthy; then
   rm -rf src && mv src-next src
+  echo "$(date -u +%FT%TZ) $tag" >>.healthy
   log "deployed $tag"
+  # Keep the running images and the last two healthy releases before them, by
+  # name, so nothing of another app can go. Until three are on record, remove
+  # nothing. The rule is staging's, which all teams agreed on.
+  keep=$(tac .healthy | awk '!seen[$2]++ { print $2 }' | head -n 3)
+  [ "$(wc -l <<<"$keep")" -eq 3 ] || exit 0
+  for kind in api tracker; do
+    docker images "tooltrack-v03-$kind" --format '{{.Tag}}' | grep -vxF -e "$keep" -e "$previous" -e '<none>' |
+      while read -r old; do
+        docker image rm "tooltrack-v03-$kind:$old" >/dev/null 2>&1 || log "could not remove tooltrack-v03-$kind:$old"
+      done || true
+  done
 elif [ -n "$running" ] && [ "$previous" != none ]; then
   log "$tag is not healthy; going back to $previous"
   go_back && healthy && log "back on $previous" || log "GOING BACK FAILED: check the stack"

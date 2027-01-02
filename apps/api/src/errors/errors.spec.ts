@@ -84,8 +84,7 @@ it('writes the pattern of a route, not the address', () => {
 it('keeps failures and leaves everything else', async () => {
   const lines: string[] = [];
   const create = vi.fn().mockResolvedValue({});
-  const deleteMany = vi.fn().mockResolvedValue({});
-  const log = errorLog({ errorLog: { create, deleteMany } } as never, (line) =>
+  const log = errorLog({ errorLog: { create } } as never, (line) =>
     lines.push(line),
   );
   answer(log, 200);
@@ -95,7 +94,6 @@ it('keeps failures and leaves everything else', async () => {
   expect(name).toBe('X-Error-Number');
   await settled();
   expect(create).toHaveBeenCalledTimes(1);
-  expect(deleteMany).toHaveBeenCalledTimes(1);
   expect(lines.join()).toContain('Error P2002');
   expect(create.mock.calls[0]).toMatchObject([{ data: { number } }]);
   expect(lines.join() + JSON.stringify(create.mock.calls)).not.toMatch(

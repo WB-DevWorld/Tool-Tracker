@@ -27,7 +27,15 @@ exec 9>.backup.lock
 flock -w 900 9 || { echo "another backup is still running" >&2; exit 1; }
 # For a log that an older cron line created.
 [ ! -f backup.log ] || chmod 600 backup.log
+# Cron still writes to it, so the end of a big one is kept in place.
+if [ "$(stat -c %s backup.log 2>/dev/null || echo 0)" -gt 5000000 ]; then
+  tail -c 1000000 backup.log >backup.log.next && cat backup.log.next >backup.log
+  rm -f backup.log.next
+fi
 mkdir -p backups
+# A run that was cut off, by a restart for example, leaves its unencrypted dump.
+# The lock above means that none is in use now.
+rm -f backups/tooltrack-*.dump
 name="tooltrack-$(date -u +%Y%m%dT%H%M%SZ).dump"
 trap 'rm -f "backups/$name"' EXIT
 pg() { docker compose exec -T postgres "$@"; }
