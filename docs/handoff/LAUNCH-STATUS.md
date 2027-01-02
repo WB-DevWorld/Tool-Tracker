@@ -1,6 +1,6 @@
 # Tool Tracker launch status
 
-**Target:** January 2027 (owner, 28 December); no exact day yet · **Last updated:** 2027-01-02 07:37 UTC
+**Target:** January 2027 (owner, 28 December); no exact day yet · **Last updated:** 2027-01-02 07:42 UTC
 
 > The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). A scheduled check refreshes it once an hour until the live site is installed, which is the most often the scheduler allows. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
 
@@ -84,6 +84,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 | Time (UTC) | Update |
 | --- | --- |
+| 2027-01-02 07:42 | Joined for the next staging build, not merged: a newer Node 24 image for all three apps (Dependabot 152, its first proposal with the new settings), and small updates 153, 154 and 156. Lint, type check, unit, database, 25 browser and deployment tests pass on the joined branch. Left out: 155 (js-yaml 5, only used by our tests) and 102 (TypeScript 7), whose checks fail. 11.5 GiB was free on the shared server at 07:31, so the build waits for the next nightly clean-up |
 | 2027-01-02 06:37 | PR 151 is merged: `main` is `0e2f03b` with the same files as staging. It is the version for the live install |
 | 2027-01-02 06:29 | PR 148 is on staging (`abf4faa`) since 06:28 UTC and was checked from outside: start page, new account, first subscription, reload, a second browser, the Files heading, the AccessLobby sign-in page, the security page. The site was away for about 30 seconds. Not checked: a real AccessLobby sign-in on this version, and the database's log on the server. PR 151 brings it to `main`. PR 150 (daily clean-up of old rows) waits for the owner's yes to its periods |
 | 2027-01-02 00:52 | PR 148, the next staging build, had all of GitHub's checks green at 00:34. PR 149 (a plan for teams and AccessLobby organizations, a document only) joined it, so the checks run again. Turn on the shared server asked for 06:10 UTC; about 20 GiB was free at 23:56 |
