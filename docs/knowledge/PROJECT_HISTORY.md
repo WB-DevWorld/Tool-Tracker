@@ -193,5 +193,13 @@ DonLoft, the file service, added a way for other apps to store files that evenin
 
 - **On staging since about 16:24 UTC** ([PR 133](https://github.com/WB-DevWorld/Tool-Tracker/pull/133)) and on `main` since 16:38 ([PR 138](https://github.com/WB-DevWorld/Tool-Tracker/pull/138)): removing accounts after 30 days, the approved public pages, what we learned from a staff test at another team ([PR 132](https://github.com/WB-DevWorld/Tool-Tracker/pull/132)), and a page server that keeps idle connections longer and ends at the stop signal. The turn on the shared server came a day earlier than planned.
 - **First release by the new deploy script:** it ran without help. Seen from outside every 20 seconds, the start page was away for less than a minute.
-- **Speed targets:** the owner passed on targets for pages and for answers after a press. Tool Tracker was measured against them, on a local copy, and with 100 people at once for the first time ([PR 134](https://github.com/WB-DevWorld/Tool-Tracker/pull/134), not merged yet).
+- **Speed targets:** the owner passed on targets for pages and for answers after a press. Tool Tracker was measured against them, on a local copy, and with 100 people at once for the first time ([PR 134](https://github.com/WB-DevWorld/Tool-Tracker/pull/134)).
 - **State at 20:30 UTC:** the next joined build, [PR 139](https://github.com/WB-DevWorld/Tool-Tracker/pull/139), waits for its turn on 1 January. The live site is not installed.
+
+## 24. Into the new year (1 January 2027)
+
+- **On staging since 04:05 UTC** ([PR 139](https://github.com/WB-DevWorld/Tool-Tracker/pull/139)) and on `main` since 04:17 ([PR 140](https://github.com/WB-DevWorld/Tool-Tracker/pull/140)): faster first page and long lists, session checks counted for each person, an API that stops at once, a Files heading that says storage is not connected yet, and the way into all documents, `CLAUDE.md`. The shared server was free in the night, so it did not wait for its turn at 10:15. Seen from outside every 5 seconds, the site was away for at least 15 seconds.
+- **The turn of the year** broke nothing: GitHub's checks passed with the date in 2027.
+- **Places and addresses:** the shop teams and the ERPNext team agreed in one evening on rules for one shared place ID, and the owner said yes to it. Tool Tracker answered that it keeps no such addresses and needs none ([our answer](https://github.com/WB-DevWorld/POII/issues/446#issuecomment-8265978008)).
+- **Automatic updates:** the owner asked for one way for all projects. A proposal exists and nothing has changed here.
+- **State at 20:30 UTC:** the live site is not installed. It waits for the owner's choice of server.

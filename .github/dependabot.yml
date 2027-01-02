@@ -11,13 +11,21 @@ updates:
     target-branch: staging
     schedule:
       interval: weekly
+  # The apps share one base image, and a test wants it the same in all of them,
+  # so one pull request moves them together. A new Node major also changes
+  # .node-version and is a step of its own; ignoring it here lets repaired
+  # images of the present one through.
   - package-ecosystem: docker
-    directory: /apps/web
+    directories:
+      - /apps/api
+      - /apps/tracker
+      - /apps/web
     target-branch: staging
     schedule:
       interval: weekly
-  - package-ecosystem: docker
-    directory: /apps/api
-    target-branch: staging
-    schedule:
-      interval: weekly
+    groups:
+      base-images:
+        patterns: ["*"]
+    ignore:
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]

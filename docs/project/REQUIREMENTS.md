@@ -36,6 +36,7 @@ What Tool Tracker is supposed to do, whether or not it does so today. This is th
 | BR-18 | Offer AI that only quotes what it was given, that a person confirms, that says it is AI, and that has limits | Owner, D-19 |
 | BR-19 | Let people delete their account: 30 days to change their mind, then removal, while shared teams keep the work without the name | Owner, D-29 |
 | BR-20 | Have public welcome and security pages in the approved words, unlisted in search engines until the owner decides | Owner, D-28 |
+| BR-27 | Let each team belong to an AccessLobby organization, once the live sign-in works. Keep no accounts of its own that are neither a person nor an AI | Owner, D-34 |
 
 ## How it is run
 
