@@ -12,7 +12,7 @@ Nothing else in Tool Tracker is such an account. Vendors are names on an item, b
 
 ## What AccessLobby offers
 
-Read on 2 January in its repository at `bb92267`. VERIFIED means read in its code or contract, not tried by us.
+Read on 2 January in its repository at `bb92267`. VERIFIED means read in its code or contract, not tried by us. "Their answer" means that team told us on 2 January; the work it speaks of is not published yet and may change.
 
 | Fact | Evidence | Label |
 | --- | --- | --- |
@@ -24,11 +24,12 @@ Read on 2 January in its repository at `bb92267`. VERIFIED means read in its cod
 | An app's own service can ask whether a known person still belongs to the organization they chose | [STD-001](https://github.com/WB-DevWorld/AccessLobby/blob/main/docs/handoff/decisions/STD-001.md) | VERIFIED. Has the same limit of one |
 | An operator can suspend an organization. Apps see `suspended` and must not act for it. Nothing is deleted | [ORG-003](https://github.com/WB-DevWorld/AccessLobby/blob/main/docs/handoff/decisions/ORG-003.md) | VERIFIED. Not in the production release of 28 December |
 | From three people on, an organization needs an owner and two more people in charge. If not, it can't add apps; nobody loses access | [OWN-004](https://github.com/WB-DevWorld/AccessLobby/blob/main/docs/handoff/decisions/OWN-004.md) | VERIFIED. Not in that production release |
-| Every organization needs a second owner within 90 days, and is otherwise frozen until it has one | Told to us by that team. Not found in its published code | Assumed until they publish it |
-| Create an organization and return to the app in one trip | Approved by the owner, not found in published code | Assumed |
-| A frozen organization looks like a suspended one to an app | Our guess | Assumed |
+| Every organization needs a second owner within 90 days, one-person organizations included, and is otherwise frozen until it has one. For an existing one the days count from the rule's first install on that server | [Their answer of 2 January](https://github.com/WB-DevWorld/AccessLobby/issues/465) | Decided by AccessLobby's owner. Built, not installed |
+| A person can create an organization on the page where they choose it, and return through our launch link. No value of ours comes back | [Their answer of 2 January](https://github.com/WB-DevWorld/AccessLobby/issues/465) | Being built |
+| A frozen organization is `suspended` to an app, without the reason. The app can't get the date beforehand | [Their answer of 2 January](https://github.com/WB-DevWorld/AccessLobby/issues/465) | Built, not installed |
+| Invitation emails don't leave yet. Supervisors share the links by hand: 50 new ones a day, valid for seven days, each for one email address | [Their answer of 2 January](https://github.com/WB-DevWorld/AccessLobby/issues/465) | Their records |
 
-Our open questions are in [AccessLobby issue 465](https://github.com/WB-DevWorld/AccessLobby/issues/465).
+Our five questions and their answers are in [AccessLobby issue 465](https://github.com/WB-DevWorld/AccessLobby/issues/465).
 
 ## Linking the teams that already exist
 
@@ -47,7 +48,7 @@ The live site isn't installed, so it has no teams yet. Staging has test teams; h
 
 1. A supervisor opens Team and chooses "Connect an organization". If they sign in with a password, they connect their AccessLobby account first (Preferences, built).
 2. AccessLobby asks which organization to share. They pick one or create one there. We suggest asking inside the company first, so that it doesn't get two.
-3. They come back through a fresh AccessLobby sign-in, and our server reads the choice itself. It accepts no ID from the browser.
+3. They come back through a fresh AccessLobby sign-in, and our server reads the choice itself. It accepts no ID from the browser. Our own session remembers which team they were linking; if it is gone, they start again.
 4. The server checks that this is the same person, still a supervisor of this team, and an owner or administrator of an active organization.
 5. A page shows both names side by side, the type and the start of the organization's ID, and says what will change. Nothing is saved before "Connect".
 6. The link and a line in the team's activity are saved together. Every supervisor sees who connected what.
@@ -59,7 +60,7 @@ The live site isn't installed, so it has no teams yet. Staging has test teams; h
 | The supervisor is only a member of the organization | Refused, with the advice to ask one of its owners |
 | Two teams of one company | Both may link to the same organization. Nothing is merged. The page mentions the other team only to somebody who is in it |
 | Two supervisors choose different organizations | The first link stands. Changing it means undoing it first, and both steps are in the activity |
-| Somebody is in several teams | Each team is linked on its own. Proving membership of two at once needs an answer from AccessLobby (question 1) |
+| Somebody is in several teams | Each team is linked on its own. Proving membership of two at once isn't possible today. After linking one, they choose the next organization at AccessLobby for the next team |
 | No supervisor has an AccessLobby account | The team goes on as it is and shows the reminder |
 | The return from AccessLobby is interrupted, or done twice | Nothing is saved, or the same link once |
 
@@ -69,10 +70,10 @@ One switch for each environment, `off` at first. Staging goes first each time, a
 
 | Stage | What is built | Starts when | Undo |
 | --- | --- | --- | --- |
-| 0. Ready | Nothing | The live sign-in works, and questions 1 and 2 are answered | |
+| 0. Ready | Nothing | The live sign-in works, and AccessLobby's second-owner rule is installed or dated | |
 | 1. Link | One table: team, issuer, organization ID, name, state, when last checked, who linked it. The steps above, and their undo | After stage 0 | Switch off. Links are kept and ignored |
-| 2. New teams | Starting a team starts with an organization. The notices and read-only state for a frozen one (below). Joining by link stays | Linking worked on staging, and the one-trip return exists | Switch back to stage 1 |
-| 3. Members | Everybody in a linked team also belongs to its organization. Whoever leaves the organization loses the team, and their open work goes to the supervisors, as today | The owner agrees to this rule, and a person can prove several organizations | Switch back to stage 2. People are not removed again by going back and forth |
+| 2. New teams | Starting a team starts with an organization. The notices and read-only state for a frozen one (below). Joining by link stays | Linking worked on staging, and creating and choosing on one page exists | Switch back to stage 1 |
+| 3. Members | Everybody in a linked team also belongs to its organization. Whoever leaves the organization loses the team, and their open work goes to the supervisors, as today | The owner agrees to this rule, and AccessLobby lets a person share several organizations with one app (Q-10) | Switch back to stage 2. People are not removed again by going back and forth |
 
 **In stage 3 nobody is removed by the switch itself.** The member list first shows "not in the organization yet" for 30 days. Supervisors invite those people on AccessLobby. Only a clear "no longer a member" ends access. "Unknown", "not shared" and an outage never do.
 
@@ -80,7 +81,7 @@ A link for joining a team then also needs membership of the organization. People
 
 ## If an organization is frozen
 
-For now we plan for one state, whatever the cause: **the team can be read, not changed.** It would be wrong to lock people out of renewal dates and payments they depend on, and AccessLobby's contract forbids acting for such an organization. Whether reading is allowed is question 2.
+For now we plan for one state, whatever the cause: **the team can be read, not changed.** It would be wrong to lock people out of renewal dates and payments they depend on, and AccessLobby's contract forbids acting for such an organization. AccessLobby's team reads its contract the same way; its owner has not decided it.
 
 | | While frozen |
 | --- | --- |
@@ -92,29 +93,39 @@ For now we plan for one state, whatever the cause: **the team can be read, not c
 | Personal workspaces and the person's other teams | Not affected |
 | After a second owner is added | Everything works again at the next check. Nobody has to do anything here |
 
-**What people read before.** Supervisors see a notice in Team, and all members see it in the last 14 days:
+**What people read before.** We can't know the date or how many owners there are, so we can't count down. AccessLobby's own pages show the date and send the reminders. We say it once when a team is linked, and keep it on the team page for supervisors:
 
-> *Blue Door* needs a second owner at AccessLobby by 2 April. After that, this team can be read but not changed until there is one. Nothing is deleted. [Add an owner at AccessLobby]
+> AccessLobby asks every organization to have two owners. Check yours there, so that this team doesn't become read-only. [Open AccessLobby]
 
-**What people read while it is frozen:**
+**What people read while it is frozen.** We aren't told the reason, so we don't guess it:
 
-> This team can be read but not changed, because *Blue Door* has no second owner at AccessLobby. Your work is safe. An owner can add one now. [Open AccessLobby]
+> This team can be read but not changed, because *Blue Door* is on hold at AccessLobby. Your work is safe. An owner can see why there, and often it only needs a second owner. [Open AccessLobby]
 
-Two things are easy to miss:
+Three things are easy to miss:
 
-- **A second supervisor here is not a second owner there.** The notice must say "owner at AccessLobby" and link to the right page.
-- **A team of one person** can't meet the rule alone. Before they start a team, the page offers the personal workspace. Whether AccessLobby makes an exception, for example for a sole proprietor, is question 2.
-
-If the date isn't given to apps, we can show only the second message. That is why we ask for it.
+- **A second supervisor here is not a second owner there.** The notice must say "owner at AccessLobby" and link to the right page. A second owner is somebody accountable for the account, not a legal owner of the company.
+- **A team of one person** can't meet the rule alone, and there is no exception. Before they start a team, the page offers the personal workspace.
+- **Our own organization needs two owners too.** A service of a frozen organization can't sign in, and then we couldn't check anybody's.
 
 ## Where it touches the code
 
-- `apps/api/src/auth/accesslobby.ts`: the access token is not kept after sign-in, so the organization is read during the return in step 3. Later checks need either a renewed token or a service of our own.
+- `apps/api/src/auth/accesslobby.ts`: the access token is not kept after sign-in, so the organization is read during the return in step 3. Later checks use `POST /v1/standing` with a service of our own, which needs its own registration and key.
 - `apps/api/src/workspaces`: every route already asks for the member's role. The read-only state needs a second question on every route that writes, and a test that tries each of them.
 - `departures.service.ts` and the [list of personal data](../security/SECURITY_AND_PRIVACY.md): the person who linked a team.
 - `snapshot.service.ts` and `Team.tsx`: the organization's name and state.
 
-AccessLobby asks apps to check again before they act and to refuse when they can't. We propose the rhythm of the session check, every 30 seconds of use with 90 seconds of grace (question 4).
+**How often we ask.** In batches about once an hour, when somebody signs in, and once more before something important, as that team advises. So a freeze can take up to an hour to show here, and so can its end. A supervisor gets a "Check again" button.
+
+**How we read the answers**
+
+| Answer | We do |
+| --- | --- |
+| Membership `suspended`, person `active` | Make the team read-only |
+| `ended` | Nothing before stage 3. In stage 3, end the access |
+| `not_shared` or `unknown` | Nothing. The person may have chosen another organization |
+| No answer | Nothing. The last known state stays |
+
+Until stage 3 this works only while somebody in the team still shares that organization with us. AccessLobby is building a question about an organization itself, which suits this better. It has no date.
 
 ## Checks before each switch
 
@@ -126,4 +137,5 @@ AccessLobby asks apps to check again before they act and to refuse when they can
 ## Decisions
 
 - **The owner's, before stage 3 (Q-09):** must everybody in a team also belong to its organization? We recommend yes, so that one removal is enough when somebody leaves a company.
+- **The owner's, before stage 3 (Q-10):** may a person share several organizations with one app? It changes a privacy rule of AccessLobby. Without it, stage 3 can't be built for people in several teams.
 - **Ours, easy to change later:** reading goes on while frozen; several teams may share one organization; the type is never filled in for people.

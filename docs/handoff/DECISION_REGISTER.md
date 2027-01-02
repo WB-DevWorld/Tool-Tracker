@@ -67,6 +67,7 @@ Compiled on 2026-12-31 from the owner's messages of 17 to 31 December, the log a
 | Q-07 | Should file storage be announced on screen before it works, or stay unseen? D-11 says it should not be hidden | Closed on 1 January 2027: D-11 already answers it. PR 137 announces it | Nothing |
 | Q-08 | A licence, or a private repository? | Owner | Reuse by others |
 | Q-09 | Must everybody in a team also belong to its AccessLobby organization? We recommend yes | Owner | Stage 3 of the [organizations plan](../identity/ACCESSLOBBY-ORGANIZATIONS-PLAN.md#stages) |
+| Q-10 | May a person share several AccessLobby organizations with one app? Today it is one | Owner of AccessLobby | The same stage, for people in several teams |
 
 ## Keeping this page
 
