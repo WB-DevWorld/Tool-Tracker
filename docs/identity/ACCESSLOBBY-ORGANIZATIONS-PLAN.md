@@ -12,7 +12,7 @@ Nothing else in Tool Tracker is such an account. Vendors are names on an item, b
 
 ## What AccessLobby offers
 
-Read on 2 January in its repository at `bb92267`. VERIFIED means read in its code or contract, not tried by us. "Their answer" means that team told us on 2 January; the work it speaks of is not published yet and may change.
+Read on 2 January in its repository at `bb92267`. VERIFIED means read in its code or contract, not tried by us. "Their answer" means that team told us on 2 January; Lines that name OWN-006, STD-002 or ORG-005 were read again later that day at `4333d38`, after that work was published.
 
 | Fact | Evidence | Label |
 | --- | --- | --- |
@@ -24,9 +24,10 @@ Read on 2 January in its repository at `bb92267`. VERIFIED means read in its cod
 | An app's own service can ask whether a known person still belongs to the organization they chose | [STD-001](https://github.com/WB-DevWorld/AccessLobby/blob/main/docs/handoff/decisions/STD-001.md) | VERIFIED. Has the same limit of one |
 | An operator can suspend an organization. Apps see `suspended` and must not act for it. Nothing is deleted | [ORG-003](https://github.com/WB-DevWorld/AccessLobby/blob/main/docs/handoff/decisions/ORG-003.md) | VERIFIED. Not in the production release of 28 December |
 | From three people on, an organization needs an owner and two more people in charge. If not, it can't add apps; nobody loses access | [OWN-004](https://github.com/WB-DevWorld/AccessLobby/blob/main/docs/handoff/decisions/OWN-004.md) | VERIFIED. Not in that production release |
-| Every organization needs a second owner within 90 days, one-person organizations included, and is otherwise frozen until it has one. For an existing one the days count from the rule's first install on that server | [Their answer of 2 January](https://github.com/WB-DevWorld/AccessLobby/issues/465) | Decided by AccessLobby's owner. Built, not installed |
-| A person can create an organization on the page where they choose it, and return through our launch link. No value of ours comes back | [Their answer of 2 January](https://github.com/WB-DevWorld/AccessLobby/issues/465) | Being built |
-| A frozen organization is `suspended` to an app, without the reason. The app can't get the date beforehand | [Their answer of 2 January](https://github.com/WB-DevWorld/AccessLobby/issues/465) | Built, not installed |
+| Every organization needs a second owner within 90 days, one-person organizations included, and is otherwise frozen until it has one. For an existing one the days count from the rule's first install on that server | [OWN-006](https://github.com/WB-DevWorld/AccessLobby/blob/main/docs/handoff/decisions/OWN-006.md) | VERIFIED. On their staging by their status page. Production needs the owner's yes |
+| A person can create an organization on the page where they choose it, and return through our launch link. We may suggest a type; no other value of ours comes back | [ORG-005](https://github.com/WB-DevWorld/AccessLobby/blob/main/docs/handoff/decisions/ORG-005.md) | VERIFIED. On their staging by their status page |
+| Our service can ask about an organization itself, without naming a person. It gets `frozen` when only the second owner is missing, and `suspended` when an operator stopped it. Memberships say `suspended` for both. The answer is given only while somebody still shares the organization with us | [STD-002](https://github.com/WB-DevWorld/AccessLobby/blob/main/docs/handoff/decisions/STD-002.md) | VERIFIED |
+| The date of a coming freeze isn't given to apps | [Their answer of 2 January](https://github.com/WB-DevWorld/AccessLobby/issues/465) | Their answer |
 | Invitation emails don't leave yet. Supervisors share the links by hand: 50 new ones a day, valid for seven days, each for one email address | [Their answer of 2 January](https://github.com/WB-DevWorld/AccessLobby/issues/465) | Their records |
 
 Our five questions and their answers are in [AccessLobby issue 465](https://github.com/WB-DevWorld/AccessLobby/issues/465).
@@ -70,7 +71,7 @@ One switch for each environment, `off` at first. Staging goes first each time, a
 
 | Stage | What is built | Starts when | Undo |
 | --- | --- | --- | --- |
-| 0. Ready | Nothing | The live sign-in works, and AccessLobby's second-owner rule is installed or dated | |
+| 0. Ready | Nothing | The live sign-in works, and AccessLobby's production has the second-owner rule and the question about organizations, or a date for them | |
 | 1. Link | One table: team, issuer, organization ID, name, state, when last checked, who linked it. The steps above, and their undo | After stage 0 | Switch off. Links are kept and ignored |
 | 2. New teams | Starting a team starts with an organization. The notices and read-only state for a frozen one (below). Joining by link stays | Linking worked on staging, and creating and choosing on one page exists | Switch back to stage 1 |
 | 3. Members | Everybody in a linked team also belongs to its organization. Whoever leaves the organization loses the team, and their open work goes to the supervisors, as today | The owner agrees to this rule, and AccessLobby lets a person share several organizations with one app (Q-10) | Switch back to stage 2. People are not removed again by going back and forth |
@@ -81,7 +82,7 @@ A link for joining a team then also needs membership of the organization. People
 
 ## If an organization is frozen
 
-For now we plan for one state, whatever the cause: **the team can be read, not changed.** It would be wrong to lock people out of renewal dates and payments they depend on, and AccessLobby's contract forbids acting for such an organization. AccessLobby's team reads its contract the same way; its owner has not decided it.
+**The team can be read, not changed.** The same holds when an operator suspended the organization; only the message differs. It would be wrong to lock people out of renewal dates and payments they depend on, and AccessLobby's contract forbids acting for such an organization. AccessLobby's team reads its contract the same way; its owner has not decided it.
 
 | | While frozen |
 | --- | --- |
@@ -97,9 +98,15 @@ For now we plan for one state, whatever the cause: **the team can be read, not c
 
 > AccessLobby asks every organization to have two owners. Check yours there, so that this team doesn't become read-only. [Open AccessLobby]
 
-**What people read while it is frozen.** We aren't told the reason, so we don't guess it:
+**What people read while it is frozen:**
 
-> This team can be read but not changed, because *Blue Door* is on hold at AccessLobby. Your work is safe. An owner can see why there, and often it only needs a second owner. [Open AccessLobby]
+> This team can be read but not changed, because *Blue Door* has no second owner at AccessLobby yet. Your work is safe. An owner can add one now. [Open AccessLobby]
+
+A frozen organization broke no rule, so we never call it suspended. For one that an operator suspended, we aren't told why and don't guess:
+
+> This team can be read but not changed, because *Blue Door* is suspended at AccessLobby. Your work is safe. Its owners can see more there. [Open AccessLobby]
+
+If we only know a membership's `suspended`, we can't tell the two apart. Then we say "on hold at AccessLobby".
 
 Three things are easy to miss:
 
@@ -120,12 +127,15 @@ Three things are easy to miss:
 
 | Answer | We do |
 | --- | --- |
-| Membership `suspended`, person `active` | Make the team read-only |
-| `ended` | Nothing before stage 3. In stage 3, end the access |
-| `not_shared` or `unknown` | Nothing. The person may have chosen another organization |
+| Organization `frozen` | Make the team read-only, with the message about the second owner |
+| Organization `suspended` | Make the team read-only, with the message about the suspension |
+| Organization `active` | Lift the read-only state |
+| Membership `suspended`, person `active`, and no answer about the organization | Make the team read-only, "on hold" |
+| Membership `ended` | Nothing before stage 3. In stage 3, end the access |
+| `not_shared`, `unknown` or a value we don't know | Nothing. The last known state stays. People may have chosen another organization |
 | No answer | Nothing. The last known state stays |
 
-Until stage 3 this works only while somebody in the team still shares that organization with us. AccessLobby is building a question about an organization itself, which suits this better. It has no date.
+We ask about the organization itself, so it doesn't matter which person linked the team. It still works only while somebody shares that organization with us. If nobody does, a frozen team would stay read-only after the freeze ended, so "Check again" then asks a supervisor to choose the organization once more.
 
 ## Checks before each switch
 
