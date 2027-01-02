@@ -83,3 +83,4 @@ This repository is public. Leave out server addresses, credentials, personal nam
 | 2026-12-31 | Speed targets from the ERPNext team, passed on by the owner | L-098; history section 23; [targets, how to measure, and our first test with many people](LESSONS_FROM_OTHER_TEAMS.md#speed-set-the-target-first-then-measure-as-people-meet-it) |
 | 2026-12-31 | The teams' shared page, with three of its finds tried on our own code | An addition to L-096; KI-35, KI-36; R-31, R-32; nine more entries from other teams |
 | 2027-01-01 | PRs 139 to 142, staging of 1 January, and the teams' shared page | KI-37; R-33, R-34; KI-34 and KI-35 brought up to date; history section 24; eight more entries from other teams |
+| 2027-01-02 | The owner's yes to R-33 and R-34 | KI-37 and R-34: built |

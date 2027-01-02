@@ -76,7 +76,7 @@ What the code already does. Match the file you are in.
 
 - `pnpm-lock.yaml` at the root is the only lockfile that counts. Always install with `--frozen-lockfile` from the root.
 - **Do not run `pnpm` inside `apps/web`.** It holds a workspace file of its own, so pnpm rewrites the old lockfile there. Use `pnpm build:web` or `pnpm --dir apps/web ...` from the root. If the file changed, `git checkout apps/web/pnpm-lock.yaml`.
-- Dependabot proposes updates to `staging` each week. Patch and minor updates merge when green. TypeScript 7 and Node 26 fail CI and wait.
+- Dependabot proposes updates to `staging` each week. Patch and minor updates merge when green. TypeScript 7 fails CI and waits. The base images of all apps come in one proposal; a new Node major is not proposed, because it also changes `.node-version`: take that step by hand.
 - CI refuses a known high or critical vulnerability in any dependency.
 - Prefer a version that is at least a day old ([L-062](../knowledge/LESSONS_LEARNED.md#l-062-let-new-packages-age-a-little)).
 - Before adding a package, check whether the platform or an installed one already does it, and look at its licence. On 24 December, production dependencies were almost all MIT, ISC or Apache 2.0, with a few under LGPL, EPL, MPL, CC-BY and OFL terms.
