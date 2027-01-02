@@ -44,6 +44,7 @@ This is a living index. The rules that keep it true are in [documentation mainte
 | [API](docs/architecture/API.md) | Every route, errors, roles |
 | [Integrations](docs/architecture/INTEGRATIONS.md) | Outside services and their true state |
 | [AccessLobby sign-in](docs/identity/ACCESSLOBBY-SIGN-IN-PLAN.md) | Shared sign-in: plan, behaviour, registration |
+| [AccessLobby organizations](docs/identity/ACCESSLOBBY-ORGANIZATIONS-PLAN.md) | Plan, not built: teams belong to organizations, how existing ones are linked |
 | [Attachments](docs/ATTACHMENTS.md) | Files through DonLoft |
 | [Public pages](docs/PUBLIC-PAGES.md) | Welcome and security pages, how to change their wording, and how to let search engines list them |
 | [Tracker](apps/tracker/README.md), [API app](apps/api/README.md), [first app](apps/web/README.md) | Each application |
@@ -59,7 +60,7 @@ This is a living index. The rules that keep it true are in [documentation mainte
 | [Operations](docs/operations/OPERATIONS.md) | Delivery, monitoring, routine, incidents, disaster recovery |
 | [Staging server](deploy/staging-server/README.md), [production kit](deploy/production-server/README.md) | Exact steps on each server |
 | [Shared servers](docs/operations/SHARED-SERVERS.md) | What the teams agreed on storage and clean-up, commands never to run, our promises with dates |
-| [Storage report](deploy/storage-report/README.md) | What uses a server's disk and what a clean-up could remove. Built, not installed |
+| [Storage report](deploy/storage-report/README.md) | What uses a server's disk and what a clean-up could remove. Installed on staging since 29 December |
 | [Backup and restore](docs/BACKUP-RESTORE.md) | Method and restore test |
 | [Handoff](docs/handoff/README.md) | Pausing, resuming, running a tested copy privately |
 | [CI/CD architecture](docs/CI-CD-ARCHITECTURE.md), [deployment runbook](docs/DEPLOYMENT-RUNBOOK.md), [Dokploy setup](docs/DOKPLOY-SETUP.md) | HISTORICAL. The first app's release path |

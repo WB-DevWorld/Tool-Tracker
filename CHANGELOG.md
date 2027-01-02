@@ -17,7 +17,7 @@ Everything since v0.1.4, on `staging` and not yet released under a version numbe
 - Collections with separate switches for adding and comments, and read-only links.
 - A production kit, not yet used.
 - One knowledge base for the project, with an automatic check.
-- A daily storage report for shared servers that removes nothing. Not installed yet.
+- A daily storage report for shared servers that removes nothing. Installed on staging on 29 December.
 - A health address that also asks the database, for monitoring from outside.
 - A notice for the person whose work a supervisor returned or approved.
 - A way to take back a submitted record until a supervisor answers it.

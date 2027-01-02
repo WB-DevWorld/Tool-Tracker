@@ -38,7 +38,7 @@ These are starting points to calibrate against real staging measurements, not pr
 
 ### Measured on 31 December 2026
 
-On a local copy, not on staging or a real phone. The phone is simulated: a processor four times slower, 1.6 Mbps and 150 ms for each trip. Times are the middle one of three visits, in seconds, and vary by about 0.2 between runs.
+On a local copy. The phone is simulated: a processor four times slower, 1.6 Mbps and 150 ms for each trip. Times are the middle one of three visits, in seconds, and vary by about 0.2 between runs.
 
 | Step | Target | Before | After |
 | --- | --- | --- | --- |
@@ -49,5 +49,15 @@ On a local copy, not on staging or a real phone. The phone is simulated: a proce
 | Opening the list of 500 tools | 1 | 1.8 | 0.4 to 0.6 |
 | Slowest reaction while typing a search in 500 tools | 0.2 | 1.1 | 0.2 |
 | Saving a new tool in a list of 500 | 1 | 1.7 | 0.8 to 1.0 |
+
+On the staging site, with the same simulated phone, one visitor, 60 tools and 60 subscriptions, before (31 December) and after (1 January 2027). The two openings are the middle one of five visits, opening again the middle one of three. Nobody has tried a real phone yet.
+
+| Step | Target | Before | After |
+| --- | --- | --- | --- |
+| Welcome page, first visit | 2.5 | 2.3 | 2.1 |
+| Signed in, nothing kept on the phone | 2.5 | 2.6 | 2.2 |
+| Opening again | 2.5 | 1.1 | 0.8 |
+| Saving a new tool | 1 | 0.6 (one try) | 0.5 to 0.6 in nine tries; 1.1 in one earlier try, cause not known |
+| Slowest reaction while typing a search | 0.2 | 0.1 | 0.1 |
 
 Many people at once: 100 people, each opening, saving and coming back every two seconds or so, with one processor core each for the API, the page server and the database, and no simulated connection. 95 of 100 openings took 0.36 seconds or less and 95 of 100 saves 0.09 seconds or less. When 50 people opened the app in the same instant, the last one waited 1.1 seconds. The production kit gives the page server half a core; it used about a seventh of one.

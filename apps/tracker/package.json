@@ -20,15 +20,15 @@
     "idb": "^8.0.0",
     "lucide-react": "^1.0.0",
     "next": "16.5.3",
-    "react": "^19.2.0",
-    "react-dom": "^19.2.0"
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@types/node": "^24",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "axe-core": "^4.10.2",
-    "playwright-core": "1.63.0",
+    "playwright-core": "1.66.1",
     "prettier": "^3.10.3",
     "typescript": "~5.9.3"
   },

@@ -19,14 +19,14 @@ Where the [requirements](REQUIREMENTS.md), the code and the [decisions](../hando
 
 | No. | Gap | Evidence | For the business | For the system | Depends on | Do this | Effort | Owner's yes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| G-02 | File storage is unseen while off, though the owner asked not to hide it | BR-16, D-11, PR 137 | People don't know files are coming | None | PR 137 | Built there, not merged: a Files heading that says storage isn't connected yet. Merge it, look at it on staging, then close this | Small | No, D-11 covers it |
-| G-04 | Speed with several visitors at once is unknown | BR-22 | Slow pages lose people | The limit of one server is unknown | A quiet hour on a test server | Measure pages and saving, then compare with the target | A day | No |
+| G-04 | Speed is measured on a local copy only, not on a real server or phone | BR-22, [measurements](../quality/README.md) | Slow pages lose people | The limit of the live server is unknown | The live server | Measure pages and saving there before the first users, then compare with the target | Half a day | No |
 | G-07 | Money and visibility rules are written twice | KI-08, R-05 | Screen and server could disagree about a bill | Every rule change is made twice | None | One table of examples run against both | Small, then medium | No |
-| G-08 | Some experience findings are open, or were not fully rechecked on staging | [Audit](../quality/EXPERIENCE-AUDIT.md). In part: EA-001, EA-019. Not tried: EA-021, EA-022. Open: EA-005, EA-006, EA-007, EA-008, EA-037. Fixed, to be rechecked: EA-038, EA-039 | Mostly words that confuse at rare moments | The list says which part was not tried | An AccessLobby account for tests; EA-005 needs file storage and EA-008 is G-16 | Correct the small open ones, then look at the rest when the live site is installed | A day | No |
+| G-08 | Some experience findings are open, or were not fully rechecked on staging | [Audit](../quality/EXPERIENCE-AUDIT.md). In part: EA-001, EA-019, EA-037. Not tried: EA-021, EA-022. Open: EA-005, EA-006, EA-007, EA-008 | Mostly words that confuse at rare moments | The list says which part was not tried | An AccessLobby account for tests; EA-005 needs file storage and EA-008 is G-16 | Correct EA-006 and the rest of EA-037, then look at the others when the live site is installed | A day | No |
 | G-13 | A merge can pass over the quality gate | KI-10, R-09 | The agreed standard is only advice | | Branch rules | Make it a required check | Minutes | Yes |
 | G-14 | The first app is still built, tested and kept safe | KI-17 to KI-19 | Time spent on something nobody uses | Two of everything | Q-06 | Decide on its data, then remove it | Medium | Yes |
 | G-16 | No check with a screen reader, a real phone, Safari or Firefox | BR-14, EA-008 | Some people may be shut out | | Devices | One recorded pass, and a second browser in CI (R-21) | A day | No |
 | G-17 | Nobody is told of a fault that is not an outage | KI-26 | People find it before we do | | G-01 | Count new error numbers daily and send a message | Small | No |
+| G-18 | Teams are not AccessLobby organizations | BR-27, D-34 | A company is set up twice, and someone who leaves it must be removed twice | Two lists of members | G-01, Q-09, Q-10 | Follow the [plan](../identity/ACCESSLOBBY-ORGANIZATIONS-PLAN.md) | Weeks, in stages | For production and Q-09 |
 
 ### Low
 
@@ -42,10 +42,11 @@ Where the [requirements](REQUIREMENTS.md), the code and the [decisions](../hando
 | --- | --- | --- |
 | G-09 | Owner decisions of 17 and 24 December were in the project chat only (D-09 to D-12, D-23) | 31 December: in the [register](../handoff/DECISION_REGISTER.md) |
 | G-10 | Four pages described an earlier state: current state, roadmap, implementation status, integrations | 31 December: corrected |
+| G-02 | File storage was unseen while off, though the owner asked not to hide it (BR-16, D-11, Q-07) | 1 January: a Files heading says that storage isn't connected yet (PR 137), seen on staging |
 
 ## Order of work
 
-1. **Now:** G-01, with the decision on the server. G-02, with the next staging build.
+1. **Now:** G-01, with the decision on the server.
 2. **Before the public:** G-03 (email first, then files), G-11, G-06, G-17.
 3. **With the first users:** G-05, G-04, G-08, G-16.
 4. **Then:** G-07, G-13, G-14, G-15, G-12.
@@ -94,7 +95,7 @@ This order is RECOMMENDED. The [roadmap](ROADMAP.md) holds what was agreed.
 | 11 Status | This table | Living |
 | 12 Report | Delivered to the owner | Private document |
 
-**Next:** see PR 137 on staging and close G-02. Then what G-08 names.
+**Next:** what G-08 names.
 
 ## How a review goes
 
@@ -110,3 +111,4 @@ This order is RECOMMENDED. The [roadmap](ROADMAP.md) holds what was agreed.
 | --- | --- | --- | --- |
 | 2026-12-31 | `e36f955` | Everything named above | G-01 to G-17; two of them closed the same day |
 | 2026-12-31, evening | `e36f955` on staging | The lines of G-08, tried with invented accounts | Results stand beside each line of the audit; EA-037 to EA-039 are new |
+| 2027-01-01 | `8652ec8` on staging | What the new build changed: file storage, speed, EA-037 to EA-039 | G-02, Q-07, EA-038 and EA-039 closed. BR-06, BR-09 and BR-16 are Verified, BR-22 Tested |
