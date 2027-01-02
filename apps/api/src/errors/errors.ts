@@ -106,6 +106,15 @@ export function routeOf(request: Request) {
     .join('/');
 }
 
+// Called once a day by the clean-up (src/clean-up.service.ts).
+export const removeOldErrors = (
+  prisma: Pick<PrismaClient, 'errorLog'>,
+  now: number,
+) =>
+  prisma.errorLog.deleteMany({
+    where: { at: { lt: new Date(now - KEEP_DAYS * DAY) } },
+  });
+
 export function errorLog(
   prisma: Pick<PrismaClient, 'errorLog'>,
   write: (line: string) => void = console.error,
@@ -131,10 +140,6 @@ export function errorLog(
     if (++rows > ROWS_A_MINUTE) return;
     try {
       await prisma.errorLog.create({ data });
-      if (rows === 1)
-        await prisma.errorLog.deleteMany({
-          where: { at: { lt: new Date(Date.now() - KEEP_DAYS * DAY) } },
-        });
     } catch (error) {
       // Often the database is the fault. The line above has the number.
       write(

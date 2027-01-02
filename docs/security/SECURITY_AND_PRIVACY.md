@@ -81,7 +81,7 @@ A person asks under Preferences. For a waiting period (30 days unless set otherw
 | --- | --- | --- |
 | No password reset, and email addresses are not confirmed | A person who forgets a password needs help | AccessLobby will settle it |
 | No export of everything about one person | A person can export a workspace backup | Open |
-| No written retention period | Trash and history are kept without end | Owner's decision |
+| No written retention period | Trash and history are kept without end. Rows nobody can use or see any more are [removed daily](../operations/OPERATIONS.md#what-is-removed-by-itself) | Owner's decision |
 | Only a short privacy and storage note, not a full privacy notice | Needed before the public is invited | Owner's decision |
 | Separation between workspaces rests on application code | One missed filter could show another team's data | KI-07 |
 | No independent security test | Unknown faults | RECOMMENDED before outside organisations hold sensitive data |

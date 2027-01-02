@@ -75,9 +75,9 @@ erDiagram
 | Model | Table | Holds |
 | --- | --- | --- |
 | User | `user` | Name, email, picture |
-| Session | `session` | Signed-in sessions, with address and browser |
+| Session | `session` | Signed-in sessions, with address and browser. Removed a day after they end |
 | Account | `account` | Sign-in methods. Passwords are stored hashed by Better Auth |
-| Verification | `verification` | Short-lived codes used by Better Auth |
+| Verification | `verification` | Short-lived codes used by Better Auth. Removed a day after they end |
 | AccessLobbyIdentity | `accesslobby_identities` | Links one account to one AccessLobby person |
 | AccessLobbySession | `accesslobby_sessions` | Encrypted receipt and renewal token for a session |
 

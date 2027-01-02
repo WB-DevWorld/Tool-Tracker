@@ -88,7 +88,7 @@ One NestJS application divided into modules, inspired by Medusa. Each module own
 
 Inside `workspaces`, files follow one pattern: `*.controller.ts` reads the request, `*.service.ts` does the work in a transaction, and rule files (`access.ts`, `ledger.ts`, `expenses.ts`, `definitions.ts`, `followups.ts`, `reminders.ts`, `drafts.ts`) hold decisions with no database code, so they can be tested alone.
 
-Two jobs run inside the API process on a timer: reminder emails (hourly, only when email is set up) and the clean-up of removed files (hourly, only when DonLoft is set up). There is no queue and no separate worker.
+Four jobs run inside the API process on a timer: reminder emails (hourly, only when email is set up), the clean-up of removed files (hourly, only when DonLoft is set up), removing accounts whose waiting period is over (hourly, only when switched on) and the [daily clean-up](../operations/OPERATIONS.md#what-is-removed-by-itself) of rows nobody can use any more. There is no queue and no separate worker.
 
 ## How data moves
 

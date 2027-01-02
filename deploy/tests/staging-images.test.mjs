@@ -12,7 +12,7 @@ const tag = sha.slice(0, 12);
 
 // Runs the staging deploy.sh against stand-ins for docker, git and curl.
 // `pull` is what the registry answers; `revision` is the image's own label.
-function release({ images, pull = 'ok', revision = sha, healthy = [], runs = 1 }) {
+function release({ images, pull = 'ok', revision = sha, healthy = [], runs = 1, kind = 'staging', buildLog = '' }) {
   const root = mkdtempSync(join(tmpdir(), 'staging-images-'));
   try {
     const stack = join(root, 'stack');
@@ -36,20 +36,23 @@ esac`);
 case "$*" in
   ls-remote*) printf '${sha}\\trefs/heads/staging\\n' ;;
   *rev-parse*) echo ${sha} ;;
-  clone*) mkdir -p "$last/deploy" && cp -r "${deploy}staging-server" "$last/deploy/" ;;
+  clone* | init*) mkdir -p "$last/deploy" && cp -r "${deploy}${kind}-server" "$last/deploy/" ;;
 esac`);
     program('curl', `case "$*" in
+  *compare*) echo '{"status":"identical"}' ;;
   *check-runs*) echo '{"check_runs":[{"name":"CI required","status":"completed","conclusion":"success"}]}' ;;
 esac`);
     program('sleep', ':');
-    cpSync(join(deploy, 'staging-server/deploy.sh'), join(stack, 'deploy.sh'));
+    cpSync(join(deploy, `${kind}-server/deploy.sh`), join(stack, 'deploy.sh'));
     writeFileSync(join(stack, 'compose.yaml'), 'old\n');
     writeFileSync(join(stack, '.env'), `HOST=app.example.com\nIMAGE_TAG=previous\n${images ? `IMAGES=${images}\n` : ''}`);
+    writeFileSync(join(stack, 'backup.sh'), 'exit 0\n');
+    if (buildLog) writeFileSync(join(stack, 'build.log'), buildLog);
     if (healthy.length) writeFileSync(join(stack, '.healthy'), healthy.map(name => `2026-12-01T00:00:00Z ${name}\n`).join(''));
     const { HOST: _, IMAGES: __, REGISTRY: ___, ...env } = process.env;
     let result;
     for (let run = 0; run < runs; run++) {
-      result = spawnSync('bash', ['./deploy.sh'], {
+      result = spawnSync('bash', ['./deploy.sh', sha, '--yes-production'], {
         cwd: stack, encoding: 'utf8', env: { ...env, PATH: `${bin}:${process.env.PATH}`, STACK: stack },
       });
     }
@@ -111,6 +114,30 @@ test('an old release goes under both names, and the kept ones stay', () => {
     'image rm tooltrack-v03-tracker:oldest', 'image rm ghcr.io/wb-devworld/tooltrack-tracker:sha-oldest00',
   ]);
 });
+
+test('production keeps the release and the two healthy ones before it, and touches no other name', () => {
+  const run = release({ kind: 'production', healthy: ['oldest', 'middle', 'previous'] });
+  assert.equal(run.status, 0, run.output);
+  assert.deepEqual(run.calls.filter(call => call.startsWith('image rm')), [
+    'image rm tooltrack-v03-api:oldest', 'image rm tooltrack-v03-tracker:oldest',
+  ]);
+});
+
+test('production removes nothing until three healthy releases are on record', () => {
+  const run = release({ kind: 'production', healthy: ['previous'] });
+  assert.equal(run.status, 0, run.output);
+  assert.ok(!run.calls.some(call => call.startsWith('image rm')));
+});
+
+for (const kind of ['staging', 'production']) {
+  test(`${kind}: a log that has grown too big keeps its end, a small one stays whole`, () => {
+    const big = release({ kind, buildLog: `first\n${'x'.repeat(5_000_000)}\nlast\n` });
+    assert.equal(big.status, 0, big.output);
+    assert.ok(big.buildLog.length < 1_100_000);
+    assert.match(big.buildLog, /x\nlast\n/);
+    assert.match(release({ kind, buildLog: 'first\nlast\n' }).buildLog, /^first\nlast\n/);
+  });
+}
 
 test('GitHub publishes the tracker with real accounts, and pull requests write no shared cache', () => {
   const { steps } = yaml.load(readFileSync(new URL('../../.github/workflows/build-images.yml', import.meta.url), 'utf8')).jobs.images;

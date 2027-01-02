@@ -69,6 +69,8 @@ Each container has a memory limit and a processor cap (`cpus`) in `compose.yaml`
 ## Going back
 
 - **Before people use it:** `docker compose down` in the folder. The database volume stays.
+- **Old versions:** after a healthy release, `deploy.sh` keeps the running images and the last two healthy ones before them, and removes older ones of Tool Tracker by name. It removes nothing until three are on record in `.healthy`. The build cache is left to Docker.
+- **Logs:** `deploy.log`, `build.log` and `backup.log` keep their last 1 MB once they pass 5 MB.
 - **A bad release:** `deploy.sh` goes back to the previous images by itself when the new ones are not healthy. That works only during the deploy: every night at 23:50 UTC the server removes images that no container uses, so the earlier version is gone the next day. Then run `deploy.sh` with the earlier commit, which builds it again.
 - **A failed migration:** `deploy.sh` runs the new release's migrations before it replaces anything. If one fails, the older version keeps running and the deploy stops. See the next section.
 - **A release whose migration can't be used by the older version:** stop the stack and restore the backup taken just before it, into a new database, with the owner's agreement. Anything saved since that backup is lost, so prefer fixing forward.

@@ -127,3 +127,26 @@ test('with one backup a day, the message goes out after 26 hours', () => stack((
     assert.equal(existsSync(said), expected, `${hours} hours`);
   }
 }));
+
+test('a backup run removes the unencrypted dump of one that was cut off, and no encrypted copy', () => stack((dir, env) => {
+  mkdirSync(join(dir, 'backups'));
+  const left = join(dir, 'backups/tooltrack-20260101T000000Z.dump');
+  writeFileSync(left, row);
+  writeFileSync(`${left}.enc`, 'x');
+  // This run fails too: the old dump goes even then.
+  spawnSync('bash', [kit('backup.sh'), '--quick'], { env, encoding: 'utf8' });
+  assert.equal(existsSync(left), false);
+  assert.equal(existsSync(`${left}.enc`), true);
+}));
+
+test('a backup log that has grown too big keeps its end and its mode', () => stack((dir, env) => {
+  const log = join(dir, 'backup.log');
+  writeFileSync(log, `first\n${'x'.repeat(5_000_000)}\nlast\n`, { mode: 0o600 });
+  spawnSync('bash', ['-c', `bash ${kit('backup.sh')} --quick >>backup.log 2>&1`], { cwd: dir, env });
+  const text = readFileSync(log, 'utf8');
+  assert.ok(text.length < 1_100_000);
+  // What this run says comes after the kept end.
+  assert.match(text, /x\nlast\nThe new backup can't be read/);
+  assert.equal(statSync(log).mode & 0o777, 0o600);
+  assert.equal(existsSync(`${log}.next`), false);
+}));

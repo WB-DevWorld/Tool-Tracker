@@ -86,7 +86,7 @@ A crash of the page in someone's browser has status `0`, code `BROWSER` and meth
 
 **Not in the table?** Look in the log: `docker compose logs api tracker | grep 482-109-375`. It is only there when the database was the fault, when the API gave no answer (`API_UNAVAILABLE`, from the tracker's server), or when more than 30 errors came in one minute. A deploy clears that log.
 
-Rows older than 90 days are removed when a new error arrives. The log says nothing about the person: ask them what they were doing.
+Rows older than 90 days are removed once a day. The log says nothing about the person: ask them what they were doing.
 
 ## Routine
 
@@ -98,6 +98,28 @@ Rows older than 90 days are removed when a new error arrives. The log says nothi
 | Daily, once in production | The nightly restore in `backup.log` ends with "restored" |
 | Every three months, once in production | Restore a backup somewhere else, with the passphrase from the password manager, and sign in to it |
 | Before touching a shared server | See what else runs there and who plans to deploy ([L-039](../knowledge/LESSONS_LEARNED.md#l-039-shared-servers-need-shared-manners)) |
+
+## What is removed by itself
+
+Only what nobody can use or see any more. The rows go once a day, in the API itself ([`clean-up.service.ts`](../../apps/api/src/clean-up.service.ts)); each module names its own. A line `Removed:` in the API's log gives the kinds and counts.
+
+| What | When | By |
+| --- | --- | --- |
+| Ended sign-ins with their AccessLobby receipts, and one-time codes | 1 day after they end | API, daily |
+| Invitations, used or not | 30 days after they end, so 37 after they were made | API, daily |
+| Receipts that make a request sent twice count once | 30 days | API, daily |
+| Notes of which reminder email went out | 90 days | API, daily |
+| Error log | 90 days | API, daily |
+| Accounts whose owner asked for it | 30 days after asking | API, hourly |
+| Files removed from an item | DonLoft's Trash at once, gone after 30 days there | API, hourly, once attachments are on |
+| Container logs | 30 MB for each container on staging, 50 MB on the live server | Docker |
+| `deploy.log`, `build.log`, `backup.log` | The last 1 MB is kept once they pass 5 MB | The scripts |
+| Old versions of our images | The running one and two healthy ones before it stay | `deploy.sh`. On the shared servers the nightly clean-up takes unused ones first |
+| Build cache | Every night at 23:50 UTC on the shared servers. Elsewhere Docker's own limit | The server |
+| Backups of the live site | 2 days on the server; away from it 7 days of hourly and 35 days of daily ones | `backup.sh`, only after a good new copy |
+| Build results at GitHub | 90 days | GitHub |
+
+**Kept until someone decides:** items in Trash, history, payments and comments. How long is the owner's decision ([gap](../security/SECURITY_AND_PRIVACY.md#what-is-not-done-yet)). The proof that an account was deleted stays too; it names nobody. Images published at GitHub have no clean-up yet, and publishing is off.
 
 ## When something is wrong
 
