@@ -2,6 +2,10 @@
 
 The story by date. For the state of each decision, its number and what is still open, see the [register](DECISION_REGISTER.md).
 
+## 2027-01-02
+
+- **Two recommendations approved.** The owner agreed to R-33 (the database log leaves out refused values) and R-34 (update proposals cover the base image of all three apps). Proposals only: nothing is merged automatically.
+
 ## 2027-01-01
 
 - **Automatic updates.** The owner asked for one way, in all projects, to find software updates and take the safe ones automatically and on a schedule. Each project keeps its own rules, tests and releases; large changes and database changes need a person's approval. Another team leads the design, and its [proposal](https://github.com/WB-DevWorld/Monitoring-Stack/pull/16) is not approved yet. Nothing changes in Tool Tracker until then: Dependabot proposes, and people or the launch work merge.
