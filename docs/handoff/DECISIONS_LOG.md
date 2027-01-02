@@ -5,6 +5,7 @@ The story by date. For the state of each decision, its number and what is still 
 ## 2027-01-02
 
 - **Two recommendations approved.** The owner agreed to R-33 (the database log leaves out refused values) and R-34 (update proposals cover the base image of all three apps). Proposals only: nothing is merged automatically.
+- **Teams and organizations.** The owner decided that Tool Tracker's teams use AccessLobby organizations once its live sign-in works. From now on, any app that needs an account which is neither a person nor an AI uses an AccessLobby organization. First the [plan](../identity/ACCESSLOBBY-ORGANIZATIONS-PLAN.md); nothing is built or switched on by it.
 
 ## 2027-01-01
 

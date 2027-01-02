@@ -43,6 +43,7 @@ Compiled on 2026-12-31 from the owner's messages of 17 to 31 December, the log a
 | D-31 | 31 Dec | Aim for the speed another team set: 2.5 seconds a page, about 1 second an action, tested with several visitors | Slow pages lose people | Active. Passed on by the owner | Being measured |
 | D-32 | 31 Dec | Keep three sources of truth and reconcile them continuously. `CLAUDE.md` is the way in. New architecture waits for the owner's approval | An audit must not have to be repeated | Active | [Reconciliation](../project/RECONCILIATION.md) |
 | D-33 | 1 Jan | One way for all projects to take safe software updates automatically and on a schedule. Each project keeps its own rules and releases | One shared capability, with an overview of all projects | Active. The shared design is a proposal, not approved | Not started here, on purpose |
+| D-34 | 2 Jan | Tool Tracker's teams use AccessLobby organizations, once its live sign-in works. In every app, an account that is neither a person nor an AI is an AccessLobby organization | One place for companies and groups, as there is one for people | Active | [Planned](../identity/ACCESSLOBBY-ORGANIZATIONS-PLAN.md), not built |
 
 ## Proposed, not approved
 
@@ -65,6 +66,7 @@ Compiled on 2026-12-31 from the owner's messages of 17 to 31 December, the log a
 | Q-06 | What happens to data in the first app and in the older installation? | Owner | Removing old parts |
 | Q-07 | Should file storage be announced on screen before it works, or stay unseen? D-11 says it should not be hidden | Closed on 1 January 2027: D-11 already answers it. PR 137 announces it | Nothing |
 | Q-08 | A licence, or a private repository? | Owner | Reuse by others |
+| Q-09 | Must everybody in a team also belong to its AccessLobby organization? We recommend yes | Owner | Stage 3 of the [organizations plan](../identity/ACCESSLOBBY-ORGANIZATIONS-PLAN.md#stages) |
 
 ## Keeping this page
 

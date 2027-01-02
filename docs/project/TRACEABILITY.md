@@ -46,5 +46,6 @@ Each [requirement](REQUIREMENTS.md) against what the code does. Checked on 2026-
 | BR-24 | A check refuses a pull request without the ten answers | [Quality gate](../quality/QUALITY-GATE.md) | Partial | The check can be passed over when merging (KI-10) |
 | BR-25 | One index, checked documents, daily and weekly reviews | [Maintenance](../../DOCUMENTATION_MAINTENANCE.md), [`docs-check.mjs`](../../deploy/scripts/docs-check.mjs) | Tested | No check can tell whether a sentence is true |
 | BR-26 | No product requests, stock or shop connection in the code | [Integrations](../architecture/INTEGRATIONS.md) | Kept | |
+| BR-27 | A team is Tool Tracker's own, with no link to an organization | [`members.service.ts`](../../apps/api/src/workspaces/members.service.ts), [plan](../identity/ACCESSLOBBY-ORGANIZATIONS-PLAN.md) | Missing | Waits for the live sign-in (G-18) |
 
 A requirement without a row, or a row without a requirement, fails CI.

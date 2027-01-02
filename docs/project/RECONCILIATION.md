@@ -26,6 +26,7 @@ Where the [requirements](REQUIREMENTS.md), the code and the [decisions](../hando
 | G-14 | The first app is still built, tested and kept safe | KI-17 to KI-19 | Time spent on something nobody uses | Two of everything | Q-06 | Decide on its data, then remove it | Medium | Yes |
 | G-16 | No check with a screen reader, a real phone, Safari or Firefox | BR-14, EA-008 | Some people may be shut out | | Devices | One recorded pass, and a second browser in CI (R-21) | A day | No |
 | G-17 | Nobody is told of a fault that is not an outage | KI-26 | People find it before we do | | G-01 | Count new error numbers daily and send a message | Small | No |
+| G-18 | Teams are not AccessLobby organizations | BR-27, D-34 | A company is set up twice, and someone who leaves it must be removed twice | Two lists of members | G-01, answers from AccessLobby, Q-09 | Follow the [plan](../identity/ACCESSLOBBY-ORGANIZATIONS-PLAN.md) | Weeks, in stages | For production and Q-09 |
 
 ### Low
 

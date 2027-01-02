@@ -34,7 +34,7 @@ The technical contract is in [apps/tracker/docs/ecosystem.md](../../apps/tracker
 - **Two kinds of receipt.** AccessLobby's staging offers receipts that last up to 12 hours. The release on its production on 23 December offers only the 15-minute kind, so the API renews those itself with a single-use token, encrypted in the database. Our staging asks for the 15-minute kind too (`ACCESSLOBBY_SHORT_RECEIPTS`), so that a test there also covers production. A person who is away for longer than AccessLobby's own idle limit signs in again, and the API logs the refused renewal without naming anyone. While someone works on an open page, the page checks the sign-in at most every 5 minutes, so long work on one page doesn't count as being away.
 - **Sign-out.** "Sign out" leaves Tool Tracker only. "Sign out of all connected apps" ends the AccessLobby sign-in in that browser too.
 
-Not built: signed back-channel logout (the 30-second check covers it) and AccessLobby organisations in team workspaces (stage 4).
+Not built: signed back-channel logout (the 30-second check covers it) and AccessLobby organisations in team workspaces (stage 4). Organisations have [a plan of their own](ACCESSLOBBY-ORGANIZATIONS-PLAN.md) since 2 January 2027.
 
 ## Registering the app
 
