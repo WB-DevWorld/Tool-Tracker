@@ -1,6 +1,6 @@
 # Tool Tracker launch status
 
-**Target:** January 2027 (owner, 28 December); no exact day yet · **Last updated:** 2027-01-02 00:52 UTC
+**Target:** January 2027 (owner, 28 December); no exact day yet · **Last updated:** 2027-01-02 06:29 UTC
 
 > The live copy is on the [status branch](https://github.com/WB-DevWorld/Tool-Tracker/blob/claude/project-thread-7tqevz/docs/handoff/LAUNCH-STATUS.md). A scheduled check refreshes it once an hour until the live site is installed, which is the most often the scheduler allows. It is merged into `staging` and `main` with each release of work, so the copy on those branches can be older.
 
@@ -84,6 +84,7 @@ The Tool Tracker app (`apps/tracker`), its API and database (`apps/api`), its CI
 
 | Time (UTC) | Update |
 | --- | --- |
+| 2027-01-02 06:31 | PR 148 is on staging (`abf4faa`) since 06:28 UTC and was checked from outside: start page, new account, first subscription, reload, a second browser, the Files heading, the AccessLobby sign-in page, the security page. The site was away for about 30 seconds. Not checked: a real AccessLobby sign-in on this version, and the database's log on the server. PR 151 brings it to `main`. PR 150 (daily clean-up of old rows) waits for the owner's yes to its periods |
 | 2027-01-02 00:52 | PR 148, the next staging build, had all of GitHub's checks green at 00:34. PR 149 (a plan for teams and AccessLobby organizations, a document only) joined it, so the checks run again. Turn on the shared server asked for 06:10 UTC; about 20 GiB was free at 23:56 |
 | 2027-01-02 00:24 | The owner said yes to both recommendations of PR 143: databases that keep refused values out of their log, and Dependabot watching the images of all three apps. Both are joined, and the pull request for the staging build is open. It waits for a turn on the shared server |
 | 2027-01-01 21:45 | Joined for the next staging build, not merged: small updates of NestJS (12.8.0), React (19.3.1), the sign-in helper and the browser test tool, from Dependabot 144 to 147. 146 fails alone because `react` and `react-dom` must have the same version. On the joined branch with Node 24: lint, type check, unit tests, 74 database, 25 browser and the deployment tests pass. GitHub's checks follow with the pull request. Still open: 97, 102, 103 (large versions, checks fail) |
