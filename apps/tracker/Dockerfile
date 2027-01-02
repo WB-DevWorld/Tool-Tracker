@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM node:24-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4 AS build
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS build
 WORKDIR /app
 RUN npm install --global pnpm@11.5.3
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
@@ -12,7 +12,7 @@ ENV NEXT_TELEMETRY_DISABLED=1
 ARG NEXT_PUBLIC_TRACKER_STORE=browser
 ENV NEXT_PUBLIC_TRACKER_STORE=$NEXT_PUBLIC_TRACKER_STORE
 RUN pnpm --filter tracker run build
-FROM node:24-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4 AS runtime
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS runtime
 # Patched Alpine packages (CVE-2026-124747) until the pinned base image includes them.
 RUN apk upgrade --no-cache busybox busybox-binsh ssl_client \
     && rm -rf /usr/local/lib/node_modules/npm /opt/yarn-* \
